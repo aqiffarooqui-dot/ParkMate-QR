@@ -32,7 +32,8 @@ export async function addVehicle(uid: string, input: VehicleInput) {
 
 export async function editVehicle(uid: string, id: string, input: VehicleInput) {
   const vehicleRef = doc(db, 'users', uid, 'vehicles', id)
-  await updateDoc(vehicleRef, { ...input, updatedAt: Date.now() })
+  const safeInput = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)) as VehicleInput
+  await updateDoc(vehicleRef, { ...safeInput, updatedAt: Date.now() })
   if (input.qrToken && !input.qrDisabled) {
     await setDoc(publicVehicleDoc(input.qrToken), publicVehicleData({ ...input, id }, id))
   }
