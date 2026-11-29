@@ -25,3 +25,11 @@ export type ParkingReport = {
   message: string
   createdAt: number
 }
+
+export type ParkingLocation = {
+  id: string
+  latitude: number
+  longitude: number
+  accuracy: number
+  createdAt: number
+}
