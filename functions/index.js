@@ -13,30 +13,42 @@ exports.sendParkMateHighLevelAlert = onDocumentCreated(
     if (!report || report.category !== "HIGH_LEVEL_ALERT") return;
 
     const token = event.params.token;
+
+    // Resolve the active QR owner and registered devices before applying the
+    // cooldown, so an unregistered device cannot consume the owner's alert slot.
+    const vehicleQuery = await db.collectionGroup("vehicles")
+      .where("qrToken", "==", token).limit(1).get();
+    if (vehicleQuery.empty) return;
+
+    const vehicleDoc = vehicleQuery.docs[0];
+    if (vehicleDoc.get("qrDisabled") === true) return;
+
+    const ownerUid = vehicleDoc.ref.path.split("/")[1];
+    const registration = vehicleDoc.get("registration") || "Your vehicle";
+    const devicesSnapshot = await db.collection("users").doc(ownerUid)
+      .collection("devices").get();
+    const devices = devicesSnapshot.docs
+      .map((doc) => ({ ref: doc.ref, token: doc.get("fcmToken") }))
+      .filter((device) => typeof device.token === "string" && device.token.length > 0);
+    if (!devices.length) return;
+
+    // Atomic per-QR cooldown to limit repeated visitor abuse.
     const throttleRef = db.collection("highAlertThrottle").doc(token);
     const now = Date.now();
     const allowed = await db.runTransaction(async (tx) => {
       const snap = await tx.get(throttleRef);
       const lastSentAt = snap.exists ? (snap.get("lastSentAt") || 0) : 0;
       if (now - lastSentAt < 60000) return false;
-      tx.set(throttleRef, { lastSentAt: now, updatedAt: FieldValue.serverTimestamp() });
+      tx.set(throttleRef, {
+        lastSentAt: now,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
       return true;
     });
     if (!allowed) return;
 
-    const vehicleQuery = await db.collectionGroup("vehicles")
-      .where("qrToken", "==", token).limit(1).get();
-    if (vehicleQuery.empty) return;
-    const vehicleDoc = vehicleQuery.docs[0];
-    if (vehicleDoc.get("qrDisabled") === true) return;
-    const ownerUid = vehicleDoc.ref.path.split("/")[1];
-    const registration = vehicleDoc.get("registration") || "Your vehicle";
-    const devices = await db.collection("users").doc(ownerUid).collection("devices").get();
-    const tokens = devices.docs.map((doc) => doc.get("fcmToken")).filter(Boolean);
-    if (!tokens.length) return;
-
     const response = await getMessaging().sendEachForMulticast({
-      tokens,
+      tokens: devices.map((device) => device.token),
       data: {
         kind: "HIGH_LEVEL_ALERT",
         title: "Urgent vehicle alert",
@@ -47,14 +59,14 @@ exports.sendParkMateHighLevelAlert = onDocumentCreated(
       android: { priority: "high", ttl: 60000 },
     });
 
-    const invalid = [];
+    const invalidDeviceRefs = [];
     response.responses.forEach((result, index) => {
       const code = result.error && result.error.code;
       if (code === "messaging/registration-token-not-registered" ||
           code === "messaging/invalid-registration-token") {
-        invalid.push(devices.docs.find((doc) => doc.get("fcmToken") === tokens[index]));
+        invalidDeviceRefs.push(devices[index].ref);
       }
     });
-    await Promise.all(invalid.filter(Boolean).map((doc) => doc.ref.delete()));
+    await Promise.all(invalidDeviceRefs.map((ref) => ref.delete()));
   }
 );
