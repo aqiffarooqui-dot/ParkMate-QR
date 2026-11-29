@@ -134,7 +134,7 @@ export default function PublicVehicle({ token }: { token: string }) {
             {(vehicle.showSms ?? false) && <a className="visitor-contact-card text" href={`sms:${vehicle.contactPhone}`}>
               <span className="visitor-action-icon">✉</span><span><b>Send a text</b><small>Message by SMS</small></span><span className="visitor-action-arrow">↗</span>
             </a>}
-            {(vehicle.showWhatsApp ?? false) && <a className="visitor-contact-card whatsapp" href={`https://wa.me/${vehicle.contactPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
+            {(vehicle.showWhatsApp ?? false) && <a className="visitor-contact-card whatsapp" href={`https://wa.me/${vehicle.contactPhone.replace(/\\D/g, '')}`} target="_blank" rel="noreferrer">
               <span className="visitor-action-icon">◉</span><span><b>WhatsApp</b><small>Chat with the owner</small></span><span className="visitor-action-arrow">↗</span>
             </a>}
           </div>
@@ -143,9 +143,9 @@ export default function PublicVehicle({ token }: { token: string }) {
         <section className="visitor-report-card high-alert-card">
           <div className="visitor-report-heading">
             <div className="visitor-report-icon">!</div>
-            <div><p className="visitor-kicker">URGENT ASSISTANCE</p><h2>Need the owner’s immediate attention?</h2><p>Send a high-level alert to the ParkMate app linked to this vehicle.</p></div>
+            <div><p className="visitor-kicker">URGENT ASSISTANCE</p><h2>Need the owner’s immediate attention?</h2><p>Save an urgent alert to the vehicle’s ParkMate inbox.</p></div>
           </div>
-          {highSent ? <p className="success">High-level alert sent. The owner has been notified where push notifications are enabled.</p> : <button type="button" className="visitor-submit-button" disabled={highSending} onClick={sendHighLevelAlert}>{highSending ? 'Sending urgent alert…' : 'Send High-Level Alert'} <span>!</span></button>}
+          {highSent ? <p className="success">Urgent alert saved. The owner can view it in the Alerts tab when ParkMate is open.</p> : <button type="button" className="visitor-submit-button" disabled={highSending} onClick={sendHighLevelAlert}>{highSending ? 'Saving urgent alert…' : 'Send High-Level Alert'} <span>!</span></button>}
           {highError && <p className="error">{highError}</p>}
           <small>Use only for urgent situations. Please do not send repeated alerts.</small>
         </section>
