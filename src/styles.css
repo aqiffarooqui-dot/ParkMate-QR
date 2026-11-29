@@ -387,3 +387,15 @@ body:has(.app-shell){background:radial-gradient(ellipse at 4% 0%,#263d4d 0,trans
 .admin-inline .admin-report-card{background:#111f2d}
 .admin-inline .admin-report-heading h2{color:#eef4fa}
 @media(max-width:650px){.admin-inline{padding:14px;margin:13px 0 20px}.admin-inline-heading{align-items:flex-start}.admin-inline-heading h2{font-size:20px}.admin-inline .admin-stats{grid-template-columns:repeat(2,1fr)}.admin-inline .admin-reports{padding:12px}}
+
+
+/* Owner-only parking location history */
+.parking-location-panel{grid-column:1/-1;margin-top:3px;padding:15px;border:1px solid #ffffff14;border-radius:15px;background:#0b1724;display:grid;gap:12px}
+.parking-location-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.parking-location-heading>div{display:grid;gap:4px}.parking-location-heading b{font-size:11px;color:#e8f1f9}.parking-location-heading small,.parking-empty{font-size:9px;color:#8196aa}
+.parking-location-heading>span{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#c7f36b16}
+.parking-save-button{justify-self:start;border-color:#c7f36b45!important;color:#d8f4a5!important}
+.parking-history-list{display:grid;gap:8px}.parking-history-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px;border-radius:11px;background:#142334;border:1px solid #ffffff0b}
+.parking-history-item>div{display:grid;gap:4px;min-width:0}.parking-history-item strong{font-size:10px;color:#d8e7f2}.parking-history-item small{font-size:9px;color:#8499ad;overflow-wrap:anywhere}.parking-history-item a{flex:none;color:#c7f36b;font-size:9px;font-weight:800;text-decoration:none}
+.parking-empty{margin:0}
+@media(max-width:560px){.parking-location-panel{padding:12px}.parking-history-item{align-items:flex-start;flex-direction:column}.parking-history-item a{align-self:flex-start}}
