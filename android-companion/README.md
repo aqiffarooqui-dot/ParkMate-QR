@@ -15,6 +15,8 @@ The existing Firestore rules allow only the signed-in owner to read/create these
 5. Open the downloaded `google-services.json` file in a text viewer and paste its complete JSON content as the secret value. Do not commit this file to the repository or paste it into chat.
 6. Open Actions → Build ParkMate Android Companion → Run workflow. Download the `ParkMate-Companion-debug` artifact.
 
+**Important:** A workflow run that started before the secret was saved cannot use the newly added secret. Run the Android workflow again after saving it.
+
 The workflow also supports the older `GOOGLE_SERVICES_JSON_BASE64` secret if you already created it.
 
 ## Device requirements and limitations
