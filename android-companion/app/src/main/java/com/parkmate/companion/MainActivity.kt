@@ -652,7 +652,31 @@ class MainActivity : ComponentActivity() {
                                     .addOnSuccessListener { busy = false; message = "Vehicle added."; resetForm() }
                                     .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not add vehicle." }
                             } else {
-                                collection.document(editingId!!).update(data)
+                                val currentVehicleId = editingId!!
+                                val existingVehicle = vehicles.firstOrNull { it.id == currentVehicleId }
+                                val activeToken = existingVehicle?.getString("qrToken")
+                                    ?.takeIf { it.isNotBlank() && existingVehicle.getBoolean("qrDisabled") != true }
+                                collection.document(currentVehicleId).update(data)
+                                    .continueWithTask {
+                                        if (activeToken.isNullOrBlank()) com.google.android.gms.tasks.Tasks.forResult<Void>(null)
+                                        else {
+                                            val publicData = hashMapOf<String, Any>(
+                                                "vehicleId" to currentVehicleId,
+                                                "registration" to registration.trim().uppercase(),
+                                                "type" to type,
+                                                "makeModel" to makeModel.trim(),
+                                                "color" to color.trim(),
+                                                "showCall" to showCall,
+                                                "showSms" to showSms,
+                                                "showWhatsApp" to showWhatsApp,
+                                                "updatedAt" to System.currentTimeMillis()
+                                            )
+                                            if ((showCall || showSms || showWhatsApp) && contactPhone.isNotBlank()) {
+                                                publicData["contactPhone"] = contactPhone.trim()
+                                            }
+                                            db.collection("publicVehicles").document(activeToken).set(publicData)
+                                        }
+                                    }
                                     .addOnSuccessListener { busy = false; message = "Vehicle updated."; resetForm() }
                                     .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not update vehicle." }
                             }
