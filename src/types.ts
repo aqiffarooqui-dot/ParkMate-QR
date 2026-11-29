@@ -10,6 +10,9 @@ export type Vehicle = {
   qrDisabled?: boolean
   contactPhone?: string
   shareContact?: boolean
+  showCall?: boolean
+  showSms?: boolean
+  showWhatsApp?: boolean
   createdAt?: number
   updatedAt?: number
 }
