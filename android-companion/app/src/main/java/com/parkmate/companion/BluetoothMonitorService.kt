@@ -73,8 +73,14 @@ class BluetoothMonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        serviceActive = true
         val preferences = getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        if (intent?.getBooleanExtra(EXTRA_STOP, false) == true) {
+            serviceActive = false
+            preferences.edit().clear().putBoolean("monitoring", false).apply()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        serviceActive = true
         uid = intent?.getStringExtra(EXTRA_UID) ?: preferences.getString(EXTRA_UID, null)
         vehicleId = intent?.getStringExtra(EXTRA_VEHICLE_ID) ?: preferences.getString(EXTRA_VEHICLE_ID, null)
         deviceAddress = intent?.getStringExtra(EXTRA_DEVICE_ADDRESS) ?: preferences.getString(EXTRA_DEVICE_ADDRESS, null)
@@ -207,12 +213,12 @@ class BluetoothMonitorService : Service() {
     override fun onDestroy() {
         serviceActive = false
         captureInProgress = false
-        carConnected = false
         if (receiverRegistered) {
             try { unregisterReceiver(disconnectReceiver) } catch (_: IllegalArgumentException) { }
             receiverRegistered = false
         }
-        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().putBoolean("monitoring", false).apply()
+        // Keep the selected vehicle/device and connection state so START_STICKY can restore monitoring.
+        // Explicit user stop/sign-out clears these preferences through EXTRA_STOP.
         super.onDestroy()
     }
 
@@ -223,6 +229,7 @@ class BluetoothMonitorService : Service() {
         const val EXTRA_VEHICLE_ID = "vehicleId"
         const val EXTRA_DEVICE_ADDRESS = "deviceAddress"
         const val EXTRA_DEVICE_NAME = "deviceName"
+        const val EXTRA_STOP = "stopMonitoring"
         private const val PREFERENCES = "parkmate_monitor"
         private const val EXTRA_CAR_CONNECTED = "carConnected"
         private const val CHANNEL_ID = "parkmate_bluetooth_monitor"
