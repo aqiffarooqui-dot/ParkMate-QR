@@ -1,36 +1,131 @@
 package com.parkmate.companion
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
+private val Ink = Color(0xFF09131F)
+private val Panel = Color(0xFF142235)
+private val PanelSoft = Color(0xFF1B2D42)
+private val Lime = Color(0xFFC7F36B)
+private val Mint = Color(0xFF70E1D1)
+private val Muted = Color(0xFF9BAABD)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ParkMateScreen() }
+        setContent { ParkMateApp() }
     }
 
     @Composable
-    private fun ParkMateScreen() {
+    private fun ParkMateApp() {
+        var tab by remember { mutableStateOf(0) }
+        var webCanGoBack by remember { mutableStateOf(false) }
+        var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+        BackHandler(enabled = tab == 1 && webCanGoBack) { webViewRef?.goBack() }
+        MaterialTheme(
+            colorScheme = darkColorScheme(
+                primary = Lime,
+                onPrimary = Ink,
+                secondary = Mint,
+                background = Ink,
+                surface = Panel,
+                onSurface = Color(0xFFEAF0F8),
+                onBackground = Color(0xFFEAF0F8)
+            )
+        ) {
+            Scaffold(
+                containerColor = Ink,
+                bottomBar = {
+                    NavigationBar(containerColor = Color(0xFF101D2C), contentColor = Lime) {
+                        NavigationBarItem(
+                            selected = tab == 0,
+                            onClick = { tab = 0 },
+                            icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                            label = { Text("Companion") }
+                        )
+                        NavigationBarItem(
+                            selected = tab == 1,
+                            onClick = { tab = 1 },
+                            icon = { Icon(Icons.Default.Language, contentDescription = null) },
+                            label = { Text("ParkMate Web") }
+                        )
+                    }
+                }
+            ) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding)) {
+                    AnimatedVisibility(
+                        visible = tab == 0,
+                        enter = fadeIn() + slideInVertically { it / 12 },
+                        exit = fadeOut() + slideOutVertically { it / 12 }
+                    ) { CompanionScreen() }
+                    if (tab == 1) {
+                        ParkMateWebScreen(
+                            onWebView = { view -> webViewRef = view },
+                            onBackState = { webCanGoBack = it }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun CompanionScreen() {
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         var user by remember { mutableStateOf(auth.currentUser) }
@@ -40,9 +135,11 @@ class MainActivity : ComponentActivity() {
         var selectedVehicle by remember { mutableStateOf<Pair<String, String>?>(null) }
         var devices by remember { mutableStateOf<List<BluetoothDevice>>(emptyList()) }
         var selectedDevice by remember { mutableStateOf<BluetoothDevice?>(null) }
-        var message by remember { mutableStateOf("Sign in with the same ParkMate account you use on the website.") }
+        var message by remember { mutableStateOf("Sign in with the same account used on ParkMate Web.") }
         var monitoring by remember { mutableStateOf(getSharedPreferences("parkmate_monitor", MODE_PRIVATE).getBoolean("monitoring", false)) }
         var showDevices by remember { mutableStateOf(false) }
+        var vehicleMenu by remember { mutableStateOf(false) }
+        var busy by remember { mutableStateOf(false) }
 
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { firebaseAuth -> user = firebaseAuth.currentUser }
@@ -70,7 +167,7 @@ class MainActivity : ComponentActivity() {
                 try {
                     devices = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.toList().orEmpty()
                     showDevices = true
-                    message = if (devices.isEmpty()) "No paired Bluetooth devices found. Pair your car audio system in Android Settings first." else "Select your car Bluetooth device."
+                    message = if (devices.isEmpty()) "No paired Bluetooth devices found. Pair your car audio system in Android Settings first." else "Choose your car Bluetooth device."
                 } catch (_: SecurityException) { message = "Bluetooth permission is required to list paired devices." }
             } else message = "Bluetooth, location and notification permissions are needed for automatic parking capture."
         }
@@ -85,7 +182,7 @@ class MainActivity : ComponentActivity() {
                         vehicles = snapshot?.documents?.map { doc ->
                             val registration = doc.getString("registration") ?: "Vehicle"
                             val label = listOf(registration, doc.getString("displayName"), doc.getString("makeModel"))
-                                .filterNotNull().filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                                .filterNotNull().filter { it.isNotBlank() }.distinct().joinToString("  •  ")
                             doc.id to label
                         }.orEmpty()
                         if (selectedVehicle == null) selectedVehicle = vehicles.firstOrNull()
@@ -94,96 +191,277 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        MaterialTheme {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("ParkMate Companion", style = MaterialTheme.typography.headlineMedium)
-                    Text("Bluetooth disconnect → GPS parking save", style = MaterialTheme.typography.bodyMedium)
-                    if (user == null) {
-                        OutlinedTextField(email, { email = it }, label = { Text("ParkMate account email") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                        Button(onClick = {
-                            if (email.isBlank() || password.isBlank()) { message = "Enter your email and password."; return@Button }
-                            auth.signInWithEmailAndPassword(email.trim(), password)
-                                .addOnSuccessListener { user = it.user; message = "Signed in. Choose your vehicle and Bluetooth device." }
-                                .addOnFailureListener { message = it.localizedMessage ?: "Sign-in failed." }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
-                    } else {
-                        Text("Signed in: ${user?.email ?: "ParkMate user"}")
-                        if (monitoring) {
-                            Text("Bluetooth monitoring is active. Parking location saves when your selected device disconnects.", style = MaterialTheme.typography.bodyMedium)
-                        }
-                        Text("Choose the vehicle whose parking history should be updated.")
-                        var vehicleMenu by remember { mutableStateOf(false) }
-                        Box {
-                            OutlinedButton(onClick = { vehicleMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                                Text(selectedVehicle?.second ?: "Select vehicle")
-                            }
-                            DropdownMenu(expanded = vehicleMenu, onDismissRequest = { vehicleMenu = false }) {
-                                vehicles.forEach { vehicle ->
-                                    DropdownMenuItem(text = { Text(vehicle.second) }, onClick = { selectedVehicle = vehicle; vehicleMenu = false })
-                                }
-                            }
-                        }
-                        OutlinedButton(onClick = {
-                            val missing = permissions.filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
-                            if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
-                            else {
-                                try {
-                                    devices = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.toList().orEmpty()
-                                    showDevices = true
-                                } catch (_: SecurityException) { message = "Bluetooth permission was denied." }
-                            }
-                        }, modifier = Modifier.fillMaxWidth()) { Text(selectedDevice?.name ?: "Choose paired car Bluetooth") }
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Lime), contentAlignment = Alignment.Center) {
+                    Text("P", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("ParkMate", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text("SMART PARKING COMPANION", fontSize = 10.sp, letterSpacing = 1.8.sp, color = Mint, fontWeight = FontWeight.Bold)
+                }
+                Box(Modifier.clip(CircleShape).background(if (monitoring) Color(0xFF234B3C) else PanelSoft).padding(horizontal = 11.dp, vertical = 7.dp)) {
+                    Text(if (monitoring) "● ACTIVE" else "● READY", color = if (monitoring) Lime else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
 
-                        if (showDevices) {
-                            LazyColumn(Modifier.heightIn(max = 180.dp)) {
-                                items(devices) { device ->
-                                    TextButton(onClick = { selectedDevice = device; showDevices = false }) {
-                                        Text(device.name ?: "Bluetooth device")
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 18.dp)
+            ) {
+                item {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF263F55), Color(0xFF172B3E), Color(0xFF183D3C)))).padding(22.dp)) {
+                        Text("YOUR PARKING, SIMPLIFIED", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(10.dp))
+                        Text("Come back to your car.\nNot the parking hunt.", color = Color.White, fontSize = 27.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Automatically save your parking spot when your car Bluetooth disconnects.", color = Color(0xFFD0DCE7), fontSize = 13.sp, lineHeight = 19.sp)
+                        Spacer(Modifier.height(18.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.LocationOn, contentDescription = null, tint = Lime)
+                            Text("  GPS capture • Private by design", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricCard(Modifier.weight(1f), "YOUR VEHICLES", vehicles.size.toString(), Icons.Default.DirectionsCar)
+                        MetricCard(Modifier.weight(1f), "MONITORING", if (monitoring) "ON" else "OFF", Icons.Default.Bluetooth)
+                    }
+                }
+
+                if (user == null) {
+                    item {
+                        CardBlock {
+                            SectionTitle("Welcome back", "Sign in to connect your vehicle")
+                            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                onClick = {
+                                    if (email.isBlank() || password.isBlank()) { message = "Enter your email and password."; return@Button }
+                                    busy = true
+                                    auth.signInWithEmailAndPassword(email.trim(), password)
+                                        .addOnSuccessListener { user = it.user; message = "Signed in. Choose your vehicle and Bluetooth device."; busy = false }
+                                        .addOnFailureListener { message = it.localizedMessage ?: "Sign-in failed."; busy = false }
+                                },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(15.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
+                            ) { Text(if (busy) "Signing in…" else "Sign in securely", fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                } else {
+                    item {
+                        CardBlock {
+                            SectionTitle("Connected account", user?.email ?: "ParkMate user")
+                            Text("Choose the vehicle and paired Bluetooth device used for automatic parking capture.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                            Spacer(Modifier.height(14.dp))
+                            ExposedDropdownMenuBox(expanded = vehicleMenu, onExpandedChange = { vehicleMenu = !vehicleMenu }) {
+                                OutlinedTextField(
+                                    value = selectedVehicle?.second ?: "Select a vehicle",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Your vehicle") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = vehicleMenu) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                                    colors = fieldColors()
+                                )
+                                ExposedDropdownMenu(expanded = vehicleMenu, onDismissRequest = { vehicleMenu = false }) {
+                                    vehicles.forEach { vehicle ->
+                                        DropdownMenuItem(text = { Text(vehicle.second) }, onClick = { selectedVehicle = vehicle; vehicleMenu = false })
                                     }
                                 }
                             }
-                        }
-                        Button(
-                            enabled = !monitoring && selectedVehicle != null && selectedDevice != null,
-                            onClick = {
-                                val serviceIntent = Intent(this@MainActivity, BluetoothMonitorService::class.java).apply {
-                                    putExtra(BluetoothMonitorService.EXTRA_UID, user!!.uid)
-                                    putExtra(BluetoothMonitorService.EXTRA_VEHICLE_ID, selectedVehicle!!.first)
-                                    putExtra(BluetoothMonitorService.EXTRA_DEVICE_ADDRESS, selectedDevice!!.address)
-                                    putExtra(BluetoothMonitorService.EXTRA_DEVICE_NAME, selectedDevice!!.name ?: "Car Bluetooth")
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val missing = permissions.filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
+                                    if (missing.isNotEmpty()) permissionLauncher.launch(missing)
+                                    else try {
+                                        devices = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.toList().orEmpty()
+                                        showDevices = true
+                                        message = if (devices.isEmpty()) "Pair your car Bluetooth in Android Settings first." else "Select the paired car device below."
+                                    } catch (_: SecurityException) { message = "Bluetooth permission was denied." }
+                                },
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Mint)
+                            ) {
+                                Icon(Icons.Default.Bluetooth, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(selectedDevice?.name ?: "Choose car Bluetooth")
+                            }
+                            AnimatedVisibility(showDevices, enter = fadeIn() + slideInVertically(), exit = fadeOut()) {
+                                Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0D1A29)).padding(8.dp)) {
+                                    if (devices.isEmpty()) Text("No paired devices found.", color = Muted, modifier = Modifier.padding(12.dp))
+                                    devices.forEach { device ->
+                                        TextButton(onClick = { selectedDevice = device; showDevices = false }, modifier = Modifier.fillMaxWidth()) {
+                                            Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Mint)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(device.name ?: "Bluetooth device", color = Color.White)
+                                        }
+                                    }
                                 }
-                                ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
-                                monitoring = true
-                                message = "Monitoring started. Keep the ongoing ParkMate notification enabled."
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                enabled = !monitoring && selectedVehicle != null && selectedDevice != null,
+                                onClick = {
+                                    val serviceIntent = Intent(this@MainActivity, BluetoothMonitorService::class.java).apply {
+                                        putExtra(BluetoothMonitorService.EXTRA_UID, user!!.uid)
+                                        putExtra(BluetoothMonitorService.EXTRA_VEHICLE_ID, selectedVehicle!!.first)
+                                        putExtra(BluetoothMonitorService.EXTRA_DEVICE_ADDRESS, selectedDevice!!.address)
+                                        putExtra(BluetoothMonitorService.EXTRA_DEVICE_NAME, selectedDevice!!.name ?: "Car Bluetooth")
+                                    }
+                                    ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
+                                    monitoring = true
+                                    message = "Monitoring started. Keep the ParkMate notification enabled."
+                                },
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(15.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Start automatic parking", fontWeight = FontWeight.Bold)
+                            }
+                            AnimatedVisibility(monitoring) {
+                                OutlinedButton(
+                                    onClick = {
+                                        stopService(Intent(this@MainActivity, BluetoothMonitorService::class.java))
+                                        monitoring = false
+                                        message = "Bluetooth monitoring stopped."
+                                    },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFA5A5))
+                                ) {
+                                    Icon(Icons.Default.Stop, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Stop monitoring")
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        OutlinedButton(
+                            onClick = {
+                                stopService(Intent(this@MainActivity, BluetoothMonitorService::class.java))
+                                auth.signOut()
+                                user = null
+                                monitoring = false
+                                selectedVehicle = null
+                                selectedDevice = null
+                                devices = emptyList()
+                                showDevices = false
+                                message = "Signed out. Monitoring stopped."
                             },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Start Bluetooth monitoring") }
-                        OutlinedButton(onClick = {
-                            stopService(Intent(this@MainActivity, BluetoothMonitorService::class.java))
-                            monitoring = false
-                            message = "Bluetooth monitoring stopped."
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Stop monitoring") }
-                        TextButton(onClick = {
-                            stopService(Intent(this@MainActivity, BluetoothMonitorService::class.java))
-                            auth.signOut()
-                            user = null
-                            monitoring = false
-                            selectedVehicle = null
-                            selectedDevice = null
-                            devices = emptyList()
-                            showDevices = false
-                            message = "Signed out. Bluetooth monitoring has been stopped."
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Muted)
+                        ) {
+                            Icon(Icons.Default.Logout, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Sign out")
+                        }
                     }
-                    Card(Modifier.fillMaxWidth()) {
-                        Text(message, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+
+                item {
+                    CardBlock {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Default.Security, contentDescription = null, tint = Mint, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Privacy comes first", color = Color.White, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(4.dp))
+                                Text("ParkMate saves a location only after the selected car Bluetooth disconnects. It does not continuously track your location.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                            }
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text("Location is saved only after the selected Bluetooth device disconnects. No continuous GPS tracking.", style = MaterialTheme.typography.labelSmall)
+                }
+                item {
+                    Text(message, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).padding(14.dp))
+                    Text("PARKMATE QR  •  SMARTER PARKING", color = Color(0xFF60748A), fontSize = 9.sp, letterSpacing = 1.4.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
+    }
+
+    @Composable
+    private fun MetricCard(modifier: Modifier, label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+        Card(modifier = modifier.animateContentSize(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(15.dp)) {
+                Icon(icon, contentDescription = null, tint = Mint, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.height(12.dp))
+                Text(value, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text(label, color = Muted, fontSize = 9.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
+    @Composable
+    private fun CardBlock(content: @Composable ColumnScope.() -> Unit) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel).padding(18.dp).animateContentSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content
+        )
+    }
+
+    @Composable
+    private fun SectionTitle(title: String, subtitle: String) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = Muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+
+    @Composable
+    private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Lime,
+        unfocusedBorderColor = Color(0xFF3A4D61),
+        focusedLabelColor = Lime,
+        unfocusedLabelColor = Muted,
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        cursorColor = Lime
+    )
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Composable
+    private fun ParkMateWebScreen(onWebView: (WebView) -> Unit, onBackState: (Boolean) -> Unit) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize().background(Ink),
+            factory = { context ->
+                WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadsImagesAutomatically = true
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            onBackState(view.canGoBack())
+                        }
+                        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                            return false
+                        }
+                    }
+                    webChromeClient = WebChromeClient()
+                    loadUrl("https://parkmate-qr.web.app")
+                    onWebView(this)
+                }
+            },
+            update = { view -> onWebView(view); onBackState(view.canGoBack()) }
+        )
     }
 }
