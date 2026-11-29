@@ -209,6 +209,37 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
+  async function printSticker() {
+    // Open the print tab synchronously from the tap so mobile browsers do not block it.
+    const printWindow = window.open('', '_blank')
+    if (!printWindow) {
+      setError('Print window was blocked. Allow pop-ups for ParkMate and try again.')
+      return
+    }
+    const file = await createStickerImage()
+    if (!file) {
+      printWindow.close()
+      setError('Could not prepare the sticker for printing. Please try again.')
+      return
+    }
+    const imageUrl = URL.createObjectURL(file)
+    printWindow.document.open()
+    printWindow.document.write(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>ParkMate Windshield Sticker</title><style>
+      @page{size:3.5in 3.5in;margin:0}
+      *{box-sizing:border-box}
+      html,body{width:3.5in;height:3.5in;margin:0;padding:0;background:#fff}
+      body{display:flex;align-items:center;justify-content:center}
+      img{display:block;width:3.5in;height:3.5in;max-width:none;object-fit:fill}
+      @media screen{body{width:100vw;height:100vh;background:#e9edf1}img{width:min(88vw,420px);height:auto;aspect-ratio:1;box-shadow:0 8px 30px #0003}}
+    </style></head><body><img id="sticker" src="${imageUrl}" alt="ParkMate windshield QR sticker"><script>
+      const sticker=document.getElementById('sticker');
+      sticker.onload=()=>{setTimeout(()=>{window.focus();window.print()},350)};
+      sticker.onerror=()=>{document.body.textContent='Could not load sticker image. Please close this tab and try again.'};
+      window.onafterprint=()=>{URL.revokeObjectURL('${imageUrl}')};
+    </script></body></html>`)
+    printWindow.document.close()
+  }
+
   async function saveContactSettings(vehicle: Vehicle) {
     if (!user) return
     const draft = contactDrafts[vehicle.id]
@@ -341,7 +372,7 @@ export default function App() {
         <div className="qr-paper"><QRCodeCanvas ref={qrCanvas} value={qrUrl} size={600} level="H" includeMargin /></div>
         <div className="poster-scan"><b>SCAN FOR PARKING HELP</b><span>Contact the vehicle owner</span></div>
         <div className="poster-footer"><span>PRIVATE BY DESIGN</span><span>PARKMATE QR</span></div>
-      </div><p className="muted qr-hint">Compact 3.5 × 3.5 inch square decal — similar to a windshield PUC sticker. Print on adhesive sticker paper at 100% scale.</p><div className="qr-modal-actions"><button onClick={() => window.print()}>Print sticker</button><button className="secondary" onClick={sharePoster}>Share sticker</button><button className="secondary" onClick={downloadPoster}>Download sticker</button></div><button className="qr-link-copy" onClick={() => { navigator.clipboard.writeText(qrUrl).then(() => setNotice('QR page link copied.')); }}>Copy QR page link</button><p className="privacy-foot">Only public vehicle details appear on this sticker. Private notes and parking history are never printed.</p></section></div>}
+      </div><p className="muted qr-hint">Compact 3.5 × 3.5 inch square decal — similar to a windshield PUC sticker. Print on adhesive sticker paper at 100% scale.</p><div className="qr-modal-actions"><button onClick={printSticker}>Print sticker</button><button className="secondary" onClick={sharePoster}>Share sticker</button><button className="secondary" onClick={downloadPoster}>Download sticker</button></div><button className="qr-link-copy" onClick={() => { navigator.clipboard.writeText(qrUrl).then(() => setNotice('QR page link copied.')); }}>Copy QR page link</button><p className="privacy-foot">Only public vehicle details appear on this sticker. Private notes and parking history are never printed.</p></section></div>}
     <footer>ParkMate QR <span>Phase 3 · Private parking locations</span></footer>
   </main>
 }
