@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -109,6 +110,13 @@ class MainActivity : ComponentActivity() {
             val listener = FirebaseAuth.AuthStateListener { signedInUser = it.currentUser }
             auth.addAuthStateListener(listener)
             onDispose { auth.removeAuthStateListener(listener) }
+        }
+        LaunchedEffect(signedInUser?.uid) {
+            val uid = signedInUser?.uid ?: return@LaunchedEffect
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                db.collection("users").document(uid).collection("devices").document(token)
+                    .set(mapOf("fcmToken" to token, "updatedAt" to System.currentTimeMillis()))
+            }
         }
         DisposableEffect(signedInUser?.uid) {
             val uid = signedInUser?.uid
