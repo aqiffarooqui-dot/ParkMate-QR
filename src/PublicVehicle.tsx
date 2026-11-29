@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { getPublicVehicle, submitParkingReport } from './vehicleService'
+import { getPublicVehicle, submitParkingReport, submitAbuseReport } from './vehicleService'
 
 type PublicVehicleData = {
   registration: string
@@ -20,6 +20,11 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
+  const [abuseReason, setAbuseReason] = useState('Inappropriate or misleading content')
+  const [abuseDetails, setAbuseDetails] = useState('')
+  const [abuseSending, setAbuseSending] = useState(false)
+  const [abuseSent, setAbuseSent] = useState(false)
+  const [abuseError, setAbuseError] = useState('')
 
   useEffect(() => {
     getPublicVehicle(token).then(data => setVehicle(data)).catch(() => setError('Could not load this vehicle. Please try again.')).finally(() => setLoading(false))
@@ -38,6 +43,21 @@ export default function PublicVehicle({ token }: { token: string }) {
       setError('Your report could not be sent. Please try again.')
     } finally {
       setSending(false)
+    }
+  }
+
+  async function reportAbuse(e: FormEvent) {
+    e.preventDefault()
+    setAbuseSending(true)
+    setAbuseError('')
+    try {
+      await submitAbuseReport(token, abuseReason, abuseDetails)
+      setAbuseSent(true)
+      setAbuseDetails('')
+    } catch {
+      setAbuseError('Your report could not be submitted. Please try again.')
+    } finally {
+      setAbuseSending(false)
     }
   }
 
@@ -133,6 +153,27 @@ export default function PublicVehicle({ token }: { token: string }) {
             </form>
           </>}
         </section>
+
+        <details className="visitor-abuse">
+          <summary><span>⚑</span> Report abuse or suspicious content <span className="visitor-abuse-chevron">＋</span></summary>
+          {abuseSent ? <div className="visitor-abuse-success"><b>Report submitted</b><p>Thank you. Your report has been recorded for review.</p></div> : <form className="visitor-abuse-form" onSubmit={reportAbuse}>
+            <p>Use this form to report misuse of this QR page, suspicious content or a privacy concern.</p>
+            <label>Reason
+              <select value={abuseReason} onChange={e => setAbuseReason(e.target.value)}>
+                <option>Inappropriate or misleading content</option>
+                <option>Privacy or personal information concern</option>
+                <option>Spam or suspicious activity</option>
+                <option>QR code misuse</option>
+                <option>Other concern</option>
+              </select>
+            </label>
+            <label>Additional details <span className="visitor-abuse-optional">optional</span>
+              <textarea rows={3} maxLength={500} value={abuseDetails} onChange={e => setAbuseDetails(e.target.value)} placeholder="Tell us briefly what happened…" />
+            </label>
+            {abuseError && <p className="error">{abuseError}</p>}
+            <button className="visitor-abuse-submit" disabled={abuseSending}>{abuseSending ? 'Submitting…' : 'Submit abuse report'}</button>
+          </form>}
+        </details>
       </>}
 
       <footer className="visitor-footer">
