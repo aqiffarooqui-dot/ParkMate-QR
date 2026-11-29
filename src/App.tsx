@@ -25,6 +25,7 @@ export default function App() {
   const [parkingHistory, setParkingHistory] = useState<Record<string, ParkingLocation[]>>({})
   const [contactDrafts, setContactDrafts] = useState<Record<string, { phone: string; call: boolean; sms: boolean; whatsapp: boolean }>>({})
   const [form, setForm] = useState<VehicleInput>(empty)
+  const [showVehicleForm, setShowVehicleForm] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
   const [selectedQR, setSelectedQR] = useState<Vehicle | null>(null)
   const [busy, setBusy] = useState(false)
@@ -96,13 +97,14 @@ export default function App() {
       if (!clean.registration || !clean.makeModel) throw new Error('Registration number and make/model are required.')
       if (editing) await editVehicle(user.uid, editing, clean)
       else await addVehicle(user.uid, clean)
-      setForm(empty); setEditing(null); setNotice(editing ? 'Vehicle updated.' : 'Vehicle added.')
+      setForm(empty); setEditing(null); setShowVehicleForm(false); setNotice(editing ? 'Vehicle updated.' : 'Vehicle added.')
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not save vehicle') }
     finally { setBusy(false) }
   }
 
   function startEdit(vehicle: Vehicle) {
     setEditing(vehicle.id)
+    setShowVehicleForm(true)
     setForm({ registration: vehicle.registration, type: vehicle.type, makeModel: vehicle.makeModel, color: vehicle.color, displayName: vehicle.displayName, notes: vehicle.notes, qrToken: vehicle.qrToken, qrDisabled: vehicle.qrDisabled ?? false, contactPhone: vehicle.contactPhone ?? '', shareContact: vehicle.shareContact ?? false, showCall: vehicle.showCall ?? vehicle.shareContact ?? false, showSms: vehicle.showSms ?? vehicle.shareContact ?? false, showWhatsApp: vehicle.showWhatsApp ?? vehicle.shareContact ?? false })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -231,8 +233,8 @@ export default function App() {
         <article className="stat-card"><span className="stat-icon">↗</span><div><small>PARKING ALERTS</small><strong>{Object.values(reports).reduce((sum, items) => sum + items.length, 0)}</strong></div><span className="stat-caption">Visitor messages</span></article>
       </div>
     </section>
-    <section className="content-grid">
-      <div className="panel form-panel"><div className="panel-heading"><div><p className="eyebrow">VEHICLE PROFILE</p><h2>{editing ? 'Edit vehicle' : 'Add a vehicle'}</h2></div><span className="step">01</span></div>
+    <section className={`content-grid ${showVehicleForm ? 'form-open' : 'garage-only'}`}>
+      {showVehicleForm && <div className="panel form-panel"><div className="panel-heading"><div><p className="eyebrow">VEHICLE PROFILE</p><h2>{editing ? 'Edit vehicle' : 'Add a vehicle'}</h2></div><button type="button" className="form-close" aria-label="Close vehicle form" onClick={() => { setShowVehicleForm(false); setEditing(null); setForm(empty); setError('') }}>×</button></div>
         <form onSubmit={saveVehicle} className="stack">
           <label>Registration number<input value={form.registration} onChange={e => setForm({...form, registration:e.target.value})} placeholder="e.g. UP 23 AB 1234" required /></label>
           <div className="two-col"><label>Vehicle type<select value={form.type} onChange={e => setForm({...form, type:e.target.value as VehicleInput['type']})}><option>Car</option><option>Bike</option><option>Scooter</option><option>Other</option></select></label><label>Color<input value={form.color} onChange={e => setForm({...form, color:e.target.value})} placeholder="White" /></label></div>
@@ -246,11 +248,11 @@ export default function App() {
             <label className="privacy-toggle"><input type="checkbox" checked={!!form.showWhatsApp} onChange={e => setForm({...form, showWhatsApp:e.target.checked})} /> Enable WhatsApp</label>
           </div>
           <p className="field-hint">All contact options are OFF by default. You can also manage them directly from each saved vehicle card.</p>
-          <div className="button-row"><button disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Add vehicle'}</button>{editing && <button type="button" className="secondary" onClick={() => {setEditing(null);setForm(empty)}}>Cancel</button>}</div>
+          <div className="button-row"><button disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Add vehicle'}</button>{editing && <button type="button" className="secondary" onClick={() => {setEditing(null);setForm(empty);setShowVehicleForm(false)}}>Cancel</button>}</div>
         </form>
-      </div>
-      <div className="vehicle-section"><div className="section-heading"><div><p className="eyebrow">YOUR GARAGE</p><h2>Saved vehicles <span className="count">{vehicles.length}</span></h2></div></div>
-        {vehicles.length === 0 ? <div className="empty-state"><div className="empty-icon">＋</div><h3>Your garage is waiting</h3><p>Add your first vehicle using the form.</p></div> : <div className="vehicle-list">{vehicles.map(v => <article className="vehicle-card" key={v.id}><div className="vehicle-icon">{v.type === 'Car' ? '🚘' : v.type === 'Bike' ? '🏍️' : v.type === 'Scooter' ? '🛵' : '🚗'}</div><div className="vehicle-info"><span className="plate">{v.registration}</span><h3>{v.makeModel}</h3><p>{v.type}{v.color ? ' · ' + v.color : ''}</p></div><div className="card-actions"><button className="secondary compact" onClick={() => startEdit(v)}>Edit</button><button className="secondary compact" disabled={busy} onClick={() => generateQR(v)}>{v.qrToken ? (v.qrDisabled ? 'Enable QR' : 'View QR') : 'Generate QR'}</button><button className="danger compact" onClick={() => deleteVehicle(v)}>Delete</button></div><details className="contact-manager">
+      </div>}
+      <div className="vehicle-section"><div className="section-heading"><div><p className="eyebrow">YOUR GARAGE</p><h2>Saved vehicles <span className="count">{vehicles.length}</span></h2></div><button className="add-vehicle-trigger" onClick={() => { setEditing(null); setForm(empty); setError(''); setShowVehicleForm(value => !value) }}><span>＋</span>{showVehicleForm ? 'Close form' : 'Add vehicle'}</button></div>
+        {vehicles.length === 0 ? <div className="empty-state"><div className="empty-icon">＋</div><h3>Your garage is waiting</h3><p>Your vehicle list will appear here once you add one.</p><button className="add-vehicle-trigger empty-add" onClick={() => { setEditing(null); setForm(empty); setShowVehicleForm(true) }}>＋ Add your first vehicle</button></div> : <div className="vehicle-list">{vehicles.map(v => <article className="vehicle-card" key={v.id}><div className="vehicle-icon">{v.type === 'Car' ? '🚘' : v.type === 'Bike' ? '🏍️' : v.type === 'Scooter' ? '🛵' : '🚗'}</div><div className="vehicle-info"><span className="plate">{v.registration}</span><h3>{v.makeModel}</h3><p>{v.type}{v.color ? ' · ' + v.color : ''}</p></div><div className="card-actions"><button className="secondary compact" onClick={() => startEdit(v)}>Edit</button><button className="secondary compact" disabled={busy} onClick={() => generateQR(v)}>{v.qrToken ? (v.qrDisabled ? 'Enable QR' : 'View QR') : 'Generate QR'}</button><button className="danger compact" onClick={() => deleteVehicle(v)}>Delete</button></div><details className="contact-manager">
             <summary className="contact-manager-summary"><span><b>Contact sharing</b><small>Manage phone number and visitor actions</small></span><span className={(contactDrafts[v.id]?.call || contactDrafts[v.id]?.sms || contactDrafts[v.id]?.whatsapp) ? 'sharing-status active' : 'sharing-status'}>{(contactDrafts[v.id]?.call || contactDrafts[v.id]?.sms || contactDrafts[v.id]?.whatsapp) ? 'Sharing on' : 'Private'}</span></summary>
             <div className="contact-manager-content">
               <input aria-label="Contact phone number" type="tel" value={contactDrafts[v.id]?.phone ?? v.contactPhone ?? ''} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', call: false, sms: false, whatsapp: false}), phone:e.target.value}}))} placeholder="Contact number (e.g. +91 98765 43210)" />
