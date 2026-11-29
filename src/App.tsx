@@ -5,7 +5,7 @@ import { auth } from './firebase'
 import { addVehicle, createVehicleQR, disableVehicleQR, editVehicle, regenerateVehicleQR, removeVehicle, subscribeReports, subscribeVehicles } from './vehicleService'
 import type { ParkingReport, Vehicle, VehicleInput } from './types'
 
-const empty: VehicleInput = { registration: '', type: 'Car', makeModel: '', color: '', displayName: '', notes: '' }
+const empty: VehicleInput = { registration: '', type: 'Car', makeModel: '', color: '', displayName: '', notes: '', contactPhone: '', shareContact: false }
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
@@ -59,7 +59,7 @@ export default function App() {
 
   function startEdit(vehicle: Vehicle) {
     setEditing(vehicle.id)
-    setForm({ registration: vehicle.registration, type: vehicle.type, makeModel: vehicle.makeModel, color: vehicle.color, displayName: vehicle.displayName, notes: vehicle.notes, qrToken: vehicle.qrToken, qrDisabled: vehicle.qrDisabled })
+    setForm({ registration: vehicle.registration, type: vehicle.type, makeModel: vehicle.makeModel, color: vehicle.color, displayName: vehicle.displayName, notes: vehicle.notes, qrToken: vehicle.qrToken, qrDisabled: vehicle.qrDisabled, contactPhone: vehicle.contactPhone ?? '', shareContact: vehicle.shareContact ?? false })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -140,6 +140,9 @@ export default function App() {
           <label>Make / model<input value={form.makeModel} onChange={e => setForm({...form, makeModel:e.target.value})} placeholder="e.g. Hyundai i20" required /></label>
           <label>Display name <span className="optional">optional</span><input value={form.displayName} onChange={e => setForm({...form, displayName:e.target.value})} placeholder="Name shown on your private dashboard" /></label>
           <label>Private notes <span className="optional">optional</span><textarea value={form.notes} onChange={e => setForm({...form, notes:e.target.value})} placeholder="Any details to remember…" rows={3} /></label>
+          <label>Contact number <span className="optional">optional</span><input type="tel" value={form.contactPhone ?? ''} onChange={e => setForm({...form, contactPhone:e.target.value})} placeholder="e.g. +91 98765 43210" /></label>
+          <label className="privacy-toggle"><input type="checkbox" checked={!!form.shareContact} onChange={e => setForm({...form, shareContact:e.target.checked})} /> Show this number on the public QR page for Call and WhatsApp</label>
+          <p className="field-hint">OFF by default. Your number stays private unless you enable this option.</p>
           <div className="button-row"><button disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Add vehicle'}</button>{editing && <button type="button" className="secondary" onClick={() => {setEditing(null);setForm(empty)}}>Cancel</button>}</div>
         </form>
       </div>
