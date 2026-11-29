@@ -1,16 +1,12 @@
 package com.parkmate.companion
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.webkit.WebChromeClient
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,7 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Bluetooth
@@ -52,7 +50,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -73,53 +70,171 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun ParkMateApp() {
         var tab by remember { mutableStateOf(0) }
-        var webCanGoBack by remember { mutableStateOf(false) }
-        var webViewRef by remember { mutableStateOf<WebView?>(null) }
-
-        BackHandler(enabled = tab == 1 && webCanGoBack) { webViewRef?.goBack() }
         MaterialTheme(
             colorScheme = darkColorScheme(
-                primary = Lime,
-                onPrimary = Ink,
-                secondary = Mint,
-                background = Ink,
-                surface = Panel,
-                onSurface = Color(0xFFEAF0F8),
-                onBackground = Color(0xFFEAF0F8)
+                primary = Lime, onPrimary = Ink, secondary = Mint,
+                background = Ink, surface = Panel,
+                onSurface = Color(0xFFEAF0F8), onBackground = Color(0xFFEAF0F8)
             )
         ) {
             Scaffold(
                 containerColor = Ink,
                 bottomBar = {
                     NavigationBar(containerColor = Color(0xFF101D2C), contentColor = Lime) {
-                        NavigationBarItem(
-                            selected = tab == 0,
-                            onClick = { tab = 0 },
-                            icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                            label = { Text("Companion") }
-                        )
-                        NavigationBarItem(
-                            selected = tab == 1,
-                            onClick = { tab = 1 },
-                            icon = { Icon(Icons.Default.Language, contentDescription = null) },
-                            label = { Text("ParkMate Web") }
-                        )
+                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 },
+                            icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("Parking") })
+                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 },
+                            icon = { Icon(Icons.Default.DirectionsCar, contentDescription = null) }, label = { Text("My Garage") })
                     }
                 }
             ) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
-                    AnimatedVisibility(
-                        visible = tab == 0,
-                        enter = fadeIn() + slideInVertically { it / 12 },
-                        exit = fadeOut() + slideOutVertically { it / 12 }
-                    ) { CompanionScreen() }
-                    if (tab == 1) {
-                        ParkMateWebScreen(
-                            onWebView = { view -> webViewRef = view },
-                            onBackState = { webCanGoBack = it }
-                        )
+                    AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen() }
+                    AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen() }
+                }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun NativeGarageScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        var user by remember { mutableStateOf(auth.currentUser) }
+        var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var registration by remember { mutableStateOf("") }
+        var makeModel by remember { mutableStateOf("") }
+        var displayName by remember { mutableStateOf("") }
+        var color by remember { mutableStateOf("") }
+        var notes by remember { mutableStateOf("") }
+        var type by remember { mutableStateOf("Car") }
+        var editingId by remember { mutableStateOf<String?>(null) }
+        var showForm by remember { mutableStateOf(false) }
+        var busy by remember { mutableStateOf(false) }
+        var message by remember { mutableStateOf("") }
+        var typeMenu by remember { mutableStateOf(false) }
+
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        DisposableEffect(user?.uid) {
+            val current = user
+            if (current == null) onDispose { }
+            else {
+                val registrationListener = db.collection("users").document(current.uid).collection("vehicles")
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
+                        else vehicles = snapshot?.documents.orEmpty()
+                    }
+                onDispose { registrationListener.remove() }
+            }
+        }
+
+        fun resetForm() {
+            registration = ""; makeModel = ""; displayName = ""; color = ""; notes = ""
+            type = "Car"; editingId = null; showForm = false
+        }
+
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("MY GARAGE", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                    Text("Your vehicles", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Manage the vehicles linked to your ParkMate account.", color = Muted, fontSize = 12.sp)
+                }
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Lime), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Ink)
+                }
+            }
+            if (user == null) {
+                CardBlock {
+                    SectionTitle("Sign in required", "Sign in from the Parking tab to manage your vehicles.")
+                }
+            } else {
+                Button(onClick = { resetForm(); showForm = true }, modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                    Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Add vehicle", fontWeight = FontWeight.Bold)
+                }
+                if (showForm) {
+                    CardBlock {
+                        SectionTitle(if (editingId == null) "Add a vehicle" else "Edit vehicle", "Details are saved securely to your ParkMate account.")
+                        OutlinedTextField(registration, { registration = it }, label = { Text("Registration number *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                        OutlinedTextField(makeModel, { makeModel = it }, label = { Text("Make and model *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                        OutlinedTextField(displayName, { displayName = it }, label = { Text("Display name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                        OutlinedTextField(color, { color = it }, label = { Text("Vehicle colour") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                        ExposedDropdownMenuBox(expanded = typeMenu, onExpandedChange = { typeMenu = !typeMenu }) {
+                            OutlinedTextField(type, {}, readOnly = true, label = { Text("Vehicle type") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(typeMenu) }, modifier = Modifier.fillMaxWidth().menuAnchor(), colors = fieldColors())
+                            ExposedDropdownMenu(expanded = typeMenu, onDismissRequest = { typeMenu = false }) {
+                                listOf("Car", "Bike", "Scooter", "Other").forEach { item ->
+                                    DropdownMenuItem(text = { Text(item) }, onClick = { type = item; typeMenu = false })
+                                }
+                            }
+                        }
+                        OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2, colors = fieldColors())
+                        Button(onClick = {
+                            val current = user ?: return@Button
+                            if (registration.isBlank() || makeModel.isBlank()) { message = "Registration number and make/model are required."; return@Button }
+                            busy = true
+                            val data = hashMapOf<String, Any>(
+                                "registration" to registration.trim().uppercase(), "type" to type,
+                                "makeModel" to makeModel.trim(), "displayName" to displayName.trim(),
+                                "color" to color.trim(), "notes" to notes.trim(), "updatedAt" to System.currentTimeMillis()
+                            )
+                            val collection = db.collection("users").document(current.uid).collection("vehicles")
+                            val task = if (editingId == null) {
+                                data["createdAt"] = System.currentTimeMillis()
+                                collection.add(data)
+                            } else collection.document(editingId!!).update(data)
+                            task.addOnSuccessListener { busy = false; message = if (editingId == null) "Vehicle added." else "Vehicle updated."; resetForm() }
+                                .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not save vehicle." }
+                        }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                            Text(if (busy) "Saving…" else "Save vehicle", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(onClick = { resetForm() }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
                     }
                 }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    if (vehicles.isEmpty()) item {
+                        CardBlock {
+                            Text("Your garage is empty", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Add your first car, bike or scooter to get started.", color = Muted, fontSize = 13.sp)
+                        }
+                    }
+                    items(vehicles, key = { it.id }) { vehicle ->
+                        CardBlock {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(vehicle.getString("registration") ?: "Vehicle", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text(listOfNotNull(vehicle.getString("makeModel"), vehicle.getString("type"), vehicle.getString("color")).filter { it.isNotBlank() }.joinToString(" • "), color = Muted, fontSize = 12.sp)
+                                    vehicle.getString("displayName")?.takeIf { it.isNotBlank() }?.let { Text(it, color = Mint, fontSize = 11.sp) }
+                                }
+                                IconButton(onClick = {
+                                    registration = vehicle.getString("registration") ?: ""
+                                    makeModel = vehicle.getString("makeModel") ?: ""
+                                    displayName = vehicle.getString("displayName") ?: ""
+                                    color = vehicle.getString("color") ?: ""
+                                    notes = vehicle.getString("notes") ?: ""
+                                    type = vehicle.getString("type") ?: "Car"
+                                    editingId = vehicle.id; showForm = true
+                                }) { Icon(Icons.Default.Edit, contentDescription = "Edit vehicle", tint = Mint) }
+                                IconButton(onClick = {
+                                    val current = user ?: return@IconButton
+                                    db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id).delete()
+                                        .addOnSuccessListener { message = "Vehicle deleted." }
+                                        .addOnFailureListener { message = it.localizedMessage ?: "Could not delete vehicle." }
+                                }) { Icon(Icons.Default.Delete, contentDescription = "Delete vehicle", tint = Color(0xFFFFA5A5)) }
+                            }
+                        }
+                    }
+                }
+                if (message.isNotBlank()) Text(message, color = Muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
             }
         }
     }
@@ -136,7 +251,7 @@ class MainActivity : ComponentActivity() {
         var selectedVehicle by remember { mutableStateOf<Pair<String, String>?>(null) }
         var devices by remember { mutableStateOf<List<BluetoothDevice>>(emptyList()) }
         var selectedDevice by remember { mutableStateOf<BluetoothDevice?>(null) }
-        var message by remember { mutableStateOf("Sign in with the same account used on ParkMate Web.") }
+        var message by remember { mutableStateOf("Sign in to your ParkMate account.") }
         var monitoring by remember { mutableStateOf(getSharedPreferences("parkmate_monitor", MODE_PRIVATE).getBoolean("monitoring", false)) }
         var showDevices by remember { mutableStateOf(false) }
         var vehicleMenu by remember { mutableStateOf(false) }
@@ -438,31 +553,5 @@ class MainActivity : ComponentActivity() {
         cursorColor = Lime
     )
 
-    @SuppressLint("SetJavaScriptEnabled")
-    @Composable
-    private fun ParkMateWebScreen(onWebView: (WebView) -> Unit, onBackState: (Boolean) -> Unit) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize().background(Ink),
-            factory = { context ->
-                WebView(context).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.loadsImagesAutomatically = true
-                    settings.javaScriptCanOpenWindowsAutomatically = false
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(view: WebView, url: String?) {
-                            onBackState(view.canGoBack())
-                        }
-                        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                            return false
-                        }
-                    }
-                    webChromeClient = WebChromeClient()
-                    loadUrl("https://parkmate-qr.web.app")
-                    onWebView(this)
-                }
-            },
-            update = { view -> onWebView(view); onBackState(view.canGoBack()) }
-        )
-    }
+
 }
