@@ -30,7 +30,7 @@ export default function App() {
   }, [user])
   useEffect(() => {
     if (!user) return
-    const stops = vehicles.filter(v => v.qrToken).map(v => subscribeReports(user.uid, v.qrToken!, items => setReports(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
+    const stops = vehicles.filter(v => v.qrToken).map(v => subscribeReports(v.qrToken!, items => setReports(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
     return () => stops.forEach(stop => stop())
   }, [user, vehicles])
 
