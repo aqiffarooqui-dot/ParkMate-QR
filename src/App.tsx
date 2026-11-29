@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { QRCodeCanvas } from 'qrcode.react'
 import { auth } from './firebase'
-import { addVehicle, createVehicleQR, disableVehicleQR, editVehicle, regenerateVehicleQR, removeVehicle, subscribeReports, subscribeVehicles } from './vehicleService'
+import { addVehicle, createVehicleQR, disableVehicleQR, editVehicle, regenerateVehicleQR, removeVehicle, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
 import type { ParkingReport, Vehicle, VehicleInput } from './types'
 
 const empty: VehicleInput = { registration: '', type: 'Car', makeModel: '', color: '', displayName: '', notes: '', contactPhone: '', shareContact: false }
@@ -15,6 +15,7 @@ export default function App() {
   const [password, setPassword] = useState('')
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [reports, setReports] = useState<Record<string, ParkingReport[]>>({})
+  const [contactDrafts, setContactDrafts] = useState<Record<string, { phone: string; call: boolean; sms: boolean; whatsapp: boolean }>>({})
   const [form, setForm] = useState<VehicleInput>(empty)
   const [editing, setEditing] = useState<string | null>(null)
   const [selectedQR, setSelectedQR] = useState<Vehicle | null>(null)
@@ -28,6 +29,20 @@ export default function App() {
     if (!user) { setVehicles([]); setReports({}); return }
     return subscribeVehicles(user.uid, setVehicles, e => setError(e.message))
   }, [user])
+  useEffect(() => {
+    setContactDrafts(old => {
+      const next = { ...old }
+      for (const v of vehicles) {
+        if (!next[v.id]) next[v.id] = {
+          phone: v.contactPhone ?? '',
+          call: v.showCall ?? v.shareContact ?? false,
+          sms: v.showSms ?? v.shareContact ?? false,
+          whatsapp: v.showWhatsApp ?? v.shareContact ?? false,
+        }
+      }
+      return next
+    })
+  }, [vehicles])
   useEffect(() => {
     if (!user) return
     const stops = vehicles.filter(v => v.qrToken).map(v => subscribeReports(v.qrToken!, items => setReports(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
@@ -59,7 +74,7 @@ export default function App() {
 
   function startEdit(vehicle: Vehicle) {
     setEditing(vehicle.id)
-    setForm({ registration: vehicle.registration, type: vehicle.type, makeModel: vehicle.makeModel, color: vehicle.color, displayName: vehicle.displayName, notes: vehicle.notes, qrToken: vehicle.qrToken, qrDisabled: vehicle.qrDisabled ?? false, contactPhone: vehicle.contactPhone ?? '', shareContact: vehicle.shareContact ?? false })
+    setForm({ registration: vehicle.registration, type: vehicle.type, makeModel: vehicle.makeModel, color: vehicle.color, displayName: vehicle.displayName, notes: vehicle.notes, qrToken: vehicle.qrToken, qrDisabled: vehicle.qrDisabled ?? false, contactPhone: vehicle.contactPhone ?? '', shareContact: vehicle.shareContact ?? false, showCall: vehicle.showCall ?? vehicle.shareContact ?? false, showSms: vehicle.showSms ?? vehicle.shareContact ?? false, showWhatsApp: vehicle.showWhatsApp ?? vehicle.shareContact ?? false })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -102,6 +117,23 @@ export default function App() {
     link.click()
   }
 
+  async function saveContactSettings(vehicle: Vehicle) {
+    if (!user) return
+    const draft = contactDrafts[vehicle.id]
+    if (!draft) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      await updateVehicleContactSettings(user.uid, vehicle.id, {
+        contactPhone: draft.phone.trim(),
+        showCall: draft.call,
+        showSms: draft.sms,
+        showWhatsApp: draft.whatsapp,
+      })
+      setNotice('Contact options updated and QR page synced.')
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not update contact options') }
+    finally { setBusy(false) }
+  }
+
   async function deleteVehicle(vehicle: Vehicle) {
     if (!user || !window.confirm('Delete this vehicle record and deactivate its QR?')) return
     try { await removeVehicle(user.uid, vehicle.id, vehicle.qrToken); setNotice('Vehicle and its QR deleted.') }
@@ -141,13 +173,26 @@ export default function App() {
           <label>Display name <span className="optional">optional</span><input value={form.displayName} onChange={e => setForm({...form, displayName:e.target.value})} placeholder="Name shown on your private dashboard" /></label>
           <label>Private notes <span className="optional">optional</span><textarea value={form.notes} onChange={e => setForm({...form, notes:e.target.value})} placeholder="Any details to remember…" rows={3} /></label>
           <label>Contact number <span className="optional">optional</span><input type="tel" value={form.contactPhone ?? ''} onChange={e => setForm({...form, contactPhone:e.target.value})} placeholder="e.g. +91 98765 43210" /></label>
-          <label className="privacy-toggle"><input type="checkbox" checked={!!form.shareContact} onChange={e => setForm({...form, shareContact:e.target.checked})} /> Show this number on the public QR page for Call and WhatsApp</label>
-          <p className="field-hint">OFF by default. Your number stays private unless you enable this option.</p>
+          <div className="contact-pref-grid">
+            <label className="privacy-toggle"><input type="checkbox" checked={!!form.showCall} onChange={e => setForm({...form, showCall:e.target.checked})} /> Enable Call</label>
+            <label className="privacy-toggle"><input type="checkbox" checked={!!form.showSms} onChange={e => setForm({...form, showSms:e.target.checked})} /> Enable SMS / Text</label>
+            <label className="privacy-toggle"><input type="checkbox" checked={!!form.showWhatsApp} onChange={e => setForm({...form, showWhatsApp:e.target.checked})} /> Enable WhatsApp</label>
+          </div>
+          <p className="field-hint">All contact options are OFF by default. You can also manage them directly from each saved vehicle card.</p>
           <div className="button-row"><button disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Add vehicle'}</button>{editing && <button type="button" className="secondary" onClick={() => {setEditing(null);setForm(empty)}}>Cancel</button>}</div>
         </form>
       </div>
       <div className="vehicle-section"><div className="section-heading"><div><p className="eyebrow">YOUR GARAGE</p><h2>Saved vehicles <span className="count">{vehicles.length}</span></h2></div></div>
-        {vehicles.length === 0 ? <div className="empty-state"><div className="empty-icon">＋</div><h3>Your garage is waiting</h3><p>Add your first vehicle using the form.</p></div> : <div className="vehicle-list">{vehicles.map(v => <article className="vehicle-card" key={v.id}><div className="vehicle-icon">{v.type === 'Car' ? '🚘' : v.type === 'Bike' ? '🏍️' : v.type === 'Scooter' ? '🛵' : '🚗'}</div><div className="vehicle-info"><span className="plate">{v.registration}</span><h3>{v.makeModel}</h3><p>{v.type}{v.color ? ' · ' + v.color : ''}</p></div><div className="card-actions"><button className="secondary compact" onClick={() => startEdit(v)}>Edit</button><button className="secondary compact" disabled={busy} onClick={() => generateQR(v)}>{v.qrToken ? (v.qrDisabled ? 'Enable QR' : 'View QR') : 'Generate QR'}</button><button className="danger compact" onClick={() => deleteVehicle(v)}>Delete</button></div>{v.qrToken && <div className="qr-actions">{!v.qrDisabled && <button className="secondary compact" disabled={busy} onClick={() => disableQR(v)}>Disable QR</button>}<button className="secondary compact" disabled={busy} onClick={() => replaceQR(v)}>Replace QR</button></div>}
+        {vehicles.length === 0 ? <div className="empty-state"><div className="empty-icon">＋</div><h3>Your garage is waiting</h3><p>Add your first vehicle using the form.</p></div> : <div className="vehicle-list">{vehicles.map(v => <article className="vehicle-card" key={v.id}><div className="vehicle-icon">{v.type === 'Car' ? '🚘' : v.type === 'Bike' ? '🏍️' : v.type === 'Scooter' ? '🛵' : '🚗'}</div><div className="vehicle-info"><span className="plate">{v.registration}</span><h3>{v.makeModel}</h3><p>{v.type}{v.color ? ' · ' + v.color : ''}</p></div><div className="card-actions"><button className="secondary compact" onClick={() => startEdit(v)}>Edit</button><button className="secondary compact" disabled={busy} onClick={() => generateQR(v)}>{v.qrToken ? (v.qrDisabled ? 'Enable QR' : 'View QR') : 'Generate QR'}</button><button className="danger compact" onClick={() => deleteVehicle(v)}>Delete</button></div><div className="contact-manager">
+            <div className="contact-manager-heading"><b>QR contact options</b><span>{(contactDrafts[v.id]?.call || contactDrafts[v.id]?.sms || contactDrafts[v.id]?.whatsapp) ? 'Sharing enabled' : 'Private'}</span></div>
+            <input aria-label="Contact phone number" type="tel" value={contactDrafts[v.id]?.phone ?? v.contactPhone ?? ''} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', call: false, sms: false, whatsapp: false}), phone:e.target.value}}))} placeholder="Contact number (e.g. +91 98765 43210)" />
+            <div className="contact-manager-toggles">
+              <label className="privacy-toggle"><input type="checkbox" checked={!!contactDrafts[v.id]?.call} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', call: false, sms: false, whatsapp: false}), call:e.target.checked}}))} /> Call</label>
+              <label className="privacy-toggle"><input type="checkbox" checked={!!contactDrafts[v.id]?.sms} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', call: false, sms: false, whatsapp: false}), sms:e.target.checked}}))} /> Text</label>
+              <label className="privacy-toggle"><input type="checkbox" checked={!!contactDrafts[v.id]?.whatsapp} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', call: false, sms: false, whatsapp: false}), whatsapp:e.target.checked}}))} /> WhatsApp</label>
+            </div>
+            <button className="secondary compact" disabled={busy} onClick={() => saveContactSettings(v)}>Save contact settings</button>
+          </div>{v.qrToken && <div className="qr-actions">{!v.qrDisabled && <button className="secondary compact" disabled={busy} onClick={() => disableQR(v)}>Disable QR</button>}<button className="secondary compact" disabled={busy} onClick={() => replaceQR(v)}>Replace QR</button></div>}
           {v.qrToken && <div className="report-list"><b>Parking alerts ({reports[v.id]?.length ?? 0})</b>{(reports[v.id] ?? []).length === 0 ? <p>No visitor alerts yet.</p> : reports[v.id].map(r => <div className="report-item" key={r.id}><strong>{r.category}</strong><p>{r.message}</p><small>{new Date(r.createdAt).toLocaleString()}</small></div>)}</div>}
         </article>)}</div>}
         <div className="privacy-note"><span>🔒</span><p><b>Privacy first</b><br />The visitor QR page shows only your vehicle details. Your email, phone number, private notes and live location stay hidden.</p></div>
