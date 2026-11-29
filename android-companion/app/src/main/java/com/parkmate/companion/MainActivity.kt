@@ -1,6 +1,8 @@
 package com.parkmate.companion
 
 import android.Manifest
+import android.app.AlertDialog
+import android.app.NotificationManager
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
@@ -22,6 +24,7 @@ import android.content.Intent
 import android.net.Uri
 import android.content.ContentValues
 import android.provider.MediaStore
+import android.provider.Settings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -96,6 +99,23 @@ private val Muted = Color(0xFF9BAABD)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4201)
+        }
+        if (Build.VERSION.SDK_INT >= 34 &&
+            !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+        ) {
+            AlertDialog.Builder(this)
+                .setTitle("Enable urgent full-screen alerts")
+                .setMessage("Allow ParkMate to show an urgent visitor alert over the lock screen. If this access is unavailable, Android will show a high-priority notification instead.")
+                .setNegativeButton("Later", null)
+                .setPositiveButton("Open settings") { _, _ ->
+                    startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName")))
+                }
+                .show()
+        }
         setContent { ParkMateApp() }
     }
 
