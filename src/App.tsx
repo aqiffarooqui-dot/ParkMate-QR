@@ -59,7 +59,7 @@ export default function App() {
 
   function startEdit(vehicle: Vehicle) {
     setEditing(vehicle.id)
-    setForm({ registration: vehicle.registration, type: vehicle.type, makeModel: vehicle.makeModel, color: vehicle.color, displayName: vehicle.displayName, notes: vehicle.notes, qrToken: vehicle.qrToken, qrDisabled: vehicle.qrDisabled, contactPhone: vehicle.contactPhone ?? '', shareContact: vehicle.shareContact ?? false })
+    setForm({ registration: vehicle.registration, type: vehicle.type, makeModel: vehicle.makeModel, color: vehicle.color, displayName: vehicle.displayName, notes: vehicle.notes, qrToken: vehicle.qrToken, qrDisabled: vehicle.qrDisabled ?? false, contactPhone: vehicle.contactPhone ?? '', shareContact: vehicle.shareContact ?? false })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
