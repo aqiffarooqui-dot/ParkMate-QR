@@ -6,8 +6,16 @@ export type Vehicle = {
   color: string
   displayName: string
   notes: string
+  qrToken?: string
   createdAt?: number
   updatedAt?: number
 }
 
 export type VehicleInput = Omit<Vehicle, 'id' | 'createdAt' | 'updatedAt'>
+
+export type ParkingReport = {
+  id: string
+  category: string
+  message: string
+  createdAt: number
+}
