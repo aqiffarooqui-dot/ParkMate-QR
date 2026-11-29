@@ -28,6 +28,8 @@ class BluetoothMonitorService : Service() {
     private var deviceAddress: String? = null
     private var deviceName: String = "Car Bluetooth"
     private var receiverRegistered = false
+    private var serviceActive = false
+    private var captureInProgress = false
 
     private val disconnectReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -53,6 +55,7 @@ class BluetoothMonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        serviceActive = true
         val preferences = getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         uid = intent?.getStringExtra(EXTRA_UID) ?: preferences.getString(EXTRA_UID, null)
         vehicleId = intent?.getStringExtra(EXTRA_VEHICLE_ID) ?: preferences.getString(EXTRA_VEHICLE_ID, null)
@@ -88,6 +91,7 @@ class BluetoothMonitorService : Service() {
     }
 
     private fun captureAndSaveLocation() {
+        if (!serviceActive || captureInProgress) return
         val authenticatedUid = FirebaseAuth.getInstance().currentUser?.uid
         if (authenticatedUid.isNullOrBlank() || authenticatedUid != uid) {
             updateNotification("ParkMate session ended. Monitoring has stopped; sign in again to restart.")
@@ -102,17 +106,23 @@ class BluetoothMonitorService : Service() {
             return
         }
 
+        captureInProgress = true
         updateNotification("Bluetooth disconnected. Saving parking location…")
         try {
             LocationServices.getFusedLocationProviderClient(this)
                 .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
                 .addOnSuccessListener { location ->
+                    if (!serviceActive || FirebaseAuth.getInstance().currentUser?.uid != uid) {
+                        captureInProgress = false
+                        return@addOnSuccessListener
+                    }
                     if (location == null) {
+                        captureInProgress = false
                         updateNotification("Could not get GPS fix. Keep Location enabled and try again.")
                         return@addOnSuccessListener
                     }
                     val currentUid = uid ?: return@addOnSuccessListener
-                    val currentVehicleId = vehicleId ?: return@addOnSuccessListener
+                    val currentVehicleId = vehicleId ?: run { captureInProgress = false; return@addOnSuccessListener }
                     val data = mapOf(
                         "latitude" to location.latitude,
                         "longitude" to location.longitude,
@@ -124,16 +134,20 @@ class BluetoothMonitorService : Service() {
                         .collection("vehicles").document(currentVehicleId)
                         .collection("parkingHistory").add(data)
                         .addOnSuccessListener {
-                            updateNotification("Parking location saved successfully.")
+                            captureInProgress = false
+                            if (serviceActive) updateNotification("Parking location saved successfully.")
                         }
                         .addOnFailureListener {
-                            updateNotification("Location could not sync. Check internet and sign in again.")
+                            captureInProgress = false
+                            if (serviceActive) updateNotification("Location could not sync. Check internet and sign in again.")
                         }
                 }
                 .addOnFailureListener {
-                    updateNotification("GPS request failed. Check Location permission and settings.")
+                    captureInProgress = false
+                    if (serviceActive) updateNotification("GPS request failed. Check Location permission and settings.")
                 }
         } catch (_: SecurityException) {
+            captureInProgress = false
             updateNotification("Location permission was removed. Open ParkMate Companion.")
         }
     }
@@ -163,6 +177,8 @@ class BluetoothMonitorService : Service() {
     }
 
     override fun onDestroy() {
+        serviceActive = false
+        captureInProgress = false
         if (receiverRegistered) {
             try { unregisterReceiver(disconnectReceiver) } catch (_: IllegalArgumentException) { }
             receiverRegistered = false
