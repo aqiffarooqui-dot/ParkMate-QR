@@ -43,6 +43,24 @@ service cloud.firestore {
       }
     }
 
+    match /publicAbuseReports/{reportId} {
+      allow create: if request.resource.data.keys().hasOnly(['token', 'reason', 'details', 'createdAt'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() == 32
+        && exists(/databases/$(database)/documents/publicVehicles/$(request.resource.data.token))
+        && request.resource.data.reason in [
+          'Inappropriate or misleading content',
+          'Privacy or personal information concern',
+          'Spam or suspicious activity',
+          'QR code misuse',
+          'Other concern'
+        ]
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 500
+        && request.resource.data.createdAt is int;
+      allow read, update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
