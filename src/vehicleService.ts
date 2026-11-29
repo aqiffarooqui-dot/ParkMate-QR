@@ -110,8 +110,9 @@ export async function submitParkingReport(token: string, category: string, messa
 }
 
 export function subscribeReports(token: string, callback: (reports: ParkingReport[]) => void, onError: (error: Error) => void) {
-  return onSnapshot(reportsCollection(token), snapshot => {
-    callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as ParkingReport).sort((a, b) => b.createdAt - a.createdAt))
+  const recentReports = query(reportsCollection(token), orderBy('createdAt', 'desc'), limit(50))
+  return onSnapshot(recentReports, snapshot => {
+    callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as ParkingReport))
   }, onError)
 }
 
@@ -125,7 +126,7 @@ export async function submitAbuseReport(token: string, reason: string, details: 
 }
 
 export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void, onError: (error: Error) => void) {
-  const reportsQuery = query(collection(db, 'publicAbuseReports'), orderBy('createdAt', 'desc'))
+  const reportsQuery = query(collection(db, 'publicAbuseReports'), orderBy('createdAt', 'desc'), limit(100))
   return onSnapshot(reportsQuery, snapshot => {
     callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as AbuseReport))
   }, onError)
