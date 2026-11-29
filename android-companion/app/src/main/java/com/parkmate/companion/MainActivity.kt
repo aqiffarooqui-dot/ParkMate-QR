@@ -187,12 +187,17 @@ class MainActivity : ComponentActivity() {
                                 "color" to color.trim(), "notes" to notes.trim(), "updatedAt" to System.currentTimeMillis()
                             )
                             val collection = db.collection("users").document(current.uid).collection("vehicles")
-                            val task = if (editingId == null) {
+                            val wasEditing = editingId != null
+                            if (!wasEditing) {
                                 data["createdAt"] = System.currentTimeMillis()
                                 collection.add(data)
-                            } else collection.document(editingId!!).update(data)
-                            task.addOnSuccessListener { busy = false; message = if (editingId == null) "Vehicle added." else "Vehicle updated."; resetForm() }
-                                .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not save vehicle." }
+                                    .addOnSuccessListener { busy = false; message = "Vehicle added."; resetForm() }
+                                    .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not add vehicle." }
+                            } else {
+                                collection.document(editingId!!).update(data)
+                                    .addOnSuccessListener { busy = false; message = "Vehicle updated."; resetForm() }
+                                    .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not update vehicle." }
+                            }
                         }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
                             Text(if (busy) "Saving…" else "Save vehicle", fontWeight = FontWeight.Bold)
