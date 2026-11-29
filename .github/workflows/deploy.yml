@@ -32,29 +32,6 @@ jobs:
         run: |
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
-      - name: Grant initial ParkMate admin
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          npm install --no-save --package-lock=false firebase-admin
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/admin-service-account.json"
-          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/admin-service-account.json" node <<'NODE'
-          const fs = require('fs');
-          const { initializeApp, cert } = require('firebase-admin/app');
-          const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-          const serviceAccount = JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, 'utf8'));
-          initializeApp({ credential: cert(serviceAccount) });
-          getFirestore().doc('adminUsers/TNgeP3B7iJf3NevBAGVBXyy8igg1').set({
-            active: true,
-            createdAt: FieldValue.serverTimestamp()
-          }).then(() => {
-            console.log('Initial ParkMate administrator record created.');
-            process.exit(0);
-          }).catch(error => {
-            console.error('Could not create admin record:', error.message);
-            process.exit(1);
-          });
-          NODE
       - name: Deploy Hosting and Firestore rules
         env:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
