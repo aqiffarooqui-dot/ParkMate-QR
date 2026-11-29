@@ -318,3 +318,23 @@ body:has(.app-shell){background:radial-gradient(ellipse at 4% 0%,#263d4d 0,trans
  .app-shell .contact-manager-summary{padding:12px}
  .contact-manager-content{padding:0 12px 12px}
 }
+
+
+/* Discreet visitor abuse-report and moderation feedback */
+.visitor-abuse{margin-top:18px;border:1px solid #ffffff13;border-radius:15px;background:#101d2b;overflow:hidden}
+.visitor-abuse>summary{display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer;padding:14px 16px;color:#91a4b8;font-size:10px;font-weight:700}
+.visitor-abuse>summary::-webkit-details-marker{display:none}
+.visitor-abuse>summary>span:first-child{color:#d4b77c;font-size:15px}
+.visitor-abuse-chevron{margin-left:auto;color:#9db1c5;font-size:16px}
+.visitor-abuse[open] .visitor-abuse-chevron{transform:rotate(45deg)}
+.visitor-abuse-form{display:grid;gap:12px;padding:0 16px 16px}
+.visitor-abuse-form>p{margin:0;color:#91a3b6;font-size:10px;line-height:1.6}
+.visitor-abuse-form label{font-size:10px}
+.visitor-abuse-form select,.visitor-abuse-form textarea{background:#0b1725;border:1px solid #304358;border-radius:10px;padding:11px 12px;color:#edf4fb;font-size:11px}
+.visitor-abuse-optional{color:#71869b;font-weight:400}
+.visitor-abuse-submit{justify-self:start;padding:10px 13px;border-radius:9px;background:#344052;color:#e5edf5;font-size:10px;font-weight:800}
+.visitor-abuse-submit:disabled{opacity:.6}
+.visitor-abuse-success{padding:0 16px 16px;color:#c7f36b}
+.visitor-abuse-success b{font-size:11px}
+.visitor-abuse-success p{margin:5px 0 0;color:#91a3b6;font-size:10px}
+@media(max-width:560px){.visitor-abuse>summary{padding:13px}.visitor-abuse-form{padding:0 13px 13px}.visitor-abuse-submit{width:100%}}
