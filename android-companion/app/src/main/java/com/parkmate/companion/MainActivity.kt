@@ -74,6 +74,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import androidx.print.PrintHelper
 
 private const val PARKMATE_ADMIN_UID = "TNgeP3B7iJf3NevBAGVBXyy8igg1"
 
@@ -673,6 +674,12 @@ class MainActivity : ComponentActivity() {
                             }
                             OutlinedButton(onClick = { saveOrShareSticker(true) }, modifier = Modifier.fillMaxWidth()) { Text("Share sticker image") }
                             OutlinedButton(onClick = {
+                                val image = stickerBitmap
+                                if (image == null) message = "Sticker image is not ready."
+                                else runCatching { PrintHelper(context).apply { scaleMode = PrintHelper.SCALE_MODE_FIT }.printBitmap("ParkMate-sticker", image) }
+                                    .onFailure { message = it.localizedMessage ?: "Could not open the print service." }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Print sticker") }
+                            OutlinedButton(onClick = {
                                 val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, qrUrl) }
                                 startActivity(Intent.createChooser(share, "Share ParkMate QR link"))
                             }, modifier = Modifier.fillMaxWidth()) { Text("Share QR link") }
@@ -1175,7 +1182,7 @@ class MainActivity : ComponentActivity() {
                     item {
                         OutlinedButton(
                             onClick = {
-                                stopService(Intent(this@MainActivity, BluetoothMonitorService::class.java))
+                                startService(Intent(this@MainActivity, BluetoothMonitorService::class.java).putExtra(BluetoothMonitorService.EXTRA_STOP, true))
                                 auth.signOut()
                                 user = null
                                 monitoring = false
