@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { QRCodeCanvas } from 'qrcode.react'
+import './sticker.css'
 import { auth, db } from './firebase'
 import { doc, getDoc } from 'firebase/firestore'
 import AdminPanel from './AdminPanel'
@@ -115,7 +116,7 @@ export default function App() {
     try {
       const token = await createVehicleQR(user.uid, vehicle)
       setSelectedQR({ ...vehicle, qrToken: token })
-      setNotice('Your vehicle QR is ready. You can print or save it.')
+      setNotice('Your vehicle QR is ready. You can print, share or download the sticker.')
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not generate QR') }
     finally { setBusy(false) }
   }
@@ -134,12 +135,12 @@ export default function App() {
     try {
       const token = await regenerateVehicleQR(user.uid, vehicle)
       setSelectedQR({ ...vehicle, qrToken: token, qrDisabled: false })
-      setNotice('New QR created. Download and replace any old printed QR.')
+      setNotice('New QR created. Download and replace any old printed sticker.')
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not replace QR') }
     finally { setBusy(false) }
   }
 
-  function createPosterImage(): Promise<File | null> {
+  function createStickerImage(): Promise<File | null> {
     const qr = qrCanvas.current
     if (!qr || !selectedQR) return Promise.resolve(null)
     const canvas = document.createElement('canvas')
@@ -168,13 +169,13 @@ export default function App() {
     ctx.fillStyle = '#64748b'; ctx.font = '25px Arial'; ctx.fillText('Parking assistance • Call / message options', 600, 1520)
     return new Promise(resolve => canvas.toBlob(blob => {
       if (!blob) return resolve(null)
-      resolve(new File([blob], `parkmate-${selectedQR.registration.replace(/\\s+/g, '-')}-poster.png`, { type: 'image/png' }))
+      resolve(new File([blob], `parkmate-${selectedQR.registration.replace(/\s+/g, '-')}-sticker.png`, { type: 'image/png' }))
     }, 'image/png'))
   }
 
   async function sharePoster() {
     if (!selectedQR) return
-    const file = await createPosterImage()
+    const file = await createStickerImage()
     try {
       if (file && navigator.canShare?.({ files: [file] }) && navigator.share) {
         await navigator.share({ title: `ParkMate QR · ${selectedQR.registration}`, text: 'Scan this QR for parking assistance.', files: [file] })
@@ -185,13 +186,13 @@ export default function App() {
         setNotice('Vehicle QR link copied. You can share it anywhere.')
       }
     } catch (e) {
-      if (e instanceof Error && e.name !== 'AbortError') setError('Could not share the QR poster. Try downloading it instead.')
+      if (e instanceof Error && e.name !== 'AbortError') setError('Could not share the sticker. Try downloading it instead.')
     }
   }
 
   async function downloadPoster() {
-    const file = await createPosterImage()
-    if (!file) { setError('Could not create the poster. Please try again.'); return }
+    const file = await createStickerImage()
+    if (!file) { setError('Could not create the sticker. Please try again.'); return }
     const url = URL.createObjectURL(file)
     const link = document.createElement('a')
     link.href = url
@@ -326,14 +327,14 @@ export default function App() {
         <div className="privacy-note"><span>🔒</span><p><b>Privacy first</b><br />The visitor QR page shows only your vehicle details. Your email, phone number, private notes and live location stay hidden.</p></div>
       </div>
     </section>
-    {selectedQR && <div className="modal-backdrop" role="presentation" onClick={() => setSelectedQR(null)}><section className="qr-modal qr-modal-premium" role="dialog" aria-modal="true" aria-label="Vehicle QR code" onClick={e => e.stopPropagation()}><button className="modal-close secondary compact" onClick={() => setSelectedQR(null)}>Close</button><p className="eyebrow">YOUR PARKMATE QR</p><h2>{selectedQR.registration}</h2><div className="qr-poster-print">
+    {selectedQR && <div className="modal-backdrop" role="presentation" onClick={() => setSelectedQR(null)}><section className="qr-modal qr-modal-premium" role="dialog" aria-modal="true" aria-label="Vehicle QR sticker" onClick={e => e.stopPropagation()}><button className="modal-close secondary compact" onClick={() => setSelectedQR(null)}>Close</button><p className="eyebrow">YOUR PARKMATE STICKER</p><h2>{selectedQR.registration}</h2><div className="qr-poster-print">
         <div className="poster-brand"><span className="poster-mark">P</span><div><b>ParkMate</b><small>QR PARKING ASSIST</small></div></div>
         <p className="poster-kicker">A LITTLE HELP GOES A LONG WAY</p>
         <div className="poster-vehicle"><strong>{selectedQR.registration}</strong><span>{selectedQR.makeModel || selectedQR.type}</span><small>{selectedQR.type}{selectedQR.color ? ` · ${selectedQR.color}` : ''}</small></div>
         <div className="qr-paper"><QRCodeCanvas ref={qrCanvas} value={qrUrl} size={240} level="H" includeMargin /></div>
         <div className="poster-scan"><b>SCAN FOR PARKING ASSISTANCE</b><span>Need to reach the vehicle owner? Scan this code.</span></div>
         <div className="poster-footer"><span>PRIVATE BY DESIGN</span><span>parkmate-qr.web.app</span></div>
-      </div><p className="muted qr-hint">This print-ready design includes your vehicle details and a scannable QR code.</p><div className="qr-modal-actions"><button onClick={() => window.print()}>Print poster</button><button className="secondary" onClick={sharePoster}>Share poster</button><button className="secondary" onClick={downloadPoster}>Download poster</button></div><button className="qr-link-copy" onClick={() => { navigator.clipboard.writeText(qrUrl).then(() => setNotice('QR page link copied.')); }}>Copy QR page link</button><p className="privacy-foot">Only public vehicle details appear on this poster. Private notes and parking history are never printed.</p></section></div>}
+      </div><p className="muted qr-hint">Print-ready 3 × 4 inch vehicle sticker. Print at actual size (100%) for the intended dimensions.</p><div className="qr-modal-actions"><button onClick={() => window.print()}>Print sticker</button><button className="secondary" onClick={sharePoster}>Share sticker</button><button className="secondary" onClick={downloadPoster}>Download sticker</button></div><button className="qr-link-copy" onClick={() => { navigator.clipboard.writeText(qrUrl).then(() => setNotice('QR page link copied.')); }}>Copy QR page link</button><p className="privacy-foot">Only public vehicle details appear on this poster. Private notes and parking history are never printed.</p></section></div>}
     <footer>ParkMate QR <span>Phase 3 · Private parking locations</span></footer>
   </main>
 }
