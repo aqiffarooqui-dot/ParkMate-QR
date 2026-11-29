@@ -7,16 +7,20 @@ const publicVehicleDoc = (token: string) => doc(db, 'publicVehicles', token)
 const reportsCollection = (token: string) => collection(db, 'publicVehicles', token, 'reports')
 
 function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
+  const showCall = vehicle.showCall ?? vehicle.shareContact ?? false
+  const showSms = vehicle.showSms ?? vehicle.shareContact ?? false
+  const showWhatsApp = vehicle.showWhatsApp ?? vehicle.shareContact ?? false
+  const hasContactAction = showCall || showSms || showWhatsApp
   return {
     vehicleId,
     registration: vehicle.registration,
     type: vehicle.type,
     makeModel: vehicle.makeModel,
     color: vehicle.color,
-    ...(vehicle.contactPhone?.trim() && (vehicle.showCall || vehicle.showSms || vehicle.showWhatsApp || (!('showCall' in vehicle) && !('showSms' in vehicle) && !('showWhatsApp' in vehicle) && vehicle.shareContact)) ? { contactPhone: vehicle.contactPhone.trim() } : {}),
-    showCall: !!vehicle.showCall || (!('showCall' in vehicle) && !!vehicle.shareContact),
-    showSms: !!vehicle.showSms || (!('showSms' in vehicle) && !!vehicle.shareContact),
-    showWhatsApp: !!vehicle.showWhatsApp || (!('showWhatsApp' in vehicle) && !!vehicle.shareContact),
+    ...(hasContactAction && vehicle.contactPhone?.trim() ? { contactPhone: vehicle.contactPhone.trim() } : {}),
+    showCall,
+    showSms,
+    showWhatsApp,
     updatedAt: Date.now(),
   }
 }
