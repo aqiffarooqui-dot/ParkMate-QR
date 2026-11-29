@@ -47,18 +47,25 @@ class MainActivity : ComponentActivity() {
             buildList {
                 if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
                 add(Manifest.permission.ACCESS_FINE_LOCATION)
+                add(Manifest.permission.ACCESS_COARSE_LOCATION)
                 if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
             }.toTypedArray()
         }
-        val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-            val granted = result.values.all { it }
-            if (granted) {
+        val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            val bluetoothGranted = Build.VERSION.SDK_INT < 31 ||
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            val locationGranted =
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val notificationsGranted = Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (bluetoothGranted && locationGranted && notificationsGranted) {
                 try {
                     devices = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.toList().orEmpty()
                     showDevices = true
                     message = if (devices.isEmpty()) "No paired Bluetooth devices found. Pair your car audio system in Android Settings first." else "Select your car Bluetooth device."
                 } catch (_: SecurityException) { message = "Bluetooth permission is required to list paired devices." }
-            } else message = "Bluetooth, precise location and notification permissions are needed for automatic parking capture."
+            } else message = "Bluetooth, location and notification permissions are needed for automatic parking capture."
         }
 
         DisposableEffect(user?.uid) {
