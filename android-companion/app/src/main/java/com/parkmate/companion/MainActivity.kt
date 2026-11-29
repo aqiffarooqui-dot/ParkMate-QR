@@ -72,6 +72,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 
 private const val PARKMATE_ADMIN_UID = "TNgeP3B7iJf3NevBAGVBXyy8igg1"
 
@@ -704,6 +706,48 @@ class MainActivity : ComponentActivity() {
         var busy by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf("") }
         var typeMenu by remember { mutableStateOf(false) }
+        var pendingLocationVehicleId by remember { mutableStateOf<String?>(null) }
+
+        fun captureCurrentLocation(vehicleId: String) {
+            val current = user ?: run { message = "Sign in to save a parking location."; return }
+            val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!fineGranted && !coarseGranted) { message = "Location permission is required."; return }
+            busy = true
+            message = "Getting your current location…"
+            try {
+                LocationServices.getFusedLocationProviderClient(context)
+                    .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                    .addOnSuccessListener { location ->
+                        if (location == null) {
+                            busy = false
+                            message = "Could not determine your location. Turn on GPS and try again."
+                        } else {
+                            val record = hashMapOf<String, Any>(
+                                "latitude" to location.latitude,
+                                "longitude" to location.longitude,
+                                "accuracy" to location.accuracy.toDouble(),
+                                "createdAt" to System.currentTimeMillis()
+                            )
+                            db.collection("users").document(current.uid).collection("vehicles")
+                                .document(vehicleId).collection("parkingHistory").add(record)
+                                .addOnSuccessListener { busy = false; message = "Current parking location saved securely." }
+                                .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not save parking location." }
+                        }
+                    }
+                    .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Location request failed." }
+            } catch (_: SecurityException) {
+                busy = false
+                message = "Location permission is required. Please allow it and try again."
+            }
+        }
+        val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+            val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            val target = pendingLocationVehicleId
+            pendingLocationVehicleId = null
+            if (granted && target != null) captureCurrentLocation(target)
+            else message = "Location permission was denied. Allow location access to save your parking spot."
+        }
 
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
@@ -864,6 +908,15 @@ class MainActivity : ComponentActivity() {
                                     type = vehicle.getString("type") ?: "Car"
                                     editingId = vehicle.id; showForm = true
                                 }) { Icon(Icons.Default.Edit, contentDescription = "Edit vehicle", tint = Mint) }
+                                IconButton(onClick = {
+                                    val fineGranted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                    val coarseGranted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                    if (fineGranted || coarseGranted) captureCurrentLocation(vehicle.id)
+                                    else {
+                                        pendingLocationVehicleId = vehicle.id
+                                        locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                    }
+                                }) { Icon(Icons.Default.LocationOn, contentDescription = "Save current parking location", tint = Mint) }
                                 IconButton(onClick = {
                                     val current = user ?: return@IconButton
                                     val token = vehicle.getString("qrToken")
