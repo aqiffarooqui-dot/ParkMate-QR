@@ -424,13 +424,19 @@ class MainActivity : ComponentActivity() {
                         }
                         items(reports, key = { "${vehicle.id}-${it.id}" }) { report ->
                             val createdAt = report.getLong("createdAt") ?: 0L
+                            val isUrgent = report.getString("category") == "HIGH_LEVEL_ALERT"
                             CardBlock {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Notifications, contentDescription = null, tint = Mint)
+                                    Icon(Icons.Default.Notifications, contentDescription = null, tint = if (isUrgent) Color(0xFFFF7777) else Mint)
                                     Spacer(Modifier.width(8.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(report.getString("category") ?: "Parking alert", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(if (isUrgent) "URGENT: Immediate attention" else report.getString("category") ?: "Parking alert", color = if (isUrgent) Color(0xFFFF9999) else Color.White, fontWeight = FontWeight.Bold)
                                         Text(if (createdAt > 0) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(createdAt)) else "Time unavailable", color = Muted, fontSize = 11.sp)
+                                    }
+                                    if (isUrgent) {
+                                        Surface(color = Color(0xFF542B35), shape = RoundedCornerShape(50)) {
+                                            Text("URGENT", modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), color = Color(0xFFFFB3B3), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                        }
                                     }
                                 }
                                 Text(report.getString("message") ?: "", color = Color(0xFFEAF0F8), fontSize = 13.sp)
