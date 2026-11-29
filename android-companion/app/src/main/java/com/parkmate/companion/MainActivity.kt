@@ -717,8 +717,12 @@ class MainActivity : ComponentActivity() {
                                 }) { Icon(Icons.Default.Edit, contentDescription = "Edit vehicle", tint = Mint) }
                                 IconButton(onClick = {
                                     val current = user ?: return@IconButton
-                                    db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id).delete()
-                                        .addOnSuccessListener { message = "Vehicle deleted." }
+                                    val token = vehicle.getString("qrToken")
+                                    val removePublicQr = if (!token.isNullOrBlank()) db.collection("publicVehicles").document(token).delete()
+                                        else com.google.android.gms.tasks.Tasks.forResult<Void>(null)
+                                    removePublicQr.continueWithTask {
+                                        db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id).delete()
+                                    }.addOnSuccessListener { message = "Vehicle and its public QR were deleted." }
                                         .addOnFailureListener { message = it.localizedMessage ?: "Could not delete vehicle." }
                                 }) { Icon(Icons.Default.Delete, contentDescription = "Delete vehicle", tint = Color(0xFFFFA5A5)) }
                             }
