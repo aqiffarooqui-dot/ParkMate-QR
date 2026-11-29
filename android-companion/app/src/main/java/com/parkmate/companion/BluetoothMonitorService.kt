@@ -6,6 +6,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -121,7 +123,39 @@ class BluetoothMonitorService : Service() {
             ContextCompat.registerReceiver(this, disconnectReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
             receiverRegistered = true
         }
+        // If monitoring is armed after the car has already connected, no CONNECTED
+        // broadcast will arrive. Query common car audio profiles so the next disconnect
+        // can still trigger a parking save.
+        checkAlreadyConnectedProfile(BluetoothProfile.A2DP)
+        checkAlreadyConnectedProfile(BluetoothProfile.HEADSET)
         return START_STICKY
+    }
+
+    private fun checkAlreadyConnectedProfile(profile: Int) {
+        val targetAddress = deviceAddress ?: return
+        try {
+            val adapter = BluetoothAdapter.getDefaultAdapter() ?: return
+            adapter.getProfileProxy(this, object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profileId: Int, proxy: BluetoothProfile) {
+                    try {
+                        if (serviceActive && profileId == profile && proxy.connectedDevices.any { it.address == targetAddress }) {
+                            carConnected = true
+                            getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+                                .putBoolean(EXTRA_CAR_CONNECTED, true).apply()
+                            updateNotification(deviceName + " is already connected. Monitoring is active.")
+                        }
+                    } catch (_: SecurityException) {
+                        updateNotification("Bluetooth permission is required. Open ParkMate Companion.")
+                    } finally {
+                        try { adapter.closeProfileProxy(profileId, proxy) } catch (_: Exception) { }
+                    }
+                }
+
+                override fun onServiceDisconnected(profileId: Int) = Unit
+            }, profile)
+        } catch (_: SecurityException) {
+            updateNotification("Bluetooth permission is required. Open ParkMate Companion.")
+        }
     }
 
     private fun captureAndSaveLocation() {
