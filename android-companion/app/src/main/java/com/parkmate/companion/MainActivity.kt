@@ -5,6 +5,13 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.graphics.Color as AndroidColor
+import android.view.ViewGroup
+import android.content.ActivityNotFoundException
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
@@ -139,6 +146,8 @@ class MainActivity : ComponentActivity() {
                             icon = { Icon(Icons.Default.Notifications, contentDescription = null) }, label = { Text("Alerts") })
                         if (isAdmin) NavigationBarItem(selected = tab == 5, onClick = { tab = 5 },
                             icon = { Icon(Icons.Default.Security, contentDescription = null) }, label = { Text("Admin") })
+                        NavigationBarItem(selected = tab == 6, onClick = { tab = 6 },
+                            icon = { Icon(Icons.Default.Settings, contentDescription = null) }, label = { Text("Web App") })
                     }
                 }
             ) { padding ->
@@ -149,6 +158,7 @@ class MainActivity : ComponentActivity() {
                     AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
                     AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
                     if (isAdmin) AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen() }
+                    AnimatedVisibility(visible = tab == 6, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { WebDashboardScreen() }
                 }
             }
         }
@@ -157,6 +167,44 @@ class MainActivity : ComponentActivity() {
 
 
 
+
+    @Composable
+    private fun WebDashboardScreen() {
+        val context = LocalContext.current
+        val webView = remember {
+            WebView(context).apply {
+                setBackgroundColor(AndroidColor.rgb(9, 19, 31))
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.databaseEnabled = true
+                settings.loadsImagesAutomatically = true
+                settings.javaScriptCanOpenWindowsAutomatically = true
+                settings.setSupportMultipleWindows(false)
+                webChromeClient = WebChromeClient()
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                        val uri = Uri.parse(url)
+                        if (uri.scheme == "https" && uri.host == "parkmate-qr.web.app") return false
+                        return try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            true
+                        } catch (_: ActivityNotFoundException) {
+                            true
+                        }
+                    }
+                }
+                loadUrl("https://parkmate-qr.web.app/")
+            }
+        }
+        DisposableEffect(webView) {
+            onDispose { webView.stopLoading() }
+        }
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier.fillMaxSize(),
+            update = { if (it.url.isNullOrBlank()) it.loadUrl("https://parkmate-qr.web.app/") }
+        )
+    }
 
     @Composable
     private fun NativeAdminScreen() {
