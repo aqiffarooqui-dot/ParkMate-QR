@@ -1,6 +1,13 @@
 package com.parkmate.companion
 
 import android.Manifest
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.MultiFormatWriter
+import java.util.UUID
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Intent
@@ -28,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -85,12 +93,127 @@ class MainActivity : ComponentActivity() {
                             icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("Parking") })
                         NavigationBarItem(selected = tab == 1, onClick = { tab = 1 },
                             icon = { Icon(Icons.Default.DirectionsCar, contentDescription = null) }, label = { Text("My Garage") })
+                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 },
+                            icon = { Icon(Icons.Default.QrCode2, contentDescription = null) }, label = { Text("QR Studio") })
                     }
                 }
             ) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen() }
                     AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen() }
+                    AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
+                }
+            }
+        }
+    }
+
+
+    @Composable
+    private fun NativeQrStudioScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        var user by remember { mutableStateOf(auth.currentUser) }
+        var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var selectedId by remember { mutableStateOf<String?>(null) }
+        var qrUrl by remember { mutableStateOf<String?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        var message by remember { mutableStateOf("") }
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        DisposableEffect(user?.uid) {
+            val current = user
+            if (current == null) onDispose { }
+            else {
+                val listener = db.collection("users").document(current.uid).collection("vehicles")
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
+                        else vehicles = snapshot?.documents.orEmpty()
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+        fun prepareQr(vehicle: com.google.firebase.firestore.DocumentSnapshot, regenerate: Boolean = false) {
+            val current = user ?: return
+            val oldToken = vehicle.getString("qrToken")
+            val token = if (!regenerate && oldToken != null && vehicle.getBoolean("qrDisabled") != true) oldToken else UUID.randomUUID().toString().replace("-", "")
+            busy = true
+            val publicData = hashMapOf<String, Any>(
+                "vehicleId" to vehicle.id,
+                "registration" to (vehicle.getString("registration") ?: ""),
+                "type" to (vehicle.getString("type") ?: "Car"),
+                "makeModel" to (vehicle.getString("makeModel") ?: ""),
+                "color" to (vehicle.getString("color") ?: ""),
+                "showCall" to (vehicle.getBoolean("showCall") ?: vehicle.getBoolean("shareContact") ?: false),
+                "showSms" to (vehicle.getBoolean("showSms") ?: vehicle.getBoolean("shareContact") ?: false),
+                "showWhatsApp" to (vehicle.getBoolean("showWhatsApp") ?: vehicle.getBoolean("shareContact") ?: false),
+                "updatedAt" to System.currentTimeMillis()
+            )
+            vehicle.getString("contactPhone")?.takeIf { it.isNotBlank() }?.let { publicData["contactPhone"] = it }
+            db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
+                .update(mapOf("qrToken" to token, "qrDisabled" to false, "updatedAt" to System.currentTimeMillis()))
+                .continueWithTask { db.collection("publicVehicles").document(token).set(publicData) }
+                .addOnSuccessListener {
+                    selectedId = vehicle.id
+                    qrUrl = "https://parkmate-qr.web.app/v/" + token
+                    busy = false
+                    message = "Vehicle QR is ready."
+                }
+                .addOnFailureListener {
+                    busy = false
+                    message = it.localizedMessage ?: "Could not create vehicle QR."
+                }
+        }
+        val selected = vehicles.firstOrNull { it.id == selectedId }
+        val bitmap = remember(qrUrl) {
+            qrUrl?.let { value ->
+                runCatching {
+                    val matrix = MultiFormatWriter().encode(value, BarcodeFormat.QR_CODE, 640, 640, mapOf(EncodeHintType.MARGIN to 1))
+                    Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888).also { image ->
+                        for (x in 0 until 640) for (y in 0 until 640) {
+                            image.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                        }
+                    }
+                }.getOrNull()
+            }
+        }
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.padding(top = 20.dp)) {
+                Text("PARKMATE QR STUDIO", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                Text("Your parking QR", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Generate a native QR sticker for visitors. The public scan page opens in their phone browser.", color = Muted, fontSize = 12.sp)
+            }
+            if (user == null) {
+                CardBlock { SectionTitle("Sign in required", "Sign in from Parking to manage your QR codes.") }
+            } else {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    if (vehicles.isEmpty()) item { CardBlock { SectionTitle("No vehicles yet", "Add a vehicle in My Garage first.") } }
+                    items(vehicles, key = { it.id }) { vehicle ->
+                        val active = !vehicle.getString("qrToken").isNullOrBlank() && vehicle.getBoolean("qrDisabled") != true
+                        CardBlock {
+                            Text(vehicle.getString("registration") ?: "Vehicle", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(vehicle.getString("makeModel") ?: vehicle.getString("type") ?: "Vehicle", color = Muted, fontSize = 12.sp)
+                            Button(onClick = { prepareQr(vehicle) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                                Text(if (active) "View QR" else "Generate QR")
+                            }
+                            if (selectedId == vehicle.id) OutlinedButton(onClick = { prepareQr(vehicle, true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text("Regenerate QR (old sticker stops working)")
+                            }
+                        }
+                    }
+                    if (selected != null && bitmap != null) item {
+                        CardBlock {
+                            SectionTitle("Ready to scan", selected.getString("registration") ?: "Vehicle QR")
+                            Image(bitmap = bitmap.asImageBitmap(), contentDescription = "ParkMate vehicle QR code", modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(18.dp))
+                            OutlinedButton(onClick = {
+                                val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, qrUrl) }
+                                startActivity(Intent.createChooser(share, "Share ParkMate QR link"))
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Share QR link") }
+                        }
+                    }
+                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
                 }
             }
         }
