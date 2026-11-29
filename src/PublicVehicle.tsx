@@ -6,6 +6,7 @@ type PublicVehicleData = {
   type: string
   makeModel: string
   color?: string
+  contactPhone?: string
 }
 
 export default function PublicVehicle({ token }: { token: string }) {
@@ -39,6 +40,7 @@ export default function PublicVehicle({ token }: { token: string }) {
       <p className="eyebrow">PARKMATE QR · VISITOR PAGE</p>
       {loading ? <p className="muted">Loading vehicle details…</p> : !vehicle ? <><h1>QR not found</h1><p className="muted">This QR may be invalid or no longer active.</p></> : <>
         <h1>Need to reach the <span>vehicle owner?</span></h1>
+        {vehicle.contactPhone && <div className="contact-actions"><a className="button-link" href={`tel:${vehicle.contactPhone}`}>Call owner</a><a className="button-link whatsapp-link" href={`https://wa.me/${vehicle.contactPhone.replace(/\\D/g, '')}`} target="_blank" rel="noreferrer">WhatsApp</a></div>}
         <div className="public-vehicle">
           <span className="plate">{vehicle.registration}</span>
           <h2>{vehicle.makeModel}</h2>
@@ -50,7 +52,7 @@ export default function PublicVehicle({ token }: { token: string }) {
           {error && <p className="error">{error}</p>}
           <button disabled={sending}>{sending ? 'Sending…' : 'Send parking alert'}</button>
         </form>}
-        <p className="privacy-foot">Privacy protected · No owner phone number or live location is shown.</p>
+        <p className="privacy-foot">Privacy protected · Contact details appear only when the owner chooses to share them.</p>
       </>}
     </section>
   </main>
