@@ -12,6 +12,7 @@ import java.util.UUID
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Intent
+import android.net.Uri
 import android.content.ContentValues
 import android.provider.MediaStore
 import java.text.SimpleDateFormat
