@@ -1,0 +1,77 @@
+package com.parkmate.companion
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+
+class ParkMateMessagingService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) {
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return
+        com.google.firebase.firestore.FirebaseFirestore.getInstance()
+            .collection("users").document(uid).collection("devices").document(token)
+            .set(mapOf("fcmToken" to token, "updatedAt" to System.currentTimeMillis()))
+    }
+
+    override fun onMessageReceived(message: RemoteMessage) {
+        if (message.data["kind"] != "HIGH_LEVEL_ALERT") return
+        val title = message.data["title"] ?: "Urgent vehicle alert"
+        val body = message.data["body"] ?: "Someone needs your immediate attention."
+        val registration = message.data["registration"] ?: "Your vehicle"
+        showHighAlert(title, "$registration · $body")
+    }
+
+    private fun showHighAlert(title: String, body: String) {
+        val manager = getSystemService(NotificationManager::class.java)
+        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID, "High-level vehicle alerts", NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Urgent alerts sent by visitors scanning your ParkMate QR sticker"
+                enableVibration(true)
+                setSound(sound, AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build())
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            }
+            manager.createNotificationChannel(channel)
+        }
+
+        val fullScreenIntent = Intent(this, HighAlertActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("title", title)
+            putExtra("body", body)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            this, System.currentTimeMillis().toInt(), fullScreenIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setVibrate(longArrayOf(0, 700, 300, 700, 300, 900))
+            .setFullScreenIntent(pendingIntent, true)
+            .setContentIntent(pendingIntent)
+            .apply { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) setSound(sound) }
+            .build()
+        manager.notify(System.currentTimeMillis().toInt(), notification)
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "parkmate_high_level_alerts"
+    }
+}
