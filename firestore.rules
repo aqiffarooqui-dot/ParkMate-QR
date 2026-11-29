@@ -5,11 +5,39 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    function ownsVehicle(vehicleId, token) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/vehicles/$(vehicleId))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)/vehicles/$(vehicleId)).data.qrToken == token;
+    }
+
     match /users/{uid}/vehicles/{vehicleId} {
       allow read, create, update, delete: if signedInAs(uid);
     }
 
-    // Deny all other reads and writes, including public access to owner data.
+    match /publicVehicles/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if request.resource.data.keys().hasOnly([
+        'vehicleId', 'registration', 'type', 'makeModel', 'color', 'displayName', 'updatedAt'
+      ]) && ownsVehicle(request.resource.data.vehicleId, token);
+      allow delete: if ownsVehicle(resource.data.vehicleId, token);
+
+      match /reports/{reportId} {
+        allow create: if exists(/databases/$(database)/documents/publicVehicles/$(token))
+          && request.resource.data.keys().hasOnly(['category', 'message', 'createdAt'])
+          && request.resource.data.category is string
+          && request.resource.data.category.size() <= 80
+          && request.resource.data.message is string
+          && request.resource.data.message.size() > 0
+          && request.resource.data.message.size() <= 500
+          && request.resource.data.createdAt is int;
+        allow read: if request.auth != null
+          && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+        allow update, delete: if false;
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
