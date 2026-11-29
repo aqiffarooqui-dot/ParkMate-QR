@@ -156,17 +156,17 @@ export default function App() {
     ctx.beginPath(); ctx.roundRect(78, 76, 82, 82, 22); ctx.fill()
     ctx.fillStyle = '#101d2b'; ctx.font = 'bold 56px Arial'; ctx.textAlign = 'center'; ctx.fillText('P', 119, 135)
     ctx.textAlign = 'left'; ctx.fillStyle = '#f4f8fc'; ctx.font = 'bold 54px Arial'; ctx.fillText('ParkMate', 190, 124)
-    ctx.fillStyle = '#c7f36b'; ctx.font = 'bold 26px Arial'; ctx.fillText('QR PARKING ASSIST', 194, 172)
-    ctx.fillStyle = '#a8b8c8'; ctx.font = '28px Arial'; ctx.fillText('A little help goes a long way.', 80, 270)
-    ctx.fillStyle = '#101d2b'; ctx.textAlign = 'center'; ctx.font = 'bold 60px Arial'
+    ctx.fillStyle = '#70e1d1'; ctx.font = 'bold 26px Arial'; ctx.fillText('QR PARKING ASSIST', 194, 172)
+    ctx.fillStyle = '#d5e6f1'; ctx.font = '28px Arial'; ctx.fillText('A little help goes a long way.', 80, 270)
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = 'bold 60px Arial'
     ctx.fillText(selectedQR.registration.toUpperCase(), 600, 490, 1030)
-    ctx.fillStyle = '#526174'; ctx.font = '32px Arial'
+    ctx.fillStyle = '#c5d8e5'; ctx.font = '32px Arial'
     ctx.fillText(selectedQR.makeModel || selectedQR.type, 600, 550, 1030)
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(210, 610, 780, 780, 42); ctx.fill()
+    ctx.shadowColor = '#06142188'; ctx.shadowBlur = 35; ctx.shadowOffsetY = 14; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(210, 610, 780, 780, 42); ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0
     ctx.strokeStyle = '#dce4dc'; ctx.lineWidth = 3; ctx.stroke()
     ctx.drawImage(qr, 280, 680, 640, 640)
-    ctx.fillStyle = '#101d2b'; ctx.font = 'bold 35px Arial'; ctx.fillText('SCAN TO CONTACT THE OWNER', 600, 1470)
-    ctx.fillStyle = '#64748b'; ctx.font = '25px Arial'; ctx.fillText('Parking assistance • Call / message options', 600, 1520)
+    ctx.fillStyle = '#102a43'; ctx.font = 'bold 35px Arial'; ctx.fillText('SCAN TO CONTACT THE OWNER', 600, 1470)
+    ctx.fillStyle = '#526b7e'; ctx.font = '25px Arial'; ctx.fillText('Parking assistance • Call / message options', 600, 1520)
     return new Promise(resolve => canvas.toBlob(blob => {
       if (!blob) return resolve(null)
       resolve(new File([blob], `parkmate-${selectedQR.registration.replace(/\s+/g, '-')}-sticker.png`, { type: 'image/png' }))
