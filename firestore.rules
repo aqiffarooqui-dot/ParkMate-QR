@@ -46,6 +46,18 @@ service cloud.firestore {
       allow create, update: if request.resource.data.keys().hasOnly([
         'vehicleId', 'registration', 'type', 'makeModel', 'color', 'contactPhone', 'showCall', 'showSms', 'showWhatsApp', 'updatedAt'
       ])
+        && request.resource.data.keys().hasAll(['vehicleId', 'registration', 'type', 'makeModel', 'color', 'updatedAt'])
+        && request.resource.data.vehicleId is string
+        && request.resource.data.registration is string
+        && request.resource.data.registration.size() > 0
+        && request.resource.data.registration.size() <= 30
+        && request.resource.data.type in ['Car', 'Bike', 'Scooter', 'Other']
+        && request.resource.data.makeModel is string
+        && request.resource.data.makeModel.size() > 0
+        && request.resource.data.makeModel.size() <= 100
+        && request.resource.data.color is string
+        && request.resource.data.color.size() <= 40
+        && request.resource.data.updatedAt is int
         && (!('contactPhone' in request.resource.data) || (request.resource.data.contactPhone is string && request.resource.data.contactPhone.size() <= 20))
         && (!('showCall' in request.resource.data) || request.resource.data.showCall is bool)
         && (!('showSms' in request.resource.data) || request.resource.data.showSms is bool)
