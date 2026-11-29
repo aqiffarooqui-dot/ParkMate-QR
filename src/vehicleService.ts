@@ -32,19 +32,35 @@ export async function addVehicle(uid: string, input: VehicleInput) {
 export async function editVehicle(uid: string, id: string, input: VehicleInput) {
   const vehicleRef = doc(db, 'users', uid, 'vehicles', id)
   await updateDoc(vehicleRef, { ...input, updatedAt: Date.now() })
-  if (input.qrToken) {
+  if (input.qrToken && !input.qrDisabled) {
     await setDoc(publicVehicleDoc(input.qrToken), publicVehicleData({ ...input, id }, id))
   }
 }
 
 export async function removeVehicle(uid: string, id: string, qrToken?: string) {
-  if (qrToken) await deleteDoc(publicVehicleDoc(qrToken))
-  await deleteDoc(doc(db, 'users', uid, 'vehicles', id))
+  const vehicleRef = doc(db, 'users', uid, 'vehicles', id)
+  const vehicleSnapshot = await getDoc(vehicleRef)
+  if (qrToken && vehicleSnapshot.exists() && !vehicleSnapshot.data().qrDisabled) await deleteDoc(publicVehicleDoc(qrToken))
+  await deleteDoc(vehicleRef)
 }
 
 export async function createVehicleQR(uid: string, vehicle: Vehicle) {
   const token = vehicle.qrToken || crypto.randomUUID().replace(/-/g, '')
-  await updateDoc(doc(db, 'users', uid, 'vehicles', vehicle.id), { qrToken: token, updatedAt: Date.now() })
+  await updateDoc(doc(db, 'users', uid, 'vehicles', vehicle.id), { qrToken: token, qrDisabled: false, updatedAt: Date.now() })
+  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id))
+  return token
+}
+
+export async function disableVehicleQR(uid: string, vehicle: Vehicle) {
+  if (!vehicle.qrToken || vehicle.qrDisabled) return
+  await deleteDoc(publicVehicleDoc(vehicle.qrToken))
+  await updateDoc(doc(db, 'users', uid, 'vehicles', vehicle.id), { qrDisabled: true, updatedAt: Date.now() })
+}
+
+export async function regenerateVehicleQR(uid: string, vehicle: Vehicle) {
+  const token = crypto.randomUUID().replace(/-/g, '')
+  if (vehicle.qrToken && !vehicle.qrDisabled) await deleteDoc(publicVehicleDoc(vehicle.qrToken))
+  await updateDoc(doc(db, 'users', uid, 'vehicles', vehicle.id), { qrToken: token, qrDisabled: false, updatedAt: Date.now() })
   await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id))
   return token
 }
