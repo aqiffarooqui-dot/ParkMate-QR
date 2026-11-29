@@ -26,7 +26,8 @@ service cloud.firestore {
       allow read, create, update, delete: if signedInAs(uid);
 
       match /parkingHistory/{locationId} {
-        allow read, create: if signedInAs(uid)
+        allow read: if signedInAs(uid);
+        allow create: if signedInAs(uid)
           && request.resource.data.keys().hasOnly(['latitude', 'longitude', 'accuracy', 'createdAt'])
           && request.resource.data.latitude is number
           && request.resource.data.latitude >= -90 && request.resource.data.latitude <= 90
@@ -35,8 +36,7 @@ service cloud.firestore {
           && request.resource.data.accuracy is number
           && request.resource.data.accuracy >= 0 && request.resource.data.accuracy <= 100000
           && request.resource.data.createdAt is int;
-        allow get, list: if signedInAs(uid);
-        allow update, delete: if signedInAs(uid);
+        allow update, delete: if false;
       }
     }
 
