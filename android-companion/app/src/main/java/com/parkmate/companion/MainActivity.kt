@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
                             OutlinedButton(
                                 onClick = {
                                     val missing = permissions.filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
-                                    if (missing.isNotEmpty()) permissionLauncher.launch(missing)
+                                    if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
                                     else try {
                                         devices = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.toList().orEmpty()
                                         showDevices = true
