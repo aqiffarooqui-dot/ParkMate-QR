@@ -14,6 +14,9 @@ import android.bluetooth.BluetoothDevice
 import android.content.Intent
 import android.content.ContentValues
 import android.provider.MediaStore
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -31,6 +34,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -98,6 +104,8 @@ class MainActivity : ComponentActivity() {
                             icon = { Icon(Icons.Default.DirectionsCar, contentDescription = null) }, label = { Text("My Garage") })
                         NavigationBarItem(selected = tab == 2, onClick = { tab = 2 },
                             icon = { Icon(Icons.Default.QrCode2, contentDescription = null) }, label = { Text("QR Studio") })
+                        NavigationBarItem(selected = tab == 3, onClick = { tab = 3 },
+                            icon = { Icon(Icons.Default.History, contentDescription = null) }, label = { Text("History") })
                     }
                 }
             ) { padding ->
@@ -105,11 +113,133 @@ class MainActivity : ComponentActivity() {
                     AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen() }
                     AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen() }
                     AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
+                    AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
                 }
             }
         }
     }
 
+
+
+    @Composable
+    private fun NativeParkingHistoryScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        val context = LocalContext.current
+        var user by remember { mutableStateOf(auth.currentUser) }
+        var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var selectedVehicleId by remember { mutableStateOf<String?>(null) }
+        var history by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var message by remember { mutableStateOf("") }
+
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        DisposableEffect(user?.uid) {
+            val current = user
+            if (current == null) onDispose { }
+            else {
+                val listener = db.collection("users").document(current.uid).collection("vehicles")
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
+                        else {
+                            vehicles = snapshot?.documents.orEmpty()
+                            if (selectedVehicleId == null) selectedVehicleId = vehicles.firstOrNull()?.id
+                        }
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+        DisposableEffect(user?.uid, selectedVehicleId) {
+            val current = user
+            val vehicleId = selectedVehicleId
+            if (current == null || vehicleId == null) {
+                history = emptyList()
+                onDispose { }
+            } else {
+                val listener = db.collection("users").document(current.uid)
+                    .collection("vehicles").document(vehicleId).collection("parkingHistory")
+                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .limit(30)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load parking history."
+                        else { history = snapshot?.documents.orEmpty(); message = "" }
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(Modifier.padding(top = 20.dp)) {
+                Text("PARKING HISTORY", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                Text("Where you parked", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Your latest Bluetooth disconnect locations, synced from your account.", color = Muted, fontSize = 12.sp)
+            }
+            if (user == null) {
+                CardBlock { SectionTitle("Sign in required", "Sign in from Parking to view your saved parking locations.") }
+            } else if (vehicles.isEmpty()) {
+                CardBlock { SectionTitle("No vehicles yet", "Add a vehicle in My Garage to start saving parking history.") }
+            } else {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    vehicles.forEach { vehicle ->
+                        val active = selectedVehicleId == vehicle.id
+                        FilterChip(
+                            selected = active,
+                            onClick = { selectedVehicleId = vehicle.id },
+                            label = { Text(vehicle.getString("registration") ?: "Vehicle") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Lime,
+                                selectedLabelColor = Ink,
+                                labelColor = Color.White
+                            )
+                        )
+                    }
+                }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    if (history.isEmpty()) item {
+                        CardBlock { SectionTitle("No parking saved yet", "When your selected car Bluetooth disconnects, ParkMate will save its parking location here.") }
+                    }
+                    items(history, key = { it.id }) { record ->
+                        val latitude = record.getDouble("latitude")
+                        val longitude = record.getDouble("longitude")
+                        val accuracy = record.getDouble("accuracy")
+                        val createdAt = record.getLong("createdAt") ?: 0L
+                        CardBlock {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = Mint)
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Parking location", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text(if (createdAt > 0) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(createdAt)) else "Time unavailable", color = Muted, fontSize = 12.sp)
+                                }
+                            }
+                            if (latitude != null && longitude != null) {
+                                Text(String.format(Locale.getDefault(), "%.6f, %.6f", latitude, longitude), color = Color.White, fontSize = 13.sp)
+                                Text("GPS accuracy: ${accuracy?.let { "${it.toInt()} m" } ?: "Not recorded"}", color = Muted, fontSize = 11.sp)
+                                OutlinedButton(onClick = {
+                                    val label = vehicles.firstOrNull { it.id == selectedVehicleId }?.getString("registration") ?: "Parked vehicle"
+                                    val geo = Uri.parse("geo:0,0?q=$latitude,$longitude($label)")
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, geo))
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.LocationOn, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Open in Maps")
+                                }
+                            } else {
+                                Text("Location coordinates are unavailable for this record.", color = Muted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
+                }
+            }
+        }
+    }
 
     @Composable
     private fun NativeQrStudioScreen() {
