@@ -1,10 +1,20 @@
-import { addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import type { ParkingReport, Vehicle, VehicleInput } from './types'
 
 const vehicleCollection = (uid: string) => collection(db, 'users', uid, 'vehicles')
 const publicVehicleDoc = (token: string) => doc(db, 'publicVehicles', token)
 const reportsCollection = (token: string) => collection(db, 'publicVehicles', token, 'reports')
+
+export type AbuseReport = {
+  id: string
+  token: string
+  reason: string
+  details: string
+  createdAt: number
+  status?: 'reviewed' | 'dismissed'
+  reviewedAt?: number
+}
 
 function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
   const showCall = vehicle.showCall ?? vehicle.shareContact ?? false
@@ -112,4 +122,15 @@ export async function submitAbuseReport(token: string, reason: string, details: 
     details: details.trim(),
     createdAt: Date.now(),
   })
+}
+
+export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void, onError: (error: Error) => void) {
+  const reportsQuery = query(collection(db, 'publicAbuseReports'), orderBy('createdAt', 'desc'))
+  return onSnapshot(reportsQuery, snapshot => {
+    callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as AbuseReport))
+  }, onError)
+}
+
+export async function updateAbuseReportStatus(reportId: string, status: 'reviewed' | 'dismissed') {
+  await updateDoc(doc(db, 'publicAbuseReports', reportId), { status, reviewedAt: Date.now() })
 }
