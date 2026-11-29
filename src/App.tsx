@@ -143,33 +143,41 @@ export default function App() {
   function createStickerImage(): Promise<File | null> {
     const qr = qrCanvas.current
     if (!qr || !selectedQR) return Promise.resolve(null)
+    // Square, compact windshield decal: 3.5 × 3.5 inches at 400 DPI.
     const canvas = document.createElement('canvas')
-    canvas.width = 1200
-    canvas.height = 1600
+    canvas.width = 1400
+    canvas.height = 1400
     const ctx = canvas.getContext('2d')
     if (!ctx) return Promise.resolve(null)
-    ctx.fillStyle = '#f4f6f2'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.fillStyle = '#101d2b'
-    ctx.fillRect(0, 0, canvas.width, 390)
-    ctx.fillStyle = '#c7f36b'
-    ctx.beginPath(); ctx.roundRect(78, 76, 82, 82, 22); ctx.fill()
-    ctx.fillStyle = '#101d2b'; ctx.font = 'bold 56px Arial'; ctx.textAlign = 'center'; ctx.fillText('P', 119, 135)
-    ctx.textAlign = 'left'; ctx.fillStyle = '#f4f8fc'; ctx.font = 'bold 54px Arial'; ctx.fillText('ParkMate', 190, 124)
-    ctx.fillStyle = '#70e1d1'; ctx.font = 'bold 26px Arial'; ctx.fillText('QR PARKING ASSIST', 194, 172)
-    ctx.fillStyle = '#d5e6f1'; ctx.font = '28px Arial'; ctx.fillText('A little help goes a long way.', 80, 270)
-    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = 'bold 60px Arial'
-    ctx.fillText(selectedQR.registration.toUpperCase(), 600, 490, 1030)
-    ctx.fillStyle = '#c5d8e5'; ctx.font = '32px Arial'
-    ctx.fillText(selectedQR.makeModel || selectedQR.type, 600, 550, 1030)
-    ctx.shadowColor = '#06142188'; ctx.shadowBlur = 35; ctx.shadowOffsetY = 14; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(210, 610, 780, 780, 42); ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0
-    ctx.strokeStyle = '#dce4dc'; ctx.lineWidth = 3; ctx.stroke()
-    ctx.drawImage(qr, 280, 680, 640, 640)
-    ctx.fillStyle = '#102a43'; ctx.font = 'bold 35px Arial'; ctx.fillText('SCAN TO CONTACT THE OWNER', 600, 1470)
-    ctx.fillStyle = '#526b7e'; ctx.font = '25px Arial'; ctx.fillText('Parking assistance • Call / message options', 600, 1520)
+    const gradient = ctx.createLinearGradient(0, 0, 1400, 1400)
+    gradient.addColorStop(0, '#102a43')
+    gradient.addColorStop(.52, '#174c65')
+    gradient.addColorStop(1, '#1d3557')
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, 1400, 1400)
+    ctx.strokeStyle = '#70e1d1'
+    ctx.lineWidth = 12
+    ctx.strokeRect(18, 18, 1364, 1364)
+    ctx.fillStyle = '#ffbd7b'
+    ctx.beginPath(); ctx.roundRect(105, 95, 112, 112, 30); ctx.fill()
+    ctx.fillStyle = '#102a43'; ctx.font = 'bold 78px Arial'; ctx.textAlign = 'center'; ctx.fillText('P', 161, 174)
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff'; ctx.font = 'bold 76px Arial'; ctx.fillText('ParkMate', 250, 160)
+    ctx.fillStyle = '#70e1d1'; ctx.font = 'bold 30px Arial'; ctx.fillText('WINDSHIELD PARKING QR', 254, 211)
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.font = 'bold 72px Arial'
+    ctx.fillText(selectedQR.registration.toUpperCase(), 700, 330, 1160)
+    ctx.fillStyle = '#d8e8f2'; ctx.font = '36px Arial'
+    ctx.fillText(selectedQR.makeModel || selectedQR.type, 700, 390, 1160)
+    ctx.shadowColor = '#06142188'; ctx.shadowBlur = 38; ctx.shadowOffsetY = 15
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(365, 455, 670, 670, 48); ctx.fill()
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0
+    ctx.strokeStyle = '#70e1d1'; ctx.lineWidth = 8; ctx.stroke()
+    ctx.drawImage(qr, 405, 495, 590, 590)
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 39px Arial'; ctx.fillText('SCAN FOR PARKING HELP', 700, 1210)
+    ctx.fillStyle = '#c5d8e5'; ctx.font = '29px Arial'; ctx.fillText('Contact the vehicle owner', 700, 1260)
+    ctx.fillStyle = '#70e1d1'; ctx.font = 'bold 25px Arial'; ctx.fillText('PARKMATE QR  •  PRIVATE BY DESIGN', 700, 1325)
     return new Promise(resolve => canvas.toBlob(blob => {
       if (!blob) return resolve(null)
-      resolve(new File([blob], `parkmate-${selectedQR.registration.replace(/\s+/g, '-')}-sticker.png`, { type: 'image/png' }))
+      resolve(new File([blob], `parkmate-${selectedQR.registration.replace(/\\s+/g, '-')}-windshield-sticker.png`, { type: 'image/png' }))
     }, 'image/png'))
   }
 
@@ -327,14 +335,13 @@ export default function App() {
         <div className="privacy-note"><span>🔒</span><p><b>Privacy first</b><br />The visitor QR page shows only your vehicle details. Your email, phone number, private notes and live location stay hidden.</p></div>
       </div>
     </section>
-    {selectedQR && <div className="modal-backdrop" role="presentation" onClick={() => setSelectedQR(null)}><section className="qr-modal qr-modal-premium" role="dialog" aria-modal="true" aria-label="Vehicle QR sticker" onClick={e => e.stopPropagation()}><button className="modal-close secondary compact" onClick={() => setSelectedQR(null)}>Close</button><p className="eyebrow">YOUR PARKMATE STICKER</p><h2>{selectedQR.registration}</h2><div className="qr-poster-print">
-        <div className="poster-brand"><span className="poster-mark">P</span><div><b>ParkMate</b><small>QR PARKING ASSIST</small></div></div>
-        <p className="poster-kicker">A LITTLE HELP GOES A LONG WAY</p>
-        <div className="poster-vehicle"><strong>{selectedQR.registration}</strong><span>{selectedQR.makeModel || selectedQR.type}</span><small>{selectedQR.type}{selectedQR.color ? ` · ${selectedQR.color}` : ''}</small></div>
-        <div className="qr-paper"><QRCodeCanvas ref={qrCanvas} value={qrUrl} size={240} level="H" includeMargin /></div>
-        <div className="poster-scan"><b>SCAN FOR PARKING ASSISTANCE</b><span>Need to reach the vehicle owner? Scan this code.</span></div>
-        <div className="poster-footer"><span>PRIVATE BY DESIGN</span><span>parkmate-qr.web.app</span></div>
-      </div><p className="muted qr-hint">Print-ready 3 × 4 inch vehicle sticker. Print at actual size (100%) for the intended dimensions.</p><div className="qr-modal-actions"><button onClick={() => window.print()}>Print sticker</button><button className="secondary" onClick={sharePoster}>Share sticker</button><button className="secondary" onClick={downloadPoster}>Download sticker</button></div><button className="qr-link-copy" onClick={() => { navigator.clipboard.writeText(qrUrl).then(() => setNotice('QR page link copied.')); }}>Copy QR page link</button><p className="privacy-foot">Only public vehicle details appear on this poster. Private notes and parking history are never printed.</p></section></div>}
+    {selectedQR && <div className="modal-backdrop" role="presentation" onClick={() => setSelectedQR(null)}><section className="qr-modal qr-modal-premium" role="dialog" aria-modal="true" aria-label="Windshield QR sticker" onClick={e => e.stopPropagation()}><button className="modal-close secondary compact" onClick={() => setSelectedQR(null)}>Close</button><p className="eyebrow">WINDSHIELD QR DECAL</p><h2>{selectedQR.registration}</h2><div className="qr-poster-print">
+        <div className="poster-brand"><span className="poster-mark">P</span><div><b>ParkMate</b><small>WINDSHIELD PARKING QR</small></div></div>
+        <div className="poster-vehicle"><strong>{selectedQR.registration}</strong><span>{selectedQR.makeModel || selectedQR.type}</span></div>
+        <div className="qr-paper"><QRCodeCanvas ref={qrCanvas} value={qrUrl} size={600} level="H" includeMargin /></div>
+        <div className="poster-scan"><b>SCAN FOR PARKING HELP</b><span>Contact the vehicle owner</span></div>
+        <div className="poster-footer"><span>PRIVATE BY DESIGN</span><span>PARKMATE QR</span></div>
+      </div><p className="muted qr-hint">Compact 3.5 × 3.5 inch square decal — similar to a windshield PUC sticker. Print on adhesive sticker paper at 100% scale.</p><div className="qr-modal-actions"><button onClick={() => window.print()}>Print sticker</button><button className="secondary" onClick={sharePoster}>Share sticker</button><button className="secondary" onClick={downloadPoster}>Download sticker</button></div><button className="qr-link-copy" onClick={() => { navigator.clipboard.writeText(qrUrl).then(() => setNotice('QR page link copied.')); }}>Copy QR page link</button><p className="privacy-foot">Only public vehicle details appear on this sticker. Private notes and parking history are never printed.</p></section></div>}
     <footer>ParkMate QR <span>Phase 3 · Private parking locations</span></footer>
   </main>
 }
