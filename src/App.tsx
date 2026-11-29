@@ -33,7 +33,7 @@ export default function App() {
     setContactDrafts(old => {
       const next = { ...old }
       for (const v of vehicles) {
-        if (!next[v.id]) next[v.id] = {
+        next[v.id] = {
           phone: v.contactPhone ?? '',
           call: v.showCall ?? v.shareContact ?? false,
           sms: v.showSms ?? v.shareContact ?? false,
