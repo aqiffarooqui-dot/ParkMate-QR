@@ -53,11 +53,13 @@ class BluetoothMonitorService : Service() {
                 when (action) {
                     BluetoothDevice.ACTION_ACL_CONNECTED -> {
                         carConnected = true
+                        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(EXTRA_CAR_CONNECTED, true).apply()
                         updateNotification(deviceName + " connected. Automatic monitoring is active.")
                     }
                     BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                         if (carConnected) {
                             carConnected = false
+                            getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(EXTRA_CAR_CONNECTED, false).apply()
                             captureAndSaveLocation()
                         } else {
                             updateNotification("Waiting for " + deviceName + " to connect before saving a parking location.")
@@ -77,6 +79,8 @@ class BluetoothMonitorService : Service() {
         vehicleId = intent?.getStringExtra(EXTRA_VEHICLE_ID) ?: preferences.getString(EXTRA_VEHICLE_ID, null)
         deviceAddress = intent?.getStringExtra(EXTRA_DEVICE_ADDRESS) ?: preferences.getString(EXTRA_DEVICE_ADDRESS, null)
         deviceName = intent?.getStringExtra(EXTRA_DEVICE_NAME) ?: preferences.getString(EXTRA_DEVICE_NAME, null) ?: "Car Bluetooth"
+        // Preserve the active connection state if Android recreates this sticky service.
+        carConnected = preferences.getBoolean(EXTRA_CAR_CONNECTED, false)
 
         if (uid.isNullOrBlank() || vehicleId.isNullOrBlank() || deviceAddress.isNullOrBlank()) {
             stopSelf()
@@ -92,7 +96,12 @@ class BluetoothMonitorService : Service() {
             .apply()
 
         createNotificationChannel()
-        val notification = buildNotification("Waiting for " + deviceName + " to connect. Parking capture is armed.")
+        val startupMessage = if (carConnected) {
+            deviceName + " was connected before service restart. Waiting for disconnect to save parking location."
+        } else {
+            "Waiting for " + deviceName + " to connect. Parking capture is armed."
+        }
+        val notification = buildNotification(startupMessage)
         val types = if (Build.VERSION.SDK_INT >= 29) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         } else 0
@@ -215,6 +224,7 @@ class BluetoothMonitorService : Service() {
         const val EXTRA_DEVICE_ADDRESS = "deviceAddress"
         const val EXTRA_DEVICE_NAME = "deviceName"
         private const val PREFERENCES = "parkmate_monitor"
+        private const val EXTRA_CAR_CONNECTED = "carConnected"
         private const val CHANNEL_ID = "parkmate_bluetooth_monitor"
         private const val NOTIFICATION_ID = 4217
     }
