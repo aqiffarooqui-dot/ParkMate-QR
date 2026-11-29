@@ -19,45 +19,64 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.firebase.firestore.FirebaseFirestore
 
 class BluetoothMonitorService : Service() {
     private var uid: String? = null
     private var vehicleId: String? = null
     private var deviceAddress: String? = null
+    private var deviceName: String = "Car Bluetooth"
     private var receiverRegistered = false
 
     private val disconnectReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != BluetoothDevice.ACTION_ACL_DISCONNECTED) return
-            val device = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                else @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-            if (device?.address == deviceAddress) captureAndSaveLocation()
+            if (Build.VERSION.SDK_INT >= 31 &&
+                ContextCompat.checkSelfPermission(this@BluetoothMonitorService, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ) {
+                updateNotification("Bluetooth permission was removed. Open ParkMate Companion to reconnect.")
+                return
+            }
+            try {
+                val device = if (Build.VERSION.SDK_INT >= 33) {
+                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                }
+                if (device?.address == deviceAddress) captureAndSaveLocation()
+            } catch (_: SecurityException) {
+                updateNotification("Bluetooth permission is required. Open ParkMate Companion.")
+            }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        uid = intent?.getStringExtra(EXTRA_UID) ?: uid
-        vehicleId = intent?.getStringExtra(EXTRA_VEHICLE_ID) ?: vehicleId
-        deviceAddress = intent?.getStringExtra(EXTRA_DEVICE_ADDRESS) ?: deviceAddress
-        val deviceName = intent?.getStringExtra(EXTRA_DEVICE_NAME) ?: "Car Bluetooth"
+        val preferences = getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        uid = intent?.getStringExtra(EXTRA_UID) ?: preferences.getString(EXTRA_UID, null)
+        vehicleId = intent?.getStringExtra(EXTRA_VEHICLE_ID) ?: preferences.getString(EXTRA_VEHICLE_ID, null)
+        deviceAddress = intent?.getStringExtra(EXTRA_DEVICE_ADDRESS) ?: preferences.getString(EXTRA_DEVICE_ADDRESS, null)
+        deviceName = intent?.getStringExtra(EXTRA_DEVICE_NAME) ?: preferences.getString(EXTRA_DEVICE_NAME, null) ?: "Car Bluetooth"
+
         if (uid.isNullOrBlank() || vehicleId.isNullOrBlank() || deviceAddress.isNullOrBlank()) {
             stopSelf()
             return START_NOT_STICKY
         }
+
+        preferences.edit()
+            .putString(EXTRA_UID, uid)
+            .putString(EXTRA_VEHICLE_ID, vehicleId)
+            .putString(EXTRA_DEVICE_ADDRESS, deviceAddress)
+            .putString(EXTRA_DEVICE_NAME, deviceName)
+            .apply()
+
         createNotificationChannel()
-        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-            .setContentTitle("ParkMate is monitoring Bluetooth")
-            .setContentText("Waiting for $deviceName to disconnect")
-            .setOngoing(true)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .build()
-        val types = if (Build.VERSION.SDK_INT >= 29)
+        val notification = buildNotification("Waiting for $deviceName to disconnect")
+        val types = if (Build.VERSION.SDK_INT >= 29) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-        else 0
+        } else 0
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, types)
+
         if (!receiverRegistered) {
             val filter = IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             ContextCompat.registerReceiver(this, disconnectReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
@@ -67,31 +86,70 @@ class BluetoothMonitorService : Service() {
     }
 
     private fun captureAndSaveLocation() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
-        val cancellation = CancellationTokenSource()
-        LocationServices.getFusedLocationProviderClient(this)
-            .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cancellation.token)
-            .addOnSuccessListener { location ->
-                if (location == null) return@addOnSuccessListener
-                val currentUid = uid ?: return@addOnSuccessListener
-                val currentVehicleId = vehicleId ?: return@addOnSuccessListener
-                val data = mapOf(
-                    "latitude" to location.latitude,
-                    "longitude" to location.longitude,
-                    "accuracy" to location.accuracy.toDouble(),
-                    "createdAt" to System.currentTimeMillis()
-                )
-                FirebaseFirestore.getInstance()
-                    .collection("users").document(currentUid)
-                    .collection("vehicles").document(currentVehicleId)
-                    .collection("parkingHistory").add(data)
-            }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED
+        ) {
+            updateNotification("Location permission is needed. Open ParkMate Companion.")
+            return
+        }
+
+        updateNotification("Bluetooth disconnected. Saving parking location…")
+        try {
+            LocationServices.getFusedLocationProviderClient(this)
+                .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .addOnSuccessListener { location ->
+                    if (location == null) {
+                        updateNotification("Could not get GPS fix. Keep Location enabled and try again.")
+                        return@addOnSuccessListener
+                    }
+                    val currentUid = uid ?: return@addOnSuccessListener
+                    val currentVehicleId = vehicleId ?: return@addOnSuccessListener
+                    val data = mapOf(
+                        "latitude" to location.latitude,
+                        "longitude" to location.longitude,
+                        "accuracy" to location.accuracy.toDouble(),
+                        "createdAt" to System.currentTimeMillis()
+                    )
+                    FirebaseFirestore.getInstance()
+                        .collection("users").document(currentUid)
+                        .collection("vehicles").document(currentVehicleId)
+                        .collection("parkingHistory").add(data)
+                        .addOnSuccessListener {
+                            updateNotification("Parking location saved successfully.")
+                        }
+                        .addOnFailureListener {
+                            updateNotification("Location could not sync. Check internet and sign in again.")
+                        }
+                }
+                .addOnFailureListener {
+                    updateNotification("GPS request failed. Check Location permission and settings.")
+                }
+        } catch (_: SecurityException) {
+            updateNotification("Location permission was removed. Open ParkMate Companion.")
+        }
+    }
+
+    private fun buildNotification(message: String): Notification =
+        NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+            .setContentTitle("ParkMate Bluetooth monitoring")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build()
+
+    private fun updateNotification(message: String) {
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Parking automation", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Parking automation", NotificationManager.IMPORTANCE_LOW)
+            )
         }
     }
 
@@ -100,6 +158,7 @@ class BluetoothMonitorService : Service() {
             try { unregisterReceiver(disconnectReceiver) } catch (_: IllegalArgumentException) { }
             receiverRegistered = false
         }
+        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().apply()
         super.onDestroy()
     }
 
@@ -110,6 +169,7 @@ class BluetoothMonitorService : Service() {
         const val EXTRA_VEHICLE_ID = "vehicleId"
         const val EXTRA_DEVICE_ADDRESS = "deviceAddress"
         const val EXTRA_DEVICE_NAME = "deviceName"
+        private const val PREFERENCES = "parkmate_monitor"
         private const val CHANNEL_ID = "parkmate_bluetooth_monitor"
         private const val NOTIFICATION_ID = 4217
     }
