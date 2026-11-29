@@ -111,13 +111,13 @@ export default function PublicVehicle({ token }: { token: string }) {
             <span className="visitor-private-tag">Owner enabled</span>
           </div>
           <div className="visitor-contact-grid">
-            {(vehicle.showCall ?? true) && <a className="visitor-contact-card call" href={`tel:${vehicle.contactPhone}`}>
+            {(vehicle.showCall ?? false) && <a className="visitor-contact-card call" href={`tel:${vehicle.contactPhone}`}>
               <span className="visitor-action-icon">☎</span><span><b>Call owner</b><small>Speak directly</small></span><span className="visitor-action-arrow">↗</span>
             </a>}
-            {(vehicle.showSms ?? true) && <a className="visitor-contact-card text" href={`sms:${vehicle.contactPhone}`}>
+            {(vehicle.showSms ?? false) && <a className="visitor-contact-card text" href={`sms:${vehicle.contactPhone}`}>
               <span className="visitor-action-icon">✉</span><span><b>Send a text</b><small>Message by SMS</small></span><span className="visitor-action-arrow">↗</span>
             </a>}
-            {(vehicle.showWhatsApp ?? true) && <a className="visitor-contact-card whatsapp" href={`https://wa.me/${vehicle.contactPhone.replace(/\\D/g, '')}`} target="_blank" rel="noreferrer">
+            {(vehicle.showWhatsApp ?? false) && <a className="visitor-contact-card whatsapp" href={`https://wa.me/${vehicle.contactPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
               <span className="visitor-action-icon">◉</span><span><b>WhatsApp</b><small>Chat with the owner</small></span><span className="visitor-action-arrow">↗</span>
             </a>}
           </div>
