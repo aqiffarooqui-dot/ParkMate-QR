@@ -69,6 +69,7 @@ class BluetoothMonitorService : Service() {
             .putString(EXTRA_VEHICLE_ID, vehicleId)
             .putString(EXTRA_DEVICE_ADDRESS, deviceAddress)
             .putString(EXTRA_DEVICE_NAME, deviceName)
+            .putBoolean("monitoring", true)
             .apply()
 
         createNotificationChannel()
@@ -166,7 +167,7 @@ class BluetoothMonitorService : Service() {
             try { unregisterReceiver(disconnectReceiver) } catch (_: IllegalArgumentException) { }
             receiverRegistered = false
         }
-        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().apply()
+        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().putBoolean("monitoring", false).apply()
         super.onDestroy()
     }
 
