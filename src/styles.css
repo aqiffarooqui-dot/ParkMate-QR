@@ -30,3 +30,94 @@
 .contact-manager>button{justify-self:start}
 .contact-actions:empty{display:none}
 @media(max-width:760px){.contact-manager>button{width:100%}}
+
+
+/* Premium public visitor experience */
+.public-shell{min-height:100vh;display:block;padding:0 22px 36px;background:radial-gradient(ellipse at 12% 2%,#243d50 0,transparent 35%),radial-gradient(ellipse at 92% 35%,#1c352f 0,transparent 30%),#09121e}
+.visitor-layout{width:min(100%,760px);margin:0 auto}
+.visitor-header{height:82px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12}
+.visitor-brand{display:flex;align-items:center;gap:10px;color:#f4f7fb;text-decoration:none;font:800 17px Manrope;letter-spacing:-.4px}
+.visitor-brand-mark,.visitor-footer-mark{width:35px;height:35px;border-radius:11px;background:linear-gradient(145deg,#d9ff91,#a9d94e);display:grid;place-items:center;color:#14200a;font:900 19px Manrope;box-shadow:0 5px 20px #c7f36b20}
+.visitor-brand-accent{color:#c7f36b}
+.visitor-secure{display:flex;align-items:center;gap:8px;color:#91a4b8;font-size:9px;font-weight:800;letter-spacing:1.3px}
+.secure-dot{width:7px;height:7px;border-radius:50%;background:#c7f36b;box-shadow:0 0 12px #c7f36b}
+.visitor-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:52px 4px 34px}
+.visitor-kicker{font-size:9px;letter-spacing:1.8px;font-weight:800;color:#a9d66a;margin:0 0 9px}
+.visitor-intro h1{font:800 clamp(39px,7vw,60px)/1.04 Manrope;letter-spacing:-2.7px;margin:0;color:#f5f8fc}
+.visitor-intro h1 span{color:#c7f36b}
+.visitor-intro-copy{max-width:420px;color:#9aabbd;font-size:13px;line-height:1.7;margin:15px 0 0}
+.visitor-hero-art{width:140px;height:140px;flex:none;position:relative;display:grid;place-items:center;border-radius:38px;background:linear-gradient(145deg,#c7f36b1b,#c7f36b04);border:1px solid #c7f36b27;box-shadow:inset 0 1px #ffffff12,0 20px 60px #0003}
+.visitor-hero-art div{font-size:65px;filter:drop-shadow(0 12px 12px #0006)}
+.visitor-hero-art>span{position:absolute;top:12px;right:18px;color:#c7f36b;font-size:24px}
+.visitor-vehicle-card,.visitor-report-card{border:1px solid #ffffff15;border-radius:23px;background:linear-gradient(145deg,#17283a,#111e2d);box-shadow:0 18px 55px #0003}
+.visitor-vehicle-card{padding:21px 23px}
+.visitor-vehicle-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.visitor-section-label{color:#8196aa;font-size:9px;letter-spacing:1.5px;font-weight:800}
+.visitor-verified{display:flex;align-items:center;gap:6px;color:#bce982;font-size:10px;font-weight:700}
+.visitor-verified span{width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:#c7f36b20}
+.visitor-vehicle-main{display:flex;align-items:center;gap:17px;margin-top:18px}
+.visitor-car-icon{width:58px;height:58px;display:grid;place-items:center;border-radius:17px;background:#ffffff09;border:1px solid #ffffff0c;font-size:29px}
+.visitor-plate{display:inline-block;padding:5px 9px;border-radius:6px;background:#c7f36b17;color:#d5fa9b;font:800 10px Manrope;letter-spacing:1.3px}
+.visitor-vehicle-copy h2{font:700 21px Manrope;color:#f1f5fa;margin:7px 0 3px;letter-spacing:-.5px}
+.visitor-vehicle-copy p{color:#93a5b8;font-size:12px;margin:0}
+.visitor-meta-dot{padding:0 7px;color:#c7f36b}
+.visitor-contact-section{padding:29px 0 8px}
+.visitor-section-heading{display:flex;justify-content:space-between;align-items:end;margin-bottom:14px}
+.visitor-section-heading h2{font:700 21px Manrope;color:#f2f6fb;margin:0}
+.visitor-private-tag{font-size:9px;color:#bce982;background:#c7f36b12;border:1px solid #c7f36b22;padding:7px 10px;border-radius:30px}
+.visitor-contact-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.visitor-contact-card{min-height:82px;display:flex;align-items:center;gap:10px;padding:13px 12px;border:1px solid #ffffff15;border-radius:16px;background:#132337;color:#edf4fb;text-decoration:none;transition:transform .18s,border-color .18s,background .18s}
+.visitor-contact-card:hover{transform:translateY(-2px);border-color:#c7f36b65;background:#1a2d40}
+.visitor-action-icon{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:11px;background:#c7f36b18;color:#d4fa9a;font-size:17px}
+.visitor-contact-card.whatsapp .visitor-action-icon{background:#168a5130;color:#7ce2a7}
+.visitor-contact-card>span:nth-child(2){display:grid;gap:4px;min-width:0}
+.visitor-contact-card b{font-size:11px;white-space:nowrap}
+.visitor-contact-card small{font-size:9px;color:#8fa2b6;white-space:nowrap}
+.visitor-action-arrow{margin-left:auto;color:#8195a8;font-size:14px}
+.visitor-report-card{margin-top:20px;padding:23px}
+.visitor-report-heading{display:flex;align-items:center;gap:13px;margin-bottom:20px}
+.visitor-report-icon{width:43px;height:43px;display:grid;place-items:center;border-radius:14px;background:#c7f36b18;color:#c7f36b;font-size:23px}
+.visitor-report-heading h2,.visitor-success-state h2{font:700 20px Manrope;color:#f2f6fb;margin:0 0 5px}
+.visitor-report-heading>div>p:last-child,.visitor-success-state>p:not(.visitor-kicker){font-size:11px;line-height:1.6;color:#91a3b6;margin:0}
+.visitor-form{display:grid;gap:14px}
+.visitor-form label{display:grid;gap:8px;color:#d5deea;font-size:11px;font-weight:700}
+.visitor-form select,.visitor-form textarea{background:#0b1725;border:1px solid #304358;border-radius:12px;padding:13px 14px;color:#edf4fb;font-size:12px}
+.visitor-form textarea{min-height:105px}
+.visitor-form select:focus,.visitor-form textarea:focus{border-color:#c7f36b;box-shadow:0 0 0 3px #c7f36b12}
+.visitor-char-count{justify-self:end;margin-top:-4px;color:#71869b;font-size:9px;font-weight:500}
+.visitor-submit-button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 17px;border-radius:12px;background:linear-gradient(100deg,#d5fa8e,#b5e75f);color:#17220e;font-size:12px;font-weight:900;box-shadow:0 8px 25px #b8e96a20}
+.visitor-submit-button span{font-size:18px}
+.visitor-submit-button:disabled{opacity:.65}
+.visitor-success-state{text-align:center;padding:12px 8px}
+.visitor-success-icon,.visitor-state-icon{width:52px;height:52px;display:grid;place-items:center;margin:0 auto 15px;border-radius:17px;background:#c7f36b1c;color:#c7f36b;font-size:25px}
+.visitor-success-state h2{margin-bottom:8px}
+.visitor-secondary-button{margin-top:18px;background:#26394b;color:#eaf2fb;font-size:11px}
+.visitor-footer{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px;padding:26px 3px 0;margin-top:5px}
+.visitor-footer-brand{display:flex;align-items:center;gap:8px;color:#c9d4df;font:700 11px Manrope;white-space:nowrap}
+.visitor-footer-mark{width:24px;height:24px;border-radius:8px;font-size:13px}
+.visitor-footer>p{display:flex;align-items:center;justify-content:flex-end;gap:7px;color:#74889c;font-size:9px;line-height:1.5;text-align:right;margin:0}
+.visitor-footer>small{grid-column:1/-1;text-align:center;margin-top:16px;color:#50657a;font-size:8px;letter-spacing:2px;font-weight:800}
+.visitor-state-card{max-width:480px;margin:80px auto;padding:38px 28px;text-align:center;border:1px solid #ffffff15;border-radius:24px;background:#142337}
+.visitor-state-card h1{font:800 29px Manrope;color:#f4f7fb;margin:0 0 10px}
+.visitor-state-card>p:last-child{font-size:12px;line-height:1.7;color:#94a7ba}
+.visitor-loader{width:30px;height:30px;margin:0 auto 18px;border:3px solid #ffffff20;border-top-color:#c7f36b;border-radius:50%;animation:visitor-spin .8s linear infinite}
+@keyframes visitor-spin{to{transform:rotate(360deg)}}
+@media(max-width:560px){
+ .public-shell{padding:0 15px 25px}
+ .visitor-header{height:68px}
+ .visitor-secure{font-size:8px;letter-spacing:.8px}
+ .visitor-intro{padding:39px 2px 26px;gap:8px}
+ .visitor-intro h1{font-size:42px;letter-spacing:-2px}
+ .visitor-intro-copy{font-size:12px;max-width:270px}
+ .visitor-hero-art{width:88px;height:88px;border-radius:25px}
+ .visitor-hero-art div{font-size:42px}
+ .visitor-hero-art>span{font-size:16px;top:6px;right:10px}
+ .visitor-vehicle-card{padding:17px}
+ .visitor-contact-grid{grid-template-columns:1fr;gap:8px}
+ .visitor-contact-card{min-height:65px;padding:11px 13px}
+ .visitor-contact-card b{font-size:12px}
+ .visitor-contact-card small{font-size:10px}
+ .visitor-report-card{padding:18px}
+ .visitor-footer{grid-template-columns:1fr;justify-items:center;gap:10px}
+ .visitor-footer>p{justify-content:center;text-align:center}
+}
