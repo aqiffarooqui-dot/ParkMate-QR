@@ -35,4 +35,9 @@ jobs:
       - name: Deploy Hosting and Firestore rules
         env:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-        run: npx --yes firebase-tools deploy --only hosting,firestore:rules,functions --project "$FIREBASE_PROJECT_ID"
+        run: npx --yes firebase-tools deploy --only hosting,firestore:rules --project "$FIREBASE_PROJECT_ID"
+      - name: Deploy Cloud Functions
+        continue-on-error: true
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: npx --yes firebase-tools deploy --only functions --project "$FIREBASE_PROJECT_ID"
