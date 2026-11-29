@@ -44,6 +44,12 @@ class MainActivity : ComponentActivity() {
         var monitoring by remember { mutableStateOf(getSharedPreferences("parkmate_monitor", MODE_PRIVATE).getBoolean("monitoring", false)) }
         var showDevices by remember { mutableStateOf(false) }
 
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { firebaseAuth -> user = firebaseAuth.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+
         val permissions = remember {
             buildList {
                 if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
@@ -104,6 +110,9 @@ class MainActivity : ComponentActivity() {
                         }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
                     } else {
                         Text("Signed in: ${user?.email ?: "ParkMate user"}")
+                        if (monitoring) {
+                            Text("Bluetooth monitoring is active. Parking location saves when your selected device disconnects.", style = MaterialTheme.typography.bodyMedium)
+                        }
                         Text("Choose the vehicle whose parking history should be updated.")
                         var vehicleMenu by remember { mutableStateOf(false) }
                         Box {
