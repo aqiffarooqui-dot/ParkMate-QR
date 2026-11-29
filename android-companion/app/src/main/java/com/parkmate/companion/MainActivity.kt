@@ -231,6 +231,10 @@ class MainActivity : ComponentActivity() {
         var displayName by remember { mutableStateOf("") }
         var color by remember { mutableStateOf("") }
         var notes by remember { mutableStateOf("") }
+        var contactPhone by remember { mutableStateOf("") }
+        var showCall by remember { mutableStateOf(false) }
+        var showSms by remember { mutableStateOf(false) }
+        var showWhatsApp by remember { mutableStateOf(false) }
         var type by remember { mutableStateOf("Car") }
         var editingId by remember { mutableStateOf<String?>(null) }
         var showForm by remember { mutableStateOf(false) }
@@ -257,7 +261,8 @@ class MainActivity : ComponentActivity() {
         }
 
         fun resetForm() {
-            registration = ""; makeModel = ""; displayName = ""; color = ""; notes = ""
+            registration = ""; makeModel = ""; displayName = ""; color = ""; notes = ""; contactPhone = ""
+            showCall = false; showSms = false; showWhatsApp = false
             type = "Car"; editingId = null; showForm = false
         }
 
@@ -300,6 +305,20 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2, colors = fieldColors())
+                        OutlinedTextField(contactPhone, { contactPhone = it }, label = { Text("Contact phone (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                        Text("Public QR contact permissions", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Allow calls", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = showCall, onCheckedChange = { showCall = it })
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Allow SMS", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = showSms, onCheckedChange = { showSms = it })
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Allow WhatsApp", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = showWhatsApp, onCheckedChange = { showWhatsApp = it })
+                        }
                         Button(onClick = {
                             val current = user ?: return@Button
                             if (registration.isBlank() || makeModel.isBlank()) { message = "Registration number and make/model are required."; return@Button }
@@ -307,7 +326,9 @@ class MainActivity : ComponentActivity() {
                             val data = hashMapOf<String, Any>(
                                 "registration" to registration.trim().uppercase(), "type" to type,
                                 "makeModel" to makeModel.trim(), "displayName" to displayName.trim(),
-                                "color" to color.trim(), "notes" to notes.trim(), "updatedAt" to System.currentTimeMillis()
+                                "color" to color.trim(), "notes" to notes.trim(), "contactPhone" to contactPhone.trim(),
+                                "showCall" to showCall, "showSms" to showSms, "showWhatsApp" to showWhatsApp,
+                                "shareContact" to (showCall || showSms || showWhatsApp), "updatedAt" to System.currentTimeMillis()
                             )
                             val collection = db.collection("users").document(current.uid).collection("vehicles")
                             val wasEditing = editingId != null
@@ -349,6 +370,10 @@ class MainActivity : ComponentActivity() {
                                     displayName = vehicle.getString("displayName") ?: ""
                                     color = vehicle.getString("color") ?: ""
                                     notes = vehicle.getString("notes") ?: ""
+                                    contactPhone = vehicle.getString("contactPhone") ?: ""
+                                    showCall = vehicle.getBoolean("showCall") ?: vehicle.getBoolean("shareContact") ?: false
+                                    showSms = vehicle.getBoolean("showSms") ?: vehicle.getBoolean("shareContact") ?: false
+                                    showWhatsApp = vehicle.getBoolean("showWhatsApp") ?: vehicle.getBoolean("shareContact") ?: false
                                     type = vehicle.getString("type") ?: "Car"
                                     editingId = vehicle.id; showForm = true
                                 }) { Icon(Icons.Default.Edit, contentDescription = "Edit vehicle", tint = Mint) }
