@@ -13,7 +13,6 @@ function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
     type: vehicle.type,
     makeModel: vehicle.makeModel,
     color: vehicle.color,
-    displayName: vehicle.displayName,
     updatedAt: Date.now(),
   }
 }
@@ -39,8 +38,8 @@ export async function editVehicle(uid: string, id: string, input: VehicleInput) 
 }
 
 export async function removeVehicle(uid: string, id: string, qrToken?: string) {
-  await deleteDoc(doc(db, 'users', uid, 'vehicles', id))
   if (qrToken) await deleteDoc(publicVehicleDoc(qrToken))
+  await deleteDoc(doc(db, 'users', uid, 'vehicles', id))
 }
 
 export async function createVehicleQR(uid: string, vehicle: Vehicle) {
@@ -59,7 +58,7 @@ export async function submitParkingReport(token: string, category: string, messa
   await addDoc(reportsCollection(token), { category, message: message.trim(), createdAt: Date.now() })
 }
 
-export function subscribeReports(uid: string, token: string, callback: (reports: ParkingReport[]) => void, onError: (error: Error) => void) {
+export function subscribeReports(token: string, callback: (reports: ParkingReport[]) => void, onError: (error: Error) => void) {
   return onSnapshot(reportsCollection(token), snapshot => {
     callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as ParkingReport).sort((a, b) => b.createdAt - a.createdAt))
   }, onError)
