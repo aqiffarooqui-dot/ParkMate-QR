@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun CompanionScreen() {
         val auth = remember { FirebaseAuth.getInstance() }
