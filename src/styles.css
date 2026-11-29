@@ -14,3 +14,5 @@
   .card-actions button{min-width:0;padding:10px 7px;font-size:11px}
   .report-list{grid-column:1/-1;padding-top:12px}
 }
+
+.qr-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;padding-top:2px}.qr-actions button{font-size:11px}@media(max-width:760px){.qr-actions{justify-content:stretch}.qr-actions button{flex:1}}
