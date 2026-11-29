@@ -8,6 +8,8 @@ export type Vehicle = {
   notes: string
   qrToken?: string
   qrDisabled?: boolean
+  contactPhone?: string
+  shareContact?: boolean
   createdAt?: number
   updatedAt?: number
 }
