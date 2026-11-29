@@ -206,7 +206,7 @@ class MainActivity : ComponentActivity() {
                     Text("SMART PARKING COMPANION", fontSize = 10.sp, letterSpacing = 1.8.sp, color = Mint, fontWeight = FontWeight.Bold)
                 }
                 Box(Modifier.clip(CircleShape).background(if (monitoring) Color(0xFF234B3C) else PanelSoft).padding(horizontal = 11.dp, vertical = 7.dp)) {
-                    Text(if (monitoring) "● ACTIVE" else "● READY", color = if (monitoring) Lime else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(if (monitoring) "● ARMED" else "● READY", color = if (monitoring) Lime else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -233,7 +233,7 @@ class MainActivity : ComponentActivity() {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MetricCard(Modifier.weight(1f), "YOUR VEHICLES", vehicles.size.toString(), Icons.Default.DirectionsCar)
-                        MetricCard(Modifier.weight(1f), "MONITORING", if (monitoring) "ON" else "OFF", Icons.Default.Bluetooth)
+                        MetricCard(Modifier.weight(1f), "MONITORING", if (monitoring) "ARMED" else "OFF", Icons.Default.Bluetooth)
                     }
                 }
 
@@ -264,7 +264,7 @@ class MainActivity : ComponentActivity() {
                     item {
                         CardBlock {
                             SectionTitle("Connected account", user?.email ?: "ParkMate user")
-                            Text("Choose the vehicle and paired Bluetooth device used for automatic parking capture.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                            Text("Select your vehicle and paired car Bluetooth once. Keep automatic parking armed; when the car connects, ParkMate starts watching and saves GPS only after that car disconnects.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                             Spacer(Modifier.height(14.dp))
                             ExposedDropdownMenuBox(expanded = vehicleMenu, onExpandedChange = { vehicleMenu = !vehicleMenu }) {
                                 OutlinedTextField(
@@ -325,7 +325,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
                                     monitoring = true
-                                    message = "Monitoring started. Keep the ParkMate notification enabled."
+                                    message = "Automatic parking is armed. When your selected car connects, monitoring becomes active; its disconnect triggers a GPS save. Keep the ParkMate notification enabled."
                                 },
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 shape = RoundedCornerShape(15.dp),
@@ -333,7 +333,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Start automatic parking", fontWeight = FontWeight.Bold)
+                                Text("Enable automatic parking", fontWeight = FontWeight.Bold)
                             }
                             AnimatedVisibility(monitoring) {
                                 OutlinedButton(
