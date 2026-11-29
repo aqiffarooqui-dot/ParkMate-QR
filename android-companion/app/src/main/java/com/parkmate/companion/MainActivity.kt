@@ -73,6 +73,8 @@ import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
+private const val PARKMATE_ADMIN_UID = "TNgeP3B7iJf3NevBAGVBXyy8igg1"
+
 private val Ink = Color(0xFF09131F)
 private val Panel = Color(0xFF142235)
 private val PanelSoft = Color(0xFF1B2D42)
@@ -89,6 +91,28 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun ParkMateApp() {
         var tab by remember { mutableStateOf(0) }
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        var signedInUser by remember { mutableStateOf(auth.currentUser) }
+        var isAdmin by remember { mutableStateOf(false) }
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { signedInUser = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        DisposableEffect(signedInUser?.uid) {
+            val uid = signedInUser?.uid
+            if (uid != PARKMATE_ADMIN_UID) {
+                isAdmin = false
+                onDispose { }
+            } else {
+                val task = db.collection("adminUsers").document(uid).get()
+                task.addOnSuccessListener { isAdmin = it.exists() && it.getBoolean("active") == true }
+                task.addOnFailureListener { isAdmin = false }
+                onDispose { }
+            }
+        }
+        LaunchedEffect(isAdmin) { if (!isAdmin && tab == 5) tab = 0 }
         MaterialTheme(
             colorScheme = darkColorScheme(
                 primary = Lime, onPrimary = Ink, secondary = Mint,
@@ -110,6 +134,8 @@ class MainActivity : ComponentActivity() {
                             icon = { Icon(Icons.Default.History, contentDescription = null) }, label = { Text("History") })
                         NavigationBarItem(selected = tab == 4, onClick = { tab = 4 },
                             icon = { Icon(Icons.Default.Notifications, contentDescription = null) }, label = { Text("Alerts") })
+                        if (isAdmin) NavigationBarItem(selected = tab == 5, onClick = { tab = 5 },
+                            icon = { Icon(Icons.Default.Security, contentDescription = null) }, label = { Text("Admin") })
                     }
                 }
             ) { padding ->
@@ -119,6 +145,7 @@ class MainActivity : ComponentActivity() {
                     AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
                     AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
                     AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
+                    if (isAdmin) AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen() }
                 }
             }
         }
@@ -126,6 +153,128 @@ class MainActivity : ComponentActivity() {
 
 
 
+
+
+    @Composable
+    private fun NativeAdminScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        var user by remember { mutableStateOf(auth.currentUser) }
+        var reports by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var filter by remember { mutableStateOf("All") }
+        var busyId by remember { mutableStateOf("") }
+        var message by remember { mutableStateOf("") }
+        var accessGranted by remember { mutableStateOf(false) }
+
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        DisposableEffect(user?.uid) {
+            val current = user
+            if (current == null || current.uid != PARKMATE_ADMIN_UID) {
+                accessGranted = false
+                reports = emptyList()
+                onDispose { }
+            } else {
+                val adminRef = db.collection("adminUsers").document(current.uid)
+                val adminListener = adminRef.addSnapshotListener { snapshot, error ->
+                    accessGranted = error == null && snapshot?.exists() == true && snapshot.getBoolean("active") == true
+                    if (error != null) message = error.localizedMessage ?: "Could not verify admin access."
+                }
+                onDispose { adminListener.remove() }
+            }
+        }
+        DisposableEffect(user?.uid, accessGranted) {
+            val current = user
+            if (current == null || !accessGranted) onDispose { }
+            else {
+                val listener = db.collection("publicAbuseReports")
+                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .limit(100)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load abuse reports."
+                        else { reports = snapshot?.documents.orEmpty(); message = "" }
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+        fun updateStatus(report: com.google.firebase.firestore.DocumentSnapshot, status: String) {
+            busyId = report.id
+            db.collection("publicAbuseReports").document(report.id)
+                .update(mapOf("status" to status, "reviewedAt" to System.currentTimeMillis()))
+                .addOnSuccessListener { busyId = ""; message = "Report marked $status." }
+                .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not update report." }
+        }
+        val pending = reports.count { it.getString("status").isNullOrBlank() }
+        val reviewed = reports.count { it.getString("status") == "reviewed" }
+        val dismissed = reports.count { it.getString("status") == "dismissed" }
+        val visible = reports.filter {
+            val status = it.getString("status")
+            when (filter) {
+                "Pending" -> status.isNullOrBlank()
+                "Reviewed" -> status == "reviewed"
+                "Dismissed" -> status == "dismissed"
+                else -> true
+            }
+        }
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(Modifier.padding(top = 20.dp)) {
+                Text("PRIVATE ADMIN", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                Text("Trust & safety", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text(user?.email ?: "Authorised ParkMate administrator", color = Muted, fontSize = 12.sp)
+            }
+            if (!accessGranted) {
+                CardBlock { SectionTitle("Admin access unavailable", "This account must be authorised and active in the ParkMate adminUsers collection.") }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MetricCard(Modifier.weight(1f), "PENDING", pending.toString(), Icons.Default.Security)
+                    MetricCard(Modifier.weight(1f), "REVIEWED", reviewed.toString(), Icons.Default.Refresh)
+                    MetricCard(Modifier.weight(1f), "DISMISSED", dismissed.toString(), Icons.Default.Stop)
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("All", "Pending", "Reviewed", "Dismissed").forEach { choice ->
+                        FilterChip(selected = filter == choice, onClick = { filter = choice }, label = { Text(choice) })
+                    }
+                }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    if (visible.isEmpty()) item {
+                        CardBlock { SectionTitle("No reports here", "New visitor abuse reports will appear in this inbox.") }
+                    }
+                    items(visible, key = { it.id }) { report ->
+                        val status = report.getString("status") ?: "pending"
+                        val createdAt = report.getLong("createdAt") ?: 0L
+                        CardBlock {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(status.uppercase(), color = if (status == "pending") Lime else Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text(if (createdAt > 0) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(createdAt)) else "Time unavailable", color = Muted, fontSize = 10.sp)
+                            }
+                            Text(report.getString("reason") ?: "Abuse report", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(report.getString("details")?.ifBlank { "No additional details provided." } ?: "No additional details provided.", color = Muted, fontSize = 12.sp)
+                            Text("QR token: ${report.getString("token") ?: "Unknown"}", color = Mint, fontSize = 10.sp)
+                            if (status == "pending") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { updateStatus(report, "reviewed") }, enabled = busyId != report.id, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                                        Text(if (busyId == report.id) "Saving…" else "Mark reviewed")
+                                    }
+                                    OutlinedButton(onClick = { updateStatus(report, "dismissed") }, enabled = busyId != report.id, modifier = Modifier.weight(1f)) {
+                                        Text("Dismiss")
+                                    }
+                                }
+                            } else {
+                                Text("Reviewed at: ${report.getLong("reviewedAt")?.let { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(it)) } ?: "—"}", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
+                }
+            }
+        }
+    }
 
     @Composable
     private fun NativeParkingAlertsScreen() {
