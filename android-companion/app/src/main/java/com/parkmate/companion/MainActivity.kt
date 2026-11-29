@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
@@ -94,7 +95,7 @@ class MainActivity : ComponentActivity() {
                     Text("Bluetooth disconnect → GPS parking save", style = MaterialTheme.typography.bodyMedium)
                     if (user == null) {
                         OutlinedTextField(email, { email = it }, label = { Text("ParkMate account email") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                         Button(onClick = {
                             if (email.isBlank() || password.isBlank()) { message = "Enter your email and password."; return@Button }
                             auth.signInWithEmailAndPassword(email.trim(), password)
