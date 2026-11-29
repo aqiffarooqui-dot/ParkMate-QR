@@ -399,3 +399,25 @@ body:has(.app-shell){background:radial-gradient(ellipse at 4% 0%,#263d4d 0,trans
 .parking-history-item>div{display:grid;gap:4px;min-width:0}.parking-history-item strong{font-size:10px;color:#d8e7f2}.parking-history-item small{font-size:9px;color:#8499ad;overflow-wrap:anywhere}.parking-history-item a{flex:none;color:#c7f36b;font-size:9px;font-weight:800;text-decoration:none}
 .parking-empty{margin:0}
 @media(max-width:560px){.parking-location-panel{padding:12px}.parking-history-item{align-items:flex-start;flex-direction:column}.parking-history-item a{align-self:flex-start}}
+
+
+/* Minimal, intentional garage controls and on-demand vehicle form */
+.app-shell .content-grid.garage-only{display:block}
+.app-shell .content-grid.garage-only .vehicle-section{width:100%;max-width:100%;grid-column:1/-1}
+.app-shell .section-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.add-vehicle-trigger{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:0 17px;border:1px solid #c7f36b55;border-radius:12px;background:#c7f36b;color:#101a24;font-size:11px;font-weight:850;letter-spacing:.1px;cursor:pointer;box-shadow:0 7px 22px #c7f36b18;transition:transform .18s,box-shadow .18s,background .18s}
+.add-vehicle-trigger:hover{transform:translateY(-1px);box-shadow:0 10px 28px #c7f36b26;background:#d4f78f}
+.add-vehicle-trigger>span{font-size:17px;line-height:1;font-weight:500}
+.app-shell .form-panel{border:1px solid #ffffff18;background:linear-gradient(155deg,#17283aee,#101d2bf5);box-shadow:0 20px 55px #0003;backdrop-filter:blur(16px)}
+.app-shell .form-panel .panel-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.form-close{display:grid;place-items:center;width:34px;height:34px;border:1px solid #ffffff18;border-radius:10px;background:#ffffff08;color:#cbd7e2;font-size:21px;line-height:1;cursor:pointer}
+.form-close:hover{background:#ffffff12;color:#fff}
+.app-shell .form-panel input,.app-shell .form-panel select,.app-shell .form-panel textarea{transition:border-color .18s,background .18s}
+.app-shell .form-panel input:focus,.app-shell .form-panel select:focus,.app-shell .form-panel textarea:focus{border-color:#c7f36b88;outline:none;background:#0d1a28}
+.app-shell .empty-state{border:1px dashed #ffffff22;border-radius:20px;background:#ffffff04;padding:38px 20px}
+.app-shell .empty-state .empty-add{margin-top:12px}
+@media(max-width:760px){
+ .app-shell .section-heading{align-items:center}
+ .add-vehicle-trigger{min-height:39px;padding:0 13px;font-size:10px;white-space:nowrap}
+ .app-shell .form-panel{position:relative}
+}
