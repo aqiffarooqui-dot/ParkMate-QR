@@ -4,8 +4,8 @@ import { QRCodeCanvas } from 'qrcode.react'
 import { auth, db } from './firebase'
 import { doc, getDoc } from 'firebase/firestore'
 import AdminPanel from './AdminPanel'
-import { addVehicle, createVehicleQR, disableVehicleQR, editVehicle, regenerateVehicleQR, removeVehicle, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
-import type { ParkingReport, Vehicle, VehicleInput } from './types'
+import { addVehicle, createVehicleQR, disableVehicleQR, editVehicle, regenerateVehicleQR, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
+import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const ADMIN_UID = 'TNgeP3B7iJf3NevBAGVBXyy8igg1'
 
@@ -22,6 +22,7 @@ export default function App() {
   const [password, setPassword] = useState('')
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [reports, setReports] = useState<Record<string, ParkingReport[]>>({})
+  const [parkingHistory, setParkingHistory] = useState<Record<string, ParkingLocation[]>>({})
   const [contactDrafts, setContactDrafts] = useState<Record<string, { phone: string; call: boolean; sms: boolean; whatsapp: boolean }>>({})
   const [form, setForm] = useState<VehicleInput>(empty)
   const [editing, setEditing] = useState<string | null>(null)
@@ -49,7 +50,7 @@ export default function App() {
     return () => { active = false }
   }, [user])
   useEffect(() => {
-    if (!user) { setVehicles([]); setReports({}); return }
+    if (!user) { setVehicles([]); setReports({}); setParkingHistory({}); return }
     return subscribeVehicles(user.uid, setVehicles, e => setError(e.message))
   }, [user])
   useEffect(() => {
@@ -69,6 +70,11 @@ export default function App() {
   useEffect(() => {
     if (!user) return
     const stops = vehicles.filter(v => v.qrToken).map(v => subscribeReports(v.qrToken!, items => setReports(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
+    return () => stops.forEach(stop => stop())
+  }, [user, vehicles])
+  useEffect(() => {
+    if (!user) return
+    const stops = vehicles.map(v => subscribeParkingHistory(user.uid, v.id, items => setParkingHistory(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
     return () => stops.forEach(stop => stop())
   }, [user, vehicles])
 
@@ -157,6 +163,35 @@ export default function App() {
     finally { setBusy(false) }
   }
 
+  async function captureParkingLocation(vehicle: Vehicle) {
+    if (!user) return
+    if (!navigator.geolocation) {
+      setError('Location is not supported by this browser. Please use a modern browser with GPS access.')
+      return
+    }
+    setBusy(true); setError(''); setNotice('')
+    navigator.geolocation.getCurrentPosition(async position => {
+      try {
+        await saveParkingLocation(user.uid, vehicle.id, {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: Math.round(position.coords.accuracy),
+          createdAt: Date.now(),
+        })
+        setNotice(`Parking location saved for ${vehicle.registration}.`)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not save parking location.')
+      } finally { setBusy(false) }
+    }, geoError => {
+      const message = geoError.code === 1
+        ? 'Location permission was denied. Allow location access in your browser settings and try again.'
+        : geoError.code === 2
+          ? 'Your current location could not be determined. Check GPS and try again.'
+          : 'Location request timed out. Please try again.'
+      setError(message); setBusy(false)
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 })
+  }
+
   async function deleteVehicle(vehicle: Vehicle) {
     if (!user || !window.confirm('Delete this vehicle record and deactivate its QR?')) return
     try { await removeVehicle(user.uid, vehicle.id, vehicle.qrToken); setNotice('Vehicle and its QR deleted.') }
@@ -228,11 +263,16 @@ export default function App() {
             </div>
           </details>{v.qrToken && <div className="qr-actions">{!v.qrDisabled && <button className="secondary compact" disabled={busy} onClick={() => disableQR(v)}>Disable QR</button>}<button className="secondary compact" disabled={busy} onClick={() => replaceQR(v)}>Replace QR</button></div>}
           {v.qrToken && <div className="report-list"><b>Parking alerts ({reports[v.id]?.length ?? 0})</b>{(reports[v.id] ?? []).length === 0 ? <p>No visitor alerts yet.</p> : reports[v.id].map(r => <div className="report-item" key={r.id}><strong>{r.category}</strong><p>{r.message}</p><small>{new Date(r.createdAt).toLocaleString()}</small></div>)}</div>}
+          <section className="parking-location-panel">
+            <div className="parking-location-heading"><div><b>Parking location</b><small>Private to your account · never shown on QR</small></div><span>📍</span></div>
+            <button className="secondary compact parking-save-button" disabled={busy} onClick={() => captureParkingLocation(v)}>{busy ? 'Please wait…' : '◎ Save current location'}</button>
+            {(parkingHistory[v.id] ?? []).length === 0 ? <p className="parking-empty">No saved parking locations yet.</p> : <div className="parking-history-list">{(parkingHistory[v.id] ?? []).map((item, index) => <div className="parking-history-item" key={item.id}><div><strong>{index === 0 ? 'Latest location' : 'Saved location'}</strong><small>{new Date(item.createdAt).toLocaleString()} · GPS accuracy ±{item.accuracy} m</small><small>{item.latitude.toFixed(6)}, {item.longitude.toFixed(6)}</small></div><a href={`https://www.google.com/maps?q=${item.latitude},${item.longitude}`} target="_blank" rel="noreferrer">View map ↗</a></div>)}</div>}
+          </section>
         </article>)}</div>}
         <div className="privacy-note"><span>🔒</span><p><b>Privacy first</b><br />The visitor QR page shows only your vehicle details. Your email, phone number, private notes and live location stay hidden.</p></div>
       </div>
     </section>
     {selectedQR && <div className="modal-backdrop" role="presentation" onClick={() => setSelectedQR(null)}><section className="qr-modal" role="dialog" aria-modal="true" aria-label="Vehicle QR code" onClick={e => e.stopPropagation()}><button className="modal-close secondary compact" onClick={() => setSelectedQR(null)}>Close</button><p className="eyebrow">YOUR PARKMATE QR</p><h2>{selectedQR.registration}</h2><div className="qr-paper"><QRCodeCanvas ref={qrCanvas} value={qrUrl} size={240} level="H" includeMargin /></div><p className="muted qr-hint">Scan to open the visitor parking alert page.</p><button onClick={downloadQR}>Download QR PNG</button><p className="privacy-foot">Keep this QR visible in your vehicle. Anyone who scans it can send a parking alert.</p></section></div>}
-    <footer>ParkMate QR <span>Phase 2 · Vehicle QR & visitor alerts</span></footer>
+    <footer>ParkMate QR <span>Phase 3 · Private parking locations</span></footer>
   </main>
 }
