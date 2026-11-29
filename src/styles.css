@@ -121,3 +121,122 @@
  .visitor-footer{grid-template-columns:1fr;justify-items:center;gap:10px}
  .visitor-footer>p{justify-content:center;text-align:center}
 }
+
+
+/* Premium owner dashboard experience */
+:root{color-scheme:dark;scroll-behavior:smooth}
+body:has(.app-shell){background:radial-gradient(ellipse at 4% 0%,#263d4d 0,transparent 34%),radial-gradient(ellipse at 100% 24%,#203c32 0,transparent 27%),#08111d}
+.app-shell{max-width:1320px;padding:0 34px}
+.app-shell .topbar{height:84px;position:sticky;top:0;z-index:10;background:#08111dd9;backdrop-filter:blur(18px);border-bottom:1px solid #ffffff12}
+.app-shell .wordmark{font-size:18px;letter-spacing:-.5px}
+.app-shell .brand-mark.small{width:37px;height:37px;border-radius:12px;box-shadow:0 5px 22px #c7f36b22}
+.app-shell .user-menu{gap:12px}
+.app-shell .user-menu>span{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aebdcb}
+.app-shell .user-menu button{border:1px solid #ffffff16;background:#17283a;transition:background .2s,border-color .2s}
+.app-shell .user-menu button:hover,.app-shell .secondary:hover{background:#263d50;border-color:#c7f36b55}
+.app-shell .hero{position:relative;overflow:hidden;min-height:260px;margin:30px 0 28px;padding:42px 46px;border:1px solid #ffffff16;border-radius:28px;background:linear-gradient(112deg,#172b3b 0%,#142638 55%,#182d2b 100%);box-shadow:0 22px 70px #0003}
+.app-shell .hero:after{content:"";position:absolute;width:330px;height:330px;right:105px;top:-205px;border:1px solid #c7f36b24;border-radius:50%;box-shadow:0 0 0 35px #c7f36b08,0 0 0 75px #c7f36b05}
+.app-shell .hero>div:first-child{position:relative;z-index:1;max-width:600px}
+.app-shell .hero .eyebrow{color:#c4e98b}
+.app-shell .hero h1{font-size:clamp(39px,5vw,58px);line-height:1.04;letter-spacing:-2.8px;margin-bottom:13px}
+.app-shell .hero .muted{max-width:450px;font-size:13px;margin:0}
+.app-shell .hero-art{position:relative;z-index:1;width:150px;height:150px;display:grid;place-items:center;padding:0;border-radius:34px;font-size:75px;background:linear-gradient(145deg,#c7f36b22,#c7f36b05);border:1px solid #c7f36b35;box-shadow:inset 0 1px #ffffff18,0 22px 45px #0003}
+.app-shell .content-grid{grid-template-columns:minmax(320px,.88fr) minmax(0,1.12fr);gap:22px}
+.app-shell .form-panel{position:relative;padding:27px;border-radius:23px;background:linear-gradient(155deg,#17283a,#101d2b);border:1px solid #ffffff16;box-shadow:0 16px 50px #0002}
+.app-shell .panel-heading{padding-bottom:17px;border-bottom:1px solid #ffffff10;margin-bottom:19px}
+.app-shell .panel-heading h2,.app-shell .section-heading h2{font-size:22px;letter-spacing:-.6px}
+.app-shell .step{font-size:32px;color:#50677b}
+.app-shell .stack{gap:14px;margin-top:0}
+.app-shell label{gap:7px;font-size:11px;color:#d3deea}
+.app-shell input,.app-shell select,.app-shell textarea{border-radius:12px;background:#0b1724;border:1px solid #304458;padding:12px 13px;font-size:12px;transition:border-color .18s,box-shadow .18s,background .18s}
+.app-shell input:hover,.app-shell select:hover,.app-shell textarea:hover{border-color:#526a7e}
+.app-shell input:focus,.app-shell select:focus,.app-shell textarea:focus{border-color:#c7f36b;box-shadow:0 0 0 3px #c7f36b14;background:#0c1927}
+.app-shell .two-col{gap:11px}
+.app-shell .optional{font-size:10px;color:#7e93a8}
+.app-shell .contact-pref-grid{gap:10px;padding:13px;border-radius:14px;background:#0b1724;border:1px solid #ffffff12}
+.app-shell .contact-pref-grid .privacy-toggle{display:flex;align-items:center;gap:7px;font-size:10px;color:#c4d1df}
+.app-shell .contact-pref-grid input,.app-shell .contact-manager-toggles input{accent-color:#c7f36b}
+.app-shell .field-hint{font-size:10px;line-height:1.6;color:#7f92a6;margin:-5px 0 0}
+.app-shell .button-row{gap:9px}
+.app-shell .button-row button,.app-shell .stack>button{min-height:43px;font-size:11px;box-shadow:0 7px 20px #c7f36b15;transition:transform .18s,filter .18s}
+.app-shell button:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px)}
+.app-shell .button-row .secondary{box-shadow:none}
+.app-shell .vehicle-section{padding:2px 0}
+.app-shell .section-heading{margin:4px 0 17px}
+.app-shell .section-heading .eyebrow{margin-bottom:7px}
+.app-shell .count{margin-left:7px;vertical-align:3px;font-size:10px;padding:5px 8px}
+.app-shell .vehicle-list{gap:14px}
+.app-shell .vehicle-card{position:relative;padding:18px;border-radius:20px;background:linear-gradient(145deg,#17283a,#101d2b);border:1px solid #ffffff16;box-shadow:0 12px 34px #0002;transition:transform .2s,border-color .2s,box-shadow .2s}
+.app-shell .vehicle-card:hover{transform:translateY(-2px);border-color:#c7f36b38;box-shadow:0 18px 42px #0003}
+.app-shell .vehicle-icon{width:50px;height:50px;border-radius:16px;background:linear-gradient(145deg,#293e51,#1a2b3d);border:1px solid #ffffff0d}
+.app-shell .vehicle-info .plate{font-size:9px;letter-spacing:1.4px;color:#d2f49b}
+.app-shell .vehicle-info h3{font-size:16px;letter-spacing:-.3px;margin:5px 0}
+.app-shell .vehicle-info p{font-size:11px;color:#91a5b8}
+.app-shell .card-actions{gap:6px}
+.app-shell .card-actions button,.app-shell .qr-actions button{border:1px solid #ffffff13;font-size:10px;border-radius:10px}
+.app-shell .card-actions .danger{background:#3b2730;color:#ffb8c0;border-color:#ff8c9a24}
+.app-shell .contact-manager{padding:14px;border-radius:15px;background:#0b1724;border:1px solid #ffffff12;gap:11px}
+.app-shell .contact-manager-heading{font-size:11px}
+.app-shell .contact-manager-heading span{font-size:9px;letter-spacing:.3px}
+.app-shell .contact-manager-toggles{gap:14px}
+.app-shell .contact-manager-toggles .privacy-toggle{font-size:10px;color:#bdcbd9}
+.app-shell .contact-manager>button{border:1px solid #ffffff14;font-size:10px;padding:9px 13px}
+.app-shell .qr-actions{border-top:1px solid #ffffff0d;padding-top:11px}
+.app-shell .report-list{border-top:1px solid #ffffff12;color:#dce5ef;font-size:11px}
+.app-shell .report-list>b{display:flex;align-items:center;gap:7px}
+.app-shell .report-item{background:#0b1724;border:1px solid #ffffff0b;border-left:2px solid #c7f36b;border-radius:10px;padding:12px}
+.app-shell .report-item strong{font-size:11px;color:#d8f5a9}
+.app-shell .report-item p{font-size:11px;line-height:1.55}
+.app-shell .privacy-note{border-radius:16px;background:linear-gradient(110deg,#172b3b,#14252e);border:1px solid #ffffff12;padding:17px}
+.app-shell .privacy-note span{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:11px;background:#c7f36b16;font-size:16px}
+.app-shell .privacy-note p{font-size:10px;line-height:1.7;color:#98aabd}
+.app-shell .privacy-note b{color:#d9e8f4}
+.app-shell>footer{border-top:1px solid #ffffff10;margin-top:42px;padding:22px 2px 28px;color:#8295a8;font-size:10px}
+.app-shell>footer span{color:#61778c}
+.app-shell .global-message{padding:12px 15px;border-radius:12px;background:#ff747414;border:1px solid #ff74742b;font-size:11px}
+.app-shell .global-message.success{background:#c7f36b12;border-color:#c7f36b30}
+.auth-shell{background:radial-gradient(ellipse at 15% 5%,#294253 0,transparent 38%),radial-gradient(ellipse at 90% 95%,#203d31 0,transparent 32%),#08111d}
+.auth-card{width:min(100%,460px);padding:40px;border-radius:28px;background:linear-gradient(145deg,#192b3d,#101d2b);border:1px solid #ffffff1a;box-shadow:0 30px 100px #0006}
+.auth-card .brand-mark{box-shadow:0 8px 28px #c7f36b24}
+.auth-card .eyebrow{color:#c4e98b}
+.auth-card h1{font-size:42px;letter-spacing:-2px}
+.auth-card .muted{font-size:13px}
+.auth-card .stack{gap:16px}
+.auth-card label{font-size:11px}
+.auth-card input{padding:14px;border-radius:13px;background:#0b1724;border-color:#35495d}
+.auth-card .stack button{min-height:46px;margin-top:3px;font-size:12px;box-shadow:0 8px 25px #c7f36b18}
+.auth-card .switch{font-size:11px;margin-top:22px}
+.auth-card .text-button{font-size:11px}
+.center .loader{padding:18px 24px;border:1px solid #ffffff16;border-radius:16px;background:#152638}
+@media(max-width:900px){
+ .app-shell{padding:0 22px}
+ .app-shell .content-grid{grid-template-columns:minmax(280px,.9fr) minmax(0,1.1fr);gap:16px}
+ .app-shell .form-panel{padding:21px}
+ .app-shell .hero{padding:34px 30px}
+}
+@media(max-width:760px){
+ .app-shell{padding:0 15px}
+ .app-shell .topbar{height:70px}
+ .app-shell .user-menu{gap:7px}
+ .app-shell .hero{min-height:0;margin:20px 0;padding:27px 22px;border-radius:22px}
+ .app-shell .hero h1{font-size:40px;letter-spacing:-2px}
+ .app-shell .hero .muted{font-size:11px;max-width:280px}
+ .app-shell .hero-art{width:82px;height:82px;border-radius:22px;font-size:42px}
+ .app-shell .content-grid{grid-template-columns:1fr;gap:22px}
+ .app-shell .form-panel{padding:19px;border-radius:19px}
+ .app-shell .vehicle-card{padding:14px}
+ .app-shell .card-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .app-shell .card-actions button{font-size:9px;padding:9px 5px}
+ .app-shell .contact-manager{padding:12px}
+ .app-shell .contact-manager-toggles{gap:12px}
+ .app-shell .contact-manager-toggles .privacy-toggle{font-size:9px}
+ .app-shell .qr-actions button{font-size:9px;padding:9px 7px}
+ .app-shell>footer{margin-top:25px;padding:18px 2px}
+ .auth-card{padding:30px 23px}
+}
+@media(max-width:390px){
+ .app-shell .hero h1{font-size:35px}
+ .app-shell .hero-art{width:68px;height:68px;font-size:35px}
+ .app-shell .user-menu>span{display:none}
+ .app-shell .contact-manager-toggles{gap:8px}
+}
