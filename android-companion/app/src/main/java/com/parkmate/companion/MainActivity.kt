@@ -44,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -106,6 +107,8 @@ class MainActivity : ComponentActivity() {
                             icon = { Icon(Icons.Default.QrCode2, contentDescription = null) }, label = { Text("QR Studio") })
                         NavigationBarItem(selected = tab == 3, onClick = { tab = 3 },
                             icon = { Icon(Icons.Default.History, contentDescription = null) }, label = { Text("History") })
+                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 },
+                            icon = { Icon(Icons.Default.Notifications, contentDescription = null) }, label = { Text("Alerts") })
                     }
                 }
             ) { padding ->
@@ -114,12 +117,102 @@ class MainActivity : ComponentActivity() {
                     AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen() }
                     AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
                     AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
+                    AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
                 }
             }
         }
     }
 
 
+
+
+    @Composable
+    private fun NativeParkingAlertsScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        var user by remember { mutableStateOf(auth.currentUser) }
+        var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var reportsByVehicle by remember { mutableStateOf<Map<String, List<com.google.firebase.firestore.DocumentSnapshot>>>(emptyMap()) }
+        var message by remember { mutableStateOf("") }
+
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        DisposableEffect(user?.uid) {
+            val current = user
+            if (current == null) onDispose { }
+            else {
+                val listener = db.collection("users").document(current.uid).collection("vehicles")
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
+                        else vehicles = snapshot?.documents.orEmpty()
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+        val qrKey = vehicles.mapNotNull { vehicle ->
+            vehicle.getString("qrToken")?.takeIf { it.isNotBlank() && vehicle.getBoolean("qrDisabled") != true }?.let { vehicle.id + ":" + it }
+        }.joinToString("|")
+        DisposableEffect(user?.uid, qrKey) {
+            val listeners = vehicles.mapNotNull { vehicle ->
+                val token = vehicle.getString("qrToken")
+                if (token.isNullOrBlank() || vehicle.getBoolean("qrDisabled") == true || user == null) null
+                else db.collection("publicVehicles").document(token).collection("reports")
+                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .limit(50)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load parking alerts."
+                        else reportsByVehicle = reportsByVehicle + (vehicle.id to snapshot?.documents.orEmpty())
+                    }
+            }
+            onDispose { listeners.forEach { it.remove() } }
+        }
+
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(Modifier.padding(top = 20.dp)) {
+                Text("PARKING ALERTS", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                Text("Messages from visitors", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Alerts sent by people scanning your active vehicle QR stickers.", color = Muted, fontSize = 12.sp)
+            }
+            if (user == null) {
+                CardBlock { SectionTitle("Sign in required", "Sign in from Parking to view your parking alerts.") }
+            } else if (vehicles.none { !it.getString("qrToken").isNullOrBlank() && it.getBoolean("qrDisabled") != true }) {
+                CardBlock { SectionTitle("No active QR stickers", "Generate a vehicle QR in QR Studio to receive parking alerts from visitors.") }
+            } else {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    vehicles.filter { !it.getString("qrToken").isNullOrBlank() && it.getBoolean("qrDisabled") != true }.forEach { vehicle ->
+                        item(key = "header-${vehicle.id}") {
+                            Text(vehicle.getString("registration") ?: "Vehicle", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                        val reports = reportsByVehicle[vehicle.id].orEmpty()
+                        if (reports.isEmpty()) item(key = "empty-${vehicle.id}") {
+                            CardBlock { Text("No alerts received for this vehicle yet.", color = Muted, fontSize = 12.sp) }
+                        }
+                        items(reports, key = { "${vehicle.id}-${it.id}" }) { report ->
+                            val createdAt = report.getLong("createdAt") ?: 0L
+                            CardBlock {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Notifications, contentDescription = null, tint = Mint)
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(report.getString("category") ?: "Parking alert", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(if (createdAt > 0) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(createdAt)) else "Time unavailable", color = Muted, fontSize = 11.sp)
+                                    }
+                                }
+                                Text(report.getString("message") ?: "", color = Color(0xFFEAF0F8), fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
+                }
+            }
+        }
+    }
 
     @Composable
     private fun NativeParkingHistoryScreen() {
