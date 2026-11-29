@@ -72,7 +72,8 @@ service cloud.firestore {
             'Please move your vehicle',
             'Vehicle lights are on',
             'Vehicle may be damaged',
-            'Other parking issue'
+            'Other parking issue',
+            'HIGH_LEVEL_ALERT'
           ]
           && request.resource.data.message is string
           && request.resource.data.message.size() > 0
