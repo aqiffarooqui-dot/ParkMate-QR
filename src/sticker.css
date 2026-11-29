@@ -1,0 +1,44 @@
+/* Dedicated 3 × 4 inch print-ready ParkMate vehicle sticker */
+.qr-poster-print{width:min(100%,304px);aspect-ratio:3/4;min-height:0;padding:17px 15px 12px;border-radius:15px}
+.qr-poster-print .poster-brand{padding-bottom:10px}
+.qr-poster-print .poster-mark{width:32px;height:32px;font-size:20px}
+.qr-poster-print .poster-brand b{font-size:17px}
+.qr-poster-print .poster-brand small{font-size:6px}
+.qr-poster-print .poster-kicker{margin:11px 0 7px;font-size:7px}
+.qr-poster-print .poster-vehicle{gap:3px;margin-bottom:9px}
+.qr-poster-print .poster-vehicle strong{font-size:20px}
+.qr-poster-print .poster-vehicle span{font-size:10px}
+.qr-poster-print .poster-vehicle small{font-size:8px}
+.qr-poster-print .qr-paper{padding:7px;border-radius:10px}
+.qr-poster-print .qr-paper canvas{width:174px!important;height:174px!important}
+.qr-poster-print .poster-scan{gap:4px;margin-top:9px}
+.qr-poster-print .poster-scan b{font-size:9px}
+.qr-poster-print .poster-scan span{font-size:8px}
+.qr-poster-print .poster-footer{margin-top:11px;padding-top:8px;font-size:6px}
+.qr-sticker-caption{margin:10px auto 0!important;max-width:304px;color:#91a3b6;font-size:9px;line-height:1.5;text-align:center}
+@media(max-width:430px){.qr-poster-print{padding:15px 13px 11px}.qr-poster-print .qr-paper canvas{width:166px!important;height:166px!important}}
+@media print{
+  @page{size:3in 4in;margin:0}
+  html,body{width:3in!important;height:4in!important;margin:0!important;padding:0!important;background:#fff!important}
+  body *{visibility:hidden!important}
+  .modal-backdrop{position:static!important;display:block!important;width:3in!important;height:4in!important;inset:auto!important;padding:0!important;margin:0!important;background:#fff!important}
+  .qr-modal-premium{position:static!important;display:block!important;width:3in!important;height:4in!important;max-width:none!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}
+  .qr-modal-premium>*{visibility:hidden!important}
+  .qr-poster-print,.qr-poster-print *{visibility:visible!important}
+  .qr-poster-print{position:absolute!important;left:0!important;top:0!important;transform:none!important;width:3in!important;height:4in!important;max-width:none!important;min-height:0!important;box-sizing:border-box!important;margin:0!important;padding:0.16in 0.13in 0.11in!important;border:1px solid #dce3da!important;border-radius:0.12in!important;box-shadow:none!important;overflow:hidden!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}
+  .qr-poster-print .poster-brand{padding-bottom:0.09in}
+  .qr-poster-print .poster-mark{width:0.31in;height:0.31in;font-size:15pt;border-radius:0.08in}
+  .qr-poster-print .poster-brand b{font-size:15pt}
+  .qr-poster-print .poster-brand small{font-size:5pt;letter-spacing:1.3px}
+  .qr-poster-print .poster-kicker{font-size:5.5pt;margin:0.11in 0 0.06in}
+  .qr-poster-print .poster-vehicle{gap:2px;margin-bottom:0.08in}
+  .qr-poster-print .poster-vehicle strong{font-size:15pt}
+  .qr-poster-print .poster-vehicle span{font-size:8.5pt}
+  .qr-poster-print .poster-vehicle small{font-size:6.5pt}
+  .qr-poster-print .qr-paper{padding:0.06in;border-radius:0.08in}
+  .qr-poster-print .qr-paper canvas{width:1.72in!important;height:1.72in!important}
+  .qr-poster-print .poster-scan{gap:3px;margin-top:0.08in}
+  .qr-poster-print .poster-scan b{font-size:7pt}
+  .qr-poster-print .poster-scan span{font-size:6.2pt}
+  .qr-poster-print .poster-footer{margin-top:0.10in;padding-top:0.07in;font-size:4.8pt}
+}
