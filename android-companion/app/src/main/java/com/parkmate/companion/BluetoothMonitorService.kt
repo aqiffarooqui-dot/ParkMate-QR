@@ -30,10 +30,12 @@ class BluetoothMonitorService : Service() {
     private var receiverRegistered = false
     private var serviceActive = false
     private var captureInProgress = false
+    private var carConnected = false
 
     private val disconnectReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action != BluetoothDevice.ACTION_ACL_DISCONNECTED) return
+            val action = intent?.action ?: return
+            if (action != BluetoothDevice.ACTION_ACL_CONNECTED && action != BluetoothDevice.ACTION_ACL_DISCONNECTED) return
             if (Build.VERSION.SDK_INT >= 31 &&
                 ContextCompat.checkSelfPermission(this@BluetoothMonitorService, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
             ) {
@@ -47,7 +49,21 @@ class BluetoothMonitorService : Service() {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                 }
-                if (device?.address == deviceAddress) captureAndSaveLocation()
+                if (device?.address != deviceAddress) return
+                when (action) {
+                    BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                        carConnected = true
+                        updateNotification(deviceName + " connected. Automatic monitoring is active.")
+                    }
+                    BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                        if (carConnected) {
+                            carConnected = false
+                            captureAndSaveLocation()
+                        } else {
+                            updateNotification("Waiting for " + deviceName + " to connect before saving a parking location.")
+                        }
+                    }
+                }
             } catch (_: SecurityException) {
                 updateNotification("Bluetooth permission is required. Open ParkMate Companion.")
             }
@@ -76,14 +92,17 @@ class BluetoothMonitorService : Service() {
             .apply()
 
         createNotificationChannel()
-        val notification = buildNotification("Waiting for $deviceName to disconnect")
+        val notification = buildNotification("Waiting for " + deviceName + " to connect. Parking capture is armed.")
         val types = if (Build.VERSION.SDK_INT >= 29) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         } else 0
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, types)
 
         if (!receiverRegistered) {
-            val filter = IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            val filter = IntentFilter().apply {
+                addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+                addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            }
             ContextCompat.registerReceiver(this, disconnectReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
             receiverRegistered = true
         }
@@ -179,6 +198,7 @@ class BluetoothMonitorService : Service() {
     override fun onDestroy() {
         serviceActive = false
         captureInProgress = false
+        carConnected = false
         if (receiverRegistered) {
             try { unregisterReceiver(disconnectReceiver) } catch (_: IllegalArgumentException) { }
             receiverRegistered = false
