@@ -148,7 +148,17 @@ class MainActivity : ComponentActivity() {
                             monitoring = false
                             message = "Bluetooth monitoring stopped."
                         }, modifier = Modifier.fillMaxWidth()) { Text("Stop monitoring") }
-                        TextButton(onClick = { auth.signOut(); user = null; monitoring = false }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+                        TextButton(onClick = {
+                            stopService(Intent(this@MainActivity, BluetoothMonitorService::class.java))
+                            auth.signOut()
+                            user = null
+                            monitoring = false
+                            selectedVehicle = null
+                            selectedDevice = null
+                            devices = emptyList()
+                            showDevices = false
+                            message = "Signed out. Bluetooth monitoring has been stopped."
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
                     }
                     Card(Modifier.fillMaxWidth()) {
                         Text(message, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
