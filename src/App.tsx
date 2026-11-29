@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { QRCodeCanvas } from 'qrcode.react'
-import { auth } from './firebase'
+import { auth, db } from './firebase'
+import { doc, getDoc } from 'firebase/firestore'
+import AdminPanel from './AdminPanel'
 import { addVehicle, createVehicleQR, disableVehicleQR, editVehicle, regenerateVehicleQR, removeVehicle, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
 import type { ParkingReport, Vehicle, VehicleInput } from './types'
+
+const ADMIN_UID = 'TNgeP3B7iJf3NevBAGVBXyy8igg1'
 
 const empty: VehicleInput = { registration: '', type: 'Car', makeModel: '', color: '', displayName: '', notes: '', contactPhone: '', shareContact: false }
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authReady, setAuthReady] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [adminChecked, setAdminChecked] = useState(false)
+  const [showAdmin, setShowAdmin] = useState(false)
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -25,6 +32,22 @@ export default function App() {
   const qrCanvas = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true) }), [])
+  useEffect(() => {
+    let active = true
+    setIsAdmin(false)
+    setShowAdmin(false)
+    if (!user || user.uid !== ADMIN_UID) {
+      setAdminChecked(true)
+      return
+    }
+    setAdminChecked(false)
+    getDoc(doc(db, 'adminUsers', user.uid)).then(snapshot => {
+      if (active) setIsAdmin(snapshot.exists() && snapshot.data().active === true)
+    }).catch(e => {
+      if (active) setError(e instanceof Error ? e.message : 'Could not verify admin access.')
+    }).finally(() => { if (active) setAdminChecked(true) })
+    return () => { active = false }
+  }, [user])
   useEffect(() => {
     if (!user) { setVehicles([]); setReports({}); return }
     return subscribeVehicles(user.uid, setVehicles, e => setError(e.message))
@@ -161,7 +184,8 @@ export default function App() {
   const qrUrl = selectedQR?.qrToken ? `${window.location.origin}/v/${selectedQR.qrToken}` : ''
 
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small">P</span> ParkMate <b>QR</b></a><div className="user-menu"><span>{user.email}</span><button className="secondary compact" onClick={() => signOut(auth)}>Sign out</button></div></header>
+    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small">P</span> ParkMate <b>QR</b></a><div className="user-menu">{isAdmin && adminChecked && <button className="secondary compact admin-toggle" aria-expanded={showAdmin} onClick={() => setShowAdmin(value => !value)}>{showAdmin ? 'Close admin' : 'Admin'}</button>}<span>{user.email}</span><button className="secondary compact" onClick={() => signOut(auth)}>Sign out</button></div></header>
+    {isAdmin && adminChecked && showAdmin && <AdminPanel user={user} onClose={() => setShowAdmin(false)} />}
     <section className="hero"><div><p className="eyebrow">YOUR PARKMATE SPACE</p><h1>Parking made<br /><span>more thoughtful.</span></h1><p className="muted">Your vehicles, QR access and visitor alerts — all in one secure dashboard.</p><div className="hero-meta"><span><i /> PRIVATE BY DESIGN</span><span>•</span><span>SMART PARKING</span></div></div><div className="hero-art"><span>🚘</span><small>YOUR GARAGE</small></div></section>
     {error && <p className="error global-message">{error}</p>}{notice && <p className="success global-message">{notice}</p>}
     <section className="dashboard-overview">
