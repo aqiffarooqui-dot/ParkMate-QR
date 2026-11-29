@@ -1,6 +1,6 @@
-import { addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
-import type { ParkingReport, Vehicle, VehicleInput } from './types'
+import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const vehicleCollection = (uid: string) => collection(db, 'users', uid, 'vehicles')
 const publicVehicleDoc = (token: string) => doc(db, 'publicVehicles', token)
@@ -133,4 +133,19 @@ export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void
 
 export async function updateAbuseReportStatus(reportId: string, status: 'reviewed' | 'dismissed') {
   await updateDoc(doc(db, 'publicAbuseReports', reportId), { status, reviewedAt: Date.now() })
+}
+
+
+const parkingHistoryCollection = (uid: string, vehicleId: string) =>
+  collection(db, 'users', uid, 'vehicles', vehicleId, 'parkingHistory')
+
+export async function saveParkingLocation(uid: string, vehicleId: string, location: Omit<ParkingLocation, 'id'>) {
+  await addDoc(parkingHistoryCollection(uid, vehicleId), location)
+}
+
+export function subscribeParkingHistory(uid: string, vehicleId: string, callback: (items: ParkingLocation[]) => void, onError: (error: Error) => void) {
+  const historyQuery = query(parkingHistoryCollection(uid, vehicleId), orderBy('createdAt', 'desc'), limit(10))
+  return onSnapshot(historyQuery, snapshot => {
+    callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as ParkingLocation))
+  }, onError)
 }
