@@ -19,6 +19,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
 class BluetoothMonitorService : Service() {
@@ -86,6 +87,13 @@ class BluetoothMonitorService : Service() {
     }
 
     private fun captureAndSaveLocation() {
+        val authenticatedUid = FirebaseAuth.getInstance().currentUser?.uid
+        if (authenticatedUid.isNullOrBlank() || authenticatedUid != uid) {
+            updateNotification("ParkMate session ended. Monitoring has stopped; sign in again to restart.")
+            stopSelf()
+            return
+        }
+
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED
         ) {
