@@ -586,7 +586,7 @@ class MainActivity : ComponentActivity() {
         val stickerBitmap = remember(bitmap, selectedId, vehicles) {
             bitmap?.let { qr ->
                 runCatching {
-                    val output = Bitmap.createBitmap(1000, 1200, Bitmap.Config.ARGB_8888)
+                    val output = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
                     val canvas = android.graphics.Canvas(output)
                     canvas.drawColor(android.graphics.Color.WHITE)
                     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -595,15 +595,15 @@ class MainActivity : ComponentActivity() {
                         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
                     }
                     paint.textSize = 62f
-                    canvas.drawText("PARKMATE", 500f, 105f, paint)
+                    canvas.drawText("PARKMATE", 500f, 82f, paint)
                     paint.textSize = 38f
-                    canvas.drawText((selected?.getString("registration") ?: "Vehicle").take(24), 500f, 165f, paint)
-                    canvas.drawBitmap(qr, null, android.graphics.Rect(120, 220, 880, 980), null)
+                    canvas.drawText((selected?.getString("registration") ?: "Vehicle").take(24), 500f, 142f, paint)
+                    canvas.drawBitmap(qr, null, android.graphics.Rect(170, 180, 830, 840), null)
                     paint.textSize = 32f
                     paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
-                    canvas.drawText("SCAN FOR PARKING CONTACT", 500f, 1060f, paint)
+                    canvas.drawText("SCAN FOR PARKING CONTACT", 500f, 905f, paint)
                     paint.textSize = 24f
-                    canvas.drawText("Keep this sticker visible on your vehicle", 500f, 1110f, paint)
+                    canvas.drawText("Keep this sticker visible on your vehicle", 500f, 950f, paint)
                     output
                 }.getOrNull()
             }
@@ -668,7 +668,7 @@ class MainActivity : ComponentActivity() {
                     if (selected != null && bitmap != null && stickerBitmap != null) item {
                         CardBlock {
                             SectionTitle("Printable QR sticker", selected.getString("registration") ?: "Vehicle QR")
-                            Image(bitmap = stickerBitmap.asImageBitmap(), contentDescription = "Printable ParkMate vehicle QR sticker", modifier = Modifier.fillMaxWidth().aspectRatio(5f / 6f).clip(RoundedCornerShape(16.dp)).background(Color.White))
+                            Image(bitmap = stickerBitmap.asImageBitmap(), contentDescription = "Printable ParkMate vehicle QR sticker", modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Color.White))
                             Button(onClick = { saveOrShareSticker(false) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
                                 Text("Save printable sticker to Gallery")
                             }
@@ -683,6 +683,10 @@ class MainActivity : ComponentActivity() {
                                 val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, qrUrl) }
                                 startActivity(Intent.createChooser(share, "Share ParkMate QR link"))
                             }, modifier = Modifier.fillMaxWidth()) { Text("Share QR link") }
+                            OutlinedButton(onClick = {
+                                qrUrl?.let { url -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                    .onFailure { message = it.localizedMessage ?: "Could not open the public QR page." } }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Preview public QR page") }
                         }
                     }
                     if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
