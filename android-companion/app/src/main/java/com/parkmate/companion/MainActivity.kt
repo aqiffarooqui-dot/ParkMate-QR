@@ -363,6 +363,23 @@ class MainActivity : ComponentActivity() {
                 onDispose { listener.remove() }
             }
         }
+        fun disableQr(vehicle: com.google.firebase.firestore.DocumentSnapshot) {
+            val current = user ?: return
+            val token = vehicle.getString("qrToken") ?: return
+            busy = true
+            db.collection("publicVehicles").document(token).delete()
+                .continueWithTask { db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
+                    .update(mapOf("qrDisabled" to true, "updatedAt" to System.currentTimeMillis())) }
+                .addOnSuccessListener {
+                    if (selectedId == vehicle.id) { qrUrl = null; selectedId = null }
+                    busy = false
+                    message = "QR disabled. The old sticker will no longer open the vehicle page."
+                }
+                .addOnFailureListener {
+                    busy = false
+                    message = it.localizedMessage ?: "Could not disable QR."
+                }
+        }
         fun prepareQr(vehicle: com.google.firebase.firestore.DocumentSnapshot, regenerate: Boolean = false) {
             val current = user ?: return
             val oldToken = vehicle.getString("qrToken")
@@ -490,6 +507,9 @@ class MainActivity : ComponentActivity() {
                             }
                             if (selectedId == vehicle.id) OutlinedButton(onClick = { prepareQr(vehicle, true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                                 Text("Regenerate QR (old sticker stops working)")
+                            }
+                            if (active) OutlinedButton(onClick = { disableQr(vehicle) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFA5A5))) {
+                                Text("Disable QR")
                             }
                         }
                     }
