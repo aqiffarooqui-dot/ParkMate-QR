@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
         var devices by remember { mutableStateOf<List<BluetoothDevice>>(emptyList()) }
         var selectedDevice by remember { mutableStateOf<BluetoothDevice?>(null) }
         var message by remember { mutableStateOf("Sign in with the same ParkMate account you use on the website.") }
-        var monitoring by remember { mutableStateOf(false) }
+        var monitoring by remember { mutableStateOf(getSharedPreferences("parkmate_monitor", MODE_PRIVATE).getBoolean("monitoring", false)) }
         var showDevices by remember { mutableStateOf(false) }
 
         val permissions = remember {
