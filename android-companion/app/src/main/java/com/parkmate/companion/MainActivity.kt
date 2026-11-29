@@ -1103,7 +1103,7 @@ class MainActivity : ComponentActivity() {
                             AnimatedVisibility(monitoring) {
                                 OutlinedButton(
                                     onClick = {
-                                        stopService(Intent(this@MainActivity, BluetoothMonitorService::class.java))
+                                        startService(Intent(this@MainActivity, BluetoothMonitorService::class.java).putExtra(BluetoothMonitorService.EXTRA_STOP, true))
                                         monitoring = false
                                         message = "Bluetooth monitoring stopped."
                                     },
