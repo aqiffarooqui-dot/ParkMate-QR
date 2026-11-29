@@ -139,15 +139,6 @@ export default function App() {
     finally { setBusy(false) }
   }
 
-  function downloadQR() {
-    const canvas = qrCanvas.current
-    if (!canvas || !selectedQR) return
-    const link = document.createElement('a')
-    link.download = `parkmate-${selectedQR.registration.replace(/\\s+/g, '-')}-qr.png`
-    link.href = canvas.toDataURL('image/png')
-    link.click()
-  }
-
   function createPosterImage(): Promise<File | null> {
     const qr = qrCanvas.current
     if (!qr || !selectedQR) return Promise.resolve(null)
