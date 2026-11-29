@@ -13,6 +13,7 @@ function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
     type: vehicle.type,
     makeModel: vehicle.makeModel,
     color: vehicle.color,
+    ...(vehicle.shareContact && vehicle.contactPhone?.trim() ? { contactPhone: vehicle.contactPhone.trim() } : {}),
     updatedAt: Date.now(),
   }
 }
