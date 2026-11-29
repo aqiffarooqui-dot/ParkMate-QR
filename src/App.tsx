@@ -63,7 +63,7 @@ export default function App() {
     if (!user) return
     setBusy(true); setError(''); setNotice('')
     try {
-      const clean = { ...form, registration: form.registration.trim().toUpperCase(), makeModel: form.makeModel.trim(), displayName: form.displayName.trim() }
+      const clean = { ...form, shareContact: !!(form.showCall || form.showSms || form.showWhatsApp), registration: form.registration.trim().toUpperCase(), makeModel: form.makeModel.trim(), displayName: form.displayName.trim() }
       if (!clean.registration || !clean.makeModel) throw new Error('Registration number and make/model are required.')
       if (editing) await editVehicle(user.uid, editing, clean)
       else await addVehicle(user.uid, clean)
