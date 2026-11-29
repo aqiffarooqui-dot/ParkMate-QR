@@ -694,6 +694,7 @@ class MainActivity : ComponentActivity() {
         var user by remember { mutableStateOf(auth.currentUser) }
         var email by remember { mutableStateOf("") }
         var password by remember { mutableStateOf("") }
+        var isSignUp by remember { mutableStateOf(false) }
         var vehicles by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
         var selectedVehicle by remember { mutableStateOf<Pair<String, String>?>(null) }
         var devices by remember { mutableStateOf<List<BluetoothDevice>>(emptyList()) }
@@ -802,7 +803,7 @@ class MainActivity : ComponentActivity() {
                 if (user == null) {
                     item {
                         CardBlock {
-                            SectionTitle("Welcome back", "Sign in to connect your vehicle")
+                            SectionTitle(if (isSignUp) "Create your account" else "Welcome back", if (isSignUp) "Create a ParkMate account to connect your vehicle." else "Sign in to connect your vehicle")
                             OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
                             Spacer(Modifier.height(10.dp))
                             OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
@@ -811,15 +812,20 @@ class MainActivity : ComponentActivity() {
                                 onClick = {
                                     if (email.isBlank() || password.isBlank()) { message = "Enter your email and password."; return@Button }
                                     busy = true
-                                    auth.signInWithEmailAndPassword(email.trim(), password)
-                                        .addOnSuccessListener { user = it.user; message = "Signed in. Choose your vehicle and Bluetooth device."; busy = false }
-                                        .addOnFailureListener { message = it.localizedMessage ?: "Sign-in failed."; busy = false }
+                                    val authTask = if (isSignUp) auth.createUserWithEmailAndPassword(email.trim(), password)
+                                        else auth.signInWithEmailAndPassword(email.trim(), password)
+                                    authTask
+                                        .addOnSuccessListener { user = it.user; message = if (isSignUp) "Account created. Add your vehicle to get started." else "Signed in. Choose your vehicle and Bluetooth device."; busy = false }
+                                        .addOnFailureListener { message = it.localizedMessage ?: if (isSignUp) "Account creation failed." else "Sign-in failed."; busy = false }
                                 },
                                 enabled = !busy,
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 shape = RoundedCornerShape(15.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
-                            ) { Text(if (busy) "Signing in…" else "Sign in securely", fontWeight = FontWeight.Bold) }
+                            ) { Text(if (busy) "Please wait…" else if (isSignUp) "Create account" else "Sign in securely", fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = { isSignUp = !isSignUp; message = if (isSignUp) "Create a new ParkMate account." else "Sign in to your existing account." }) {
+                                Text(if (isSignUp) "Already have an account? Sign in" else "New to ParkMate? Create account", color = Mint)
+                            }
                         }
                     }
                 } else {
