@@ -4,6 +4,7 @@ import android.Manifest
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
@@ -11,6 +12,8 @@ import java.util.UUID
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Intent
+import android.content.ContentValues
+import android.provider.MediaStore
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -112,6 +115,7 @@ class MainActivity : ComponentActivity() {
     private fun NativeQrStudioScreen() {
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
+        val context = LocalContext.current
         var user by remember { mutableStateOf(auth.currentUser) }
         var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
         var selectedId by remember { mutableStateOf<String?>(null) }
@@ -151,9 +155,15 @@ class MainActivity : ComponentActivity() {
                 "showWhatsApp" to (vehicle.getBoolean("showWhatsApp") ?: vehicle.getBoolean("shareContact") ?: false),
                 "updatedAt" to System.currentTimeMillis()
             )
-            vehicle.getString("contactPhone")?.takeIf { it.isNotBlank() }?.let { publicData["contactPhone"] = it }
+            val allowContact = (publicData["showCall"] as Boolean) ||
+                (publicData["showSms"] as Boolean) || (publicData["showWhatsApp"] as Boolean)
+            if (allowContact) vehicle.getString("contactPhone")?.trim()?.takeIf { it.isNotBlank() }?.let { publicData["contactPhone"] = it }
             db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
                 .update(mapOf("qrToken" to token, "qrDisabled" to false, "updatedAt" to System.currentTimeMillis()))
+                .continueWithTask {
+                    if (regenerate && !oldToken.isNullOrBlank()) db.collection("publicVehicles").document(oldToken).delete()
+                    else com.google.android.gms.tasks.Tasks.forResult<Void>(null)
+                }
                 .continueWithTask { db.collection("publicVehicles").document(token).set(publicData) }
                 .addOnSuccessListener {
                     selectedId = vehicle.id
@@ -177,6 +187,62 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }.getOrNull()
+            }
+        }
+
+        val stickerBitmap = remember(bitmap, selectedId, vehicles) {
+            bitmap?.let { qr ->
+                runCatching {
+                    val output = Bitmap.createBitmap(1000, 1200, Bitmap.Config.ARGB_8888)
+                    val canvas = android.graphics.Canvas(output)
+                    canvas.drawColor(android.graphics.Color.WHITE)
+                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.rgb(9, 19, 31)
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                    }
+                    paint.textSize = 62f
+                    canvas.drawText("PARKMATE", 500f, 105f, paint)
+                    paint.textSize = 38f
+                    canvas.drawText((selected?.getString("registration") ?: "Vehicle").take(24), 500f, 165f, paint)
+                    canvas.drawBitmap(qr, null, android.graphics.Rect(120, 220, 880, 980), null)
+                    paint.textSize = 32f
+                    paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+                    canvas.drawText("SCAN FOR PARKING CONTACT", 500f, 1060f, paint)
+                    paint.textSize = 24f
+                    canvas.drawText("Keep this sticker visible on your vehicle", 500f, 1110f, paint)
+                    output
+                }.getOrNull()
+            }
+        }
+        fun saveOrShareSticker(share: Boolean) {
+            val image = stickerBitmap ?: return
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "ParkMate-${(selected?.getString("registration") ?: "QR").replace(" ", "-")}.png")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ParkMate")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            if (uri == null) { message = "Could not save sticker. Please try again."; return }
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { stream ->
+                    if (!image.compress(Bitmap.CompressFormat.PNG, 100, stream)) error("Image encoding failed")
+                } ?: error("Could not open image destination")
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                context.contentResolver.update(uri, values, null, null)
+                if (share) {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "image/png"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(send, "Share ParkMate sticker"))
+                } else message = "Printable sticker saved in Gallery > Pictures > ParkMate."
+            } catch (error: Exception) {
+                context.contentResolver.delete(uri, null, null)
+                message = error.localizedMessage ?: "Could not export sticker."
             }
         }
         Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -203,10 +269,14 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    if (selected != null && bitmap != null) item {
+                    if (selected != null && bitmap != null && stickerBitmap != null) item {
                         CardBlock {
-                            SectionTitle("Ready to scan", selected.getString("registration") ?: "Vehicle QR")
-                            Image(bitmap = bitmap.asImageBitmap(), contentDescription = "ParkMate vehicle QR code", modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(18.dp))
+                            SectionTitle("Printable QR sticker", selected.getString("registration") ?: "Vehicle QR")
+                            Image(bitmap = stickerBitmap.asImageBitmap(), contentDescription = "Printable ParkMate vehicle QR sticker", modifier = Modifier.fillMaxWidth().aspectRatio(5f / 6f).clip(RoundedCornerShape(16.dp)).background(Color.White))
+                            Button(onClick = { saveOrShareSticker(false) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                                Text("Save printable sticker to Gallery")
+                            }
+                            OutlinedButton(onClick = { saveOrShareSticker(true) }, modifier = Modifier.fillMaxWidth()) { Text("Share sticker image") }
                             OutlinedButton(onClick = {
                                 val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, qrUrl) }
                                 startActivity(Intent.createChooser(share, "Share ParkMate QR link"))
