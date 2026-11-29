@@ -11,12 +11,11 @@ The existing Firestore rules allow only the signed-in owner to read/create these
 1. Open Firebase Console → Project settings → Your apps → Add app → Android.
 2. Android package name: `com.parkmate.companion`.
 3. Download `google-services.json`.
-4. Base64-encode the file (do not commit the JSON):
-   - Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("google-services.json"))`
-   - macOS/Linux: `base64 -i google-services.json | tr -d '\n'`
-5. In GitHub → ParkMate-QR → Settings → Secrets and variables → Actions, add repository secret:
-   `GOOGLE_SERVICES_JSON_BASE64` with the encoded value.
+4. In GitHub → ParkMate-QR → Settings → Secrets and variables → Actions, create a repository secret named `GOOGLE_SERVICES_JSON`.
+5. Open the downloaded `google-services.json` file in a text viewer and paste its complete JSON content as the secret value. Do not commit this file to the repository or paste it into chat.
 6. Open Actions → Build ParkMate Android Companion → Run workflow. Download the `ParkMate-Companion-debug` artifact.
+
+The workflow also supports the older `GOOGLE_SERVICES_JSON_BASE64` secret if you already created it.
 
 ## Device requirements and limitations
 
