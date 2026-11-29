@@ -689,6 +689,7 @@ class MainActivity : ComponentActivity() {
     private fun NativeGarageScreen() {
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
+        val context = LocalContext.current
         var user by remember { mutableStateOf(auth.currentUser) }
         var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
         var registration by remember { mutableStateOf("") }
