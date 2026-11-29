@@ -18,3 +18,15 @@
 .qr-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;padding-top:2px}.qr-actions button{font-size:11px}@media(max-width:760px){.qr-actions{justify-content:stretch}.qr-actions button{flex:1}}
 
 .privacy-toggle{display:flex;align-items:flex-start;gap:10px;font-weight:600}.privacy-toggle input{width:18px;height:18px;flex:0 0 auto;margin-top:2px}.field-hint{margin:-8px 0 0;color:var(--muted,#8b98a9);font-size:12px}.contact-actions{display:flex;gap:10px;margin:16px 0}.button-link{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:12px;background:#2563eb;color:#fff;text-decoration:none;font-weight:700;flex:1}.whatsapp-link{background:#168a51}
+
+.contact-pref-grid,.contact-manager-toggles{display:flex;flex-wrap:wrap;gap:12px}
+.contact-pref-grid{padding:12px;border:1px solid #29394b;border-radius:12px;background:#0c1725}
+.contact-manager{grid-column:1/-1;display:grid;gap:10px;padding:14px;border:1px solid #34485d;border-radius:14px;background:#0c1725}
+.contact-manager-heading{display:flex;justify-content:space-between;gap:10px;color:#eaf0f8;font-size:12px}
+.contact-manager-heading span{color:#a6c76e}
+.contact-manager-toggles{align-items:center}
+.contact-manager-toggles .privacy-toggle{display:flex;align-items:center;gap:6px;font-size:12px}
+.contact-manager-toggles input{width:16px;height:16px;margin:0}
+.contact-manager>button{justify-self:start}
+.contact-actions:empty{display:none}
+@media(max-width:760px){.contact-manager>button{width:100%}}
