@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedInAs(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid}/vehicles/{vehicleId} {
+      allow read, create, update, delete: if signedInAs(uid);
+    }
+
+    // Deny all other reads and writes, including public access to owner data.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
