@@ -34,13 +34,13 @@ export default function AdminPanel({ user, onClose }: { user: User; onClose: () 
     </div>
     {error && <p className="admin-error">{error}</p>}
     <section className="admin-stats">
-      <article><small>TOTAL REPORTS</small><strong>{reports.length}</strong></article>
+      <article><small>LOADED REPORTS · MAX 100</small><strong>{reports.length}</strong></article>
       <article><small>PENDING</small><strong>{pendingCount}</strong></article>
       <article><small>REVIEWED</small><strong>{reviewedCount}</strong></article>
       <article><small>DISMISSED</small><strong>{dismissedCount}</strong></article>
     </section>
     <section className="admin-reports">
-      <div className="admin-report-heading"><div><p className="admin-eyebrow">INBOX</p><h2>Submitted reports</h2></div><select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}><option value="all">All reports</option><option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="dismissed">Dismissed</option></select></div>
+      <div className="admin-report-heading"><div><p className="admin-eyebrow">INBOX</p><h2>Recent submitted reports</h2></div><select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}><option value="all">All reports</option><option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="dismissed">Dismissed</option></select></div>
       {visibleReports.length === 0 ? <div className="admin-empty"><span>✓</span><h3>No reports here</h3><p>{filter === 'all' ? 'New abuse reports will appear here when visitors submit them.' : 'There are no reports in this status.'}</p></div> : visibleReports.map(report => <article className="admin-report-card" key={report.id}>
         <div className="admin-report-top"><span className={`admin-status ${report.status ?? 'pending'}`}>{report.status ?? 'pending'}</span><time>{new Date(report.createdAt).toLocaleString()}</time></div>
         <h3>{report.reason}</h3>
