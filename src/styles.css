@@ -421,3 +421,47 @@ body:has(.app-shell){background:radial-gradient(ellipse at 4% 0%,#263d4d 0,trans
  .add-vehicle-trigger{min-height:39px;padding:0 13px;font-size:10px;white-space:nowrap}
  .app-shell .form-panel{position:relative}
 }
+
+
+/* Premium QR vehicle sticker preview, sharing and print layout */
+.qr-modal-premium{width:min(100%,510px);max-height:92vh;overflow:auto;padding:26px;background:linear-gradient(155deg,#17283a,#101b28);border-color:#ffffff20}
+.qr-modal-premium>.eyebrow{margin:2px 0 8px;color:#c7f36b}
+.qr-modal-premium>h2{margin:0 0 16px;color:#f3f7fa;font-size:23px;letter-spacing:.4px}
+.qr-poster-print{width:min(100%,350px);margin:0 auto;padding:20px 19px 15px;border-radius:18px;background:#f4f6f2;color:#101d2b;text-align:center;box-shadow:0 12px 35px #0003;overflow:hidden}
+.poster-brand{display:flex;align-items:center;gap:10px;text-align:left;padding-bottom:14px;border-bottom:1px solid #dce3da}
+.poster-mark{display:grid;place-items:center;width:37px;height:37px;border-radius:11px;background:#101d2b;color:#c7f36b;font:900 23px Arial}
+.poster-brand>div{display:grid;gap:2px}.poster-brand b{font:800 19px Arial;letter-spacing:-.5px}.poster-brand small{font:800 7px Arial;letter-spacing:1.8px;color:#657466}
+.poster-kicker{margin:15px 0 10px;color:#657466;font:800 8px Arial;letter-spacing:1.8px}
+.poster-vehicle{display:grid;gap:4px;margin-bottom:13px}
+.poster-vehicle strong{font:900 23px Arial;letter-spacing:1px;color:#101d2b;overflow-wrap:anywhere}
+.poster-vehicle span{font:700 12px Arial;color:#354458}
+.poster-vehicle small{font:10px Arial;color:#728072}
+.qr-poster-print .qr-paper{display:inline-flex;align-items:center;justify-content:center;padding:9px;background:#fff;border:1px solid #e2e8df;border-radius:13px}
+.qr-poster-print .qr-paper canvas{display:block;width:205px!important;height:205px!important}
+.poster-scan{display:grid;gap:5px;margin-top:12px}
+.poster-scan b{font:900 10px Arial;letter-spacing:.8px;color:#101d2b}
+.poster-scan span{font:10px Arial;color:#657466}
+.poster-footer{display:flex;justify-content:space-between;gap:8px;margin-top:16px;padding-top:10px;border-top:1px solid #dce3da;color:#7b897d;font:800 7px Arial;letter-spacing:1px}
+.qr-modal-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:15px}
+.qr-modal-actions button{min-height:40px;padding:9px 7px;font-size:10px;white-space:nowrap}
+.qr-modal-actions .secondary{border:1px solid #ffffff24;background:#ffffff0a;color:#e1eaf2}
+.qr-link-copy{margin-top:10px;padding:8px 12px;background:transparent;color:#c7f36b;border:0;font-size:10px;font-weight:800;cursor:pointer}
+.qr-modal-premium .privacy-foot{font-size:9px;margin-top:12px}
+@media(max-width:430px){.qr-modal-premium{padding:20px 14px}.qr-poster-print{padding:16px 14px 13px}.qr-modal-actions{gap:6px}.qr-modal-actions button{font-size:9px;padding:8px 4px}.qr-poster-print .qr-paper canvas{width:185px!important;height:185px!important}}
+@media print{
+ @page{size:A5 portrait;margin:10mm}
+ html,body{background:#fff!important;margin:0!important;padding:0!important}
+ body *{visibility:hidden!important}
+ .modal-backdrop{position:static!important;display:block!important;inset:auto!important;padding:0!important;background:#fff!important}
+ .qr-modal-premium{position:static!important;display:block!important;width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}
+ .qr-modal-premium>*{visibility:hidden!important}
+ .qr-poster-print,.qr-poster-print *{visibility:visible!important}
+ .qr-poster-print{position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:92mm!important;max-width:92mm!important;min-height:132mm!important;margin:0!important;padding:8mm 6mm 6mm!important;border:1px solid #dce3da!important;border-radius:5mm!important;box-shadow:none!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}
+ .poster-brand{padding-bottom:5mm}.poster-mark{width:10mm;height:10mm;font-size:17pt}
+ .poster-brand b{font-size:17pt}.poster-brand small{font-size:6pt}
+ .poster-kicker{font-size:6.5pt;margin:6mm 0 3mm}
+ .poster-vehicle{margin-bottom:4mm}.poster-vehicle strong{font-size:17pt}.poster-vehicle span{font-size:10pt}.poster-vehicle small{font-size:8pt}
+ .qr-poster-print .qr-paper{padding:3mm;border-radius:3mm}.qr-poster-print .qr-paper canvas{width:56mm!important;height:56mm!important}
+ .poster-scan{margin-top:4mm}.poster-scan b{font-size:8pt}.poster-scan span{font-size:7.5pt}
+ .poster-footer{margin-top:5mm;padding-top:3mm;font-size:5.5pt}
+}
