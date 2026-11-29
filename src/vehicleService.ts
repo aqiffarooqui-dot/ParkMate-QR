@@ -104,3 +104,12 @@ export function subscribeReports(token: string, callback: (reports: ParkingRepor
     callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as ParkingReport).sort((a, b) => b.createdAt - a.createdAt))
   }, onError)
 }
+
+export async function submitAbuseReport(token: string, reason: string, details: string) {
+  await addDoc(collection(db, 'publicAbuseReports'), {
+    token,
+    reason,
+    details: details.trim(),
+    createdAt: Date.now(),
+  })
+}
