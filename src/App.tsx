@@ -148,6 +148,67 @@ export default function App() {
     link.click()
   }
 
+  function createPosterImage(): Promise<File | null> {
+    const qr = qrCanvas.current
+    if (!qr || !selectedQR) return Promise.resolve(null)
+    const canvas = document.createElement('canvas')
+    canvas.width = 1200
+    canvas.height = 1600
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return Promise.resolve(null)
+    ctx.fillStyle = '#f4f6f2'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.fillStyle = '#101d2b'
+    ctx.fillRect(0, 0, canvas.width, 390)
+    ctx.fillStyle = '#c7f36b'
+    ctx.beginPath(); ctx.roundRect(78, 76, 82, 82, 22); ctx.fill()
+    ctx.fillStyle = '#101d2b'; ctx.font = 'bold 56px Arial'; ctx.textAlign = 'center'; ctx.fillText('P', 119, 135)
+    ctx.textAlign = 'left'; ctx.fillStyle = '#f4f8fc'; ctx.font = 'bold 54px Arial'; ctx.fillText('ParkMate', 190, 124)
+    ctx.fillStyle = '#c7f36b'; ctx.font = 'bold 26px Arial'; ctx.fillText('QR PARKING ASSIST', 194, 172)
+    ctx.fillStyle = '#a8b8c8'; ctx.font = '28px Arial'; ctx.fillText('A little help goes a long way.', 80, 270)
+    ctx.fillStyle = '#101d2b'; ctx.textAlign = 'center'; ctx.font = 'bold 60px Arial'
+    ctx.fillText(selectedQR.registration.toUpperCase(), 600, 490, 1030)
+    ctx.fillStyle = '#526174'; ctx.font = '32px Arial'
+    ctx.fillText(selectedQR.makeModel || selectedQR.type, 600, 550, 1030)
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(210, 610, 780, 780, 42); ctx.fill()
+    ctx.strokeStyle = '#dce4dc'; ctx.lineWidth = 3; ctx.stroke()
+    ctx.drawImage(qr, 280, 680, 640, 640)
+    ctx.fillStyle = '#101d2b'; ctx.font = 'bold 35px Arial'; ctx.fillText('SCAN TO CONTACT THE OWNER', 600, 1470)
+    ctx.fillStyle = '#64748b'; ctx.font = '25px Arial'; ctx.fillText('Parking assistance • Call / message options', 600, 1520)
+    return new Promise(resolve => canvas.toBlob(blob => {
+      if (!blob) return resolve(null)
+      resolve(new File([blob], `parkmate-${selectedQR.registration.replace(/\\s+/g, '-')}-poster.png`, { type: 'image/png' }))
+    }, 'image/png'))
+  }
+
+  async function sharePoster() {
+    if (!selectedQR) return
+    const file = await createPosterImage()
+    try {
+      if (file && navigator.canShare?.({ files: [file] }) && navigator.share) {
+        await navigator.share({ title: `ParkMate QR · ${selectedQR.registration}`, text: 'Scan this QR for parking assistance.', files: [file] })
+      } else if (navigator.share) {
+        await navigator.share({ title: `ParkMate QR · ${selectedQR.registration}`, text: 'Scan this QR for parking assistance.', url: qrUrl })
+      } else {
+        await navigator.clipboard.writeText(qrUrl)
+        setNotice('Vehicle QR link copied. You can share it anywhere.')
+      }
+    } catch (e) {
+      if (e instanceof Error && e.name !== 'AbortError') setError('Could not share the QR poster. Try downloading it instead.')
+    }
+  }
+
+  async function downloadPoster() {
+    const file = await createPosterImage()
+    if (!file) { setError('Could not create the poster. Please try again.'); return }
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = file.name
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   async function saveContactSettings(vehicle: Vehicle) {
     if (!user) return
     const draft = contactDrafts[vehicle.id]
@@ -274,7 +335,14 @@ export default function App() {
         <div className="privacy-note"><span>🔒</span><p><b>Privacy first</b><br />The visitor QR page shows only your vehicle details. Your email, phone number, private notes and live location stay hidden.</p></div>
       </div>
     </section>
-    {selectedQR && <div className="modal-backdrop" role="presentation" onClick={() => setSelectedQR(null)}><section className="qr-modal" role="dialog" aria-modal="true" aria-label="Vehicle QR code" onClick={e => e.stopPropagation()}><button className="modal-close secondary compact" onClick={() => setSelectedQR(null)}>Close</button><p className="eyebrow">YOUR PARKMATE QR</p><h2>{selectedQR.registration}</h2><div className="qr-paper"><QRCodeCanvas ref={qrCanvas} value={qrUrl} size={240} level="H" includeMargin /></div><p className="muted qr-hint">Scan to open the visitor parking alert page.</p><button onClick={downloadQR}>Download QR PNG</button><p className="privacy-foot">Keep this QR visible in your vehicle. Anyone who scans it can send a parking alert.</p></section></div>}
+    {selectedQR && <div className="modal-backdrop" role="presentation" onClick={() => setSelectedQR(null)}><section className="qr-modal qr-modal-premium" role="dialog" aria-modal="true" aria-label="Vehicle QR code" onClick={e => e.stopPropagation()}><button className="modal-close secondary compact" onClick={() => setSelectedQR(null)}>Close</button><p className="eyebrow">YOUR PARKMATE QR</p><h2>{selectedQR.registration}</h2><div className="qr-poster-print">
+        <div className="poster-brand"><span className="poster-mark">P</span><div><b>ParkMate</b><small>QR PARKING ASSIST</small></div></div>
+        <p className="poster-kicker">A LITTLE HELP GOES A LONG WAY</p>
+        <div className="poster-vehicle"><strong>{selectedQR.registration}</strong><span>{selectedQR.makeModel || selectedQR.type}</span><small>{selectedQR.type}{selectedQR.color ? ` · ${selectedQR.color}` : ''}</small></div>
+        <div className="qr-paper"><QRCodeCanvas ref={qrCanvas} value={qrUrl} size={240} level="H" includeMargin /></div>
+        <div className="poster-scan"><b>SCAN FOR PARKING ASSISTANCE</b><span>Need to reach the vehicle owner? Scan this code.</span></div>
+        <div className="poster-footer"><span>PRIVATE BY DESIGN</span><span>parkmate-qr.web.app</span></div>
+      </div><p className="muted qr-hint">This print-ready design includes your vehicle details and a scannable QR code.</p><div className="qr-modal-actions"><button onClick={() => window.print()}>Print poster</button><button className="secondary" onClick={sharePoster}>Share poster</button><button className="secondary" onClick={downloadPoster}>Download poster</button></div><button className="qr-link-copy" onClick={() => { navigator.clipboard.writeText(qrUrl).then(() => setNotice('QR page link copied.')); }}>Copy QR page link</button><p className="privacy-foot">Only public vehicle details appear on this poster. Private notes and parking history are never printed.</p></section></div>}
     <footer>ParkMate QR <span>Phase 3 · Private parking locations</span></footer>
   </main>
 }
