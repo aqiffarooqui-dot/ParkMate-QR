@@ -7,6 +7,9 @@ type PublicVehicleData = {
   makeModel: string
   color?: string
   contactPhone?: string
+  showCall?: boolean
+  showSms?: boolean
+  showWhatsApp?: boolean
 }
 
 export default function PublicVehicle({ token }: { token: string }) {
