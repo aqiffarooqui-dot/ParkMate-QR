@@ -42,3 +42,54 @@
   .qr-poster-print .poster-scan span{font-size:6.2pt}
   .qr-poster-print .poster-footer{margin-top:0.10in;padding-top:0.07in;font-size:4.8pt}
 }
+/* Colour-rich premium sticker palette: deep ocean, aqua and warm amber */
+.qr-poster-print{
+  position:relative;
+  isolation:isolate;
+  background:
+    radial-gradient(ellipse at 100% 0%,#ffb86b35 0%,transparent 43%),
+    radial-gradient(ellipse at 0% 100%,#70e1d126 0%,transparent 48%),
+    linear-gradient(155deg,#102a43 0%,#174c65 52%,#1d3557 100%);
+  border:1px solid #70e1d155;
+  color:#f7fbff;
+  box-shadow:0 16px 42px #06142166;
+}
+.qr-poster-print:before{
+  content:"";position:absolute;z-index:-1;top:0;left:0;right:0;height:5px;
+  background:linear-gradient(90deg,#ffb86b,#ff7f6b,#70e1d1);
+}
+.qr-poster-print .poster-brand{border-bottom-color:#ffffff30}
+.qr-poster-print .poster-mark{
+  background:linear-gradient(140deg,#ffcf8a,#ff906f);
+  color:#102a43;box-shadow:0 5px 14px #07182755
+}
+.qr-poster-print .poster-brand b{color:#fff}
+.qr-poster-print .poster-brand small{color:#70e1d1}
+.qr-poster-print .poster-kicker{color:#ffc889}
+.qr-poster-print .poster-vehicle strong{color:#fff;text-shadow:0 2px 12px #06142155}
+.qr-poster-print .poster-vehicle span{color:#e0edf5}
+.qr-poster-print .poster-vehicle small{color:#a9c4d4}
+.qr-poster-print .qr-paper{
+  background:#fff;border:2px solid #70e1d1;
+  box-shadow:0 10px 28px #06142166
+}
+.qr-poster-print .poster-scan b{color:#fff}
+.qr-poster-print .poster-scan span{color:#c5d8e5}
+.qr-poster-print .poster-footer{border-top-color:#ffffff30;color:#70e1d1}
+@media print{
+  .qr-poster-print{
+    background:
+      radial-gradient(ellipse at 100% 0%,#ffb86b35 0%,transparent 43%),
+      radial-gradient(ellipse at 0% 100%,#70e1d126 0%,transparent 48%),
+      linear-gradient(155deg,#102a43 0%,#174c65 52%,#1d3557 100%)!important;
+    border:1px solid #70e1d1!important;
+    print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important
+  }
+  .qr-poster-print .poster-mark{background:linear-gradient(140deg,#ffcf8a,#ff906f)!important;color:#102a43!important}
+  .qr-poster-print .poster-brand b,.qr-poster-print .poster-vehicle strong,.qr-poster-print .poster-scan b{color:#fff!important}
+  .qr-poster-print .poster-brand small,.qr-poster-print .poster-footer{color:#70e1d1!important}
+  .qr-poster-print .poster-kicker{color:#ffc889!important}
+  .qr-poster-print .poster-vehicle span{color:#e0edf5!important}
+  .qr-poster-print .poster-vehicle small,.qr-poster-print .poster-scan span{color:#c5d8e5!important}
+  .qr-poster-print .qr-paper{background:#fff!important;border:2px solid #70e1d1!important}
+}
