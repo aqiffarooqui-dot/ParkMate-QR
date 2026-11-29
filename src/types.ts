@@ -7,6 +7,7 @@ export type Vehicle = {
   displayName: string
   notes: string
   qrToken?: string
+  qrDisabled?: boolean
   createdAt?: number
   updatedAt?: number
 }
