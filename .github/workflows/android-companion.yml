@@ -1,0 +1,49 @@
+name: Build ParkMate Android Companion
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android-companion/**"
+      - ".github/workflows/android-companion.yml"
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Firebase Android configuration
+        id: firebase-config
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Add GOOGLE_SERVICES_JSON_BASE64 repository secret after registering Android app com.parkmate.companion in Firebase."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android-companion/app/google-services.json
+          fi
+      - name: Set up Java
+        if: steps.firebase-config.outputs.configured == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        if: steps.firebase-config.outputs.configured == 'true'
+        uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        if: steps.firebase-config.outputs.configured == 'true'
+        working-directory: android-companion
+        run: gradle assembleDebug
+      - name: Upload APK
+        if: steps.firebase-config.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ParkMate-Companion-debug
+          path: android-companion/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+      - name: Explain pending setup
+        if: steps.firebase-config.outputs.configured != 'true'
+        run: echo "Android source is ready. Add the Firebase Android config secret to enable APK builds."
