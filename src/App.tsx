@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { QRCodeCanvas } from 'qrcode.react'
 import { auth } from './firebase'
-import { addVehicle, createVehicleQR, editVehicle, removeVehicle, subscribeReports, subscribeVehicles } from './vehicleService'
+import { addVehicle, createVehicleQR, disableVehicleQR, editVehicle, regenerateVehicleQR, removeVehicle, subscribeReports, subscribeVehicles } from './vehicleService'
 import type { ParkingReport, Vehicle, VehicleInput } from './types'
 
 const empty: VehicleInput = { registration: '', type: 'Car', makeModel: '', color: '', displayName: '', notes: '' }
@@ -59,7 +59,7 @@ export default function App() {
 
   function startEdit(vehicle: Vehicle) {
     setEditing(vehicle.id)
-    setForm({ registration: vehicle.registration, type: vehicle.type, makeModel: vehicle.makeModel, color: vehicle.color, displayName: vehicle.displayName, notes: vehicle.notes, qrToken: vehicle.qrToken })
+    setForm({ registration: vehicle.registration, type: vehicle.type, makeModel: vehicle.makeModel, color: vehicle.color, displayName: vehicle.displayName, notes: vehicle.notes, qrToken: vehicle.qrToken, qrDisabled: vehicle.qrDisabled })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -71,6 +71,25 @@ export default function App() {
       setSelectedQR({ ...vehicle, qrToken: token })
       setNotice('Your vehicle QR is ready. You can print or save it.')
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not generate QR') }
+    finally { setBusy(false) }
+  }
+
+  async function disableQR(vehicle: Vehicle) {
+    if (!user || !vehicle.qrToken || !window.confirm('Disable this QR? Anyone scanning it will no longer be able to open the vehicle page.')) return
+    setBusy(true); setError(''); setNotice('')
+    try { await disableVehicleQR(user.uid, vehicle); setNotice('QR disabled. You can enable it again anytime.') }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not disable QR') }
+    finally { setBusy(false) }
+  }
+
+  async function replaceQR(vehicle: Vehicle) {
+    if (!user || !window.confirm('Replace this QR? The old printed QR will stop working permanently.')) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const token = await regenerateVehicleQR(user.uid, vehicle)
+      setSelectedQR({ ...vehicle, qrToken: token, qrDisabled: false })
+      setNotice('New QR created. Download and replace any old printed QR.')
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not replace QR') }
     finally { setBusy(false) }
   }
 
@@ -125,7 +144,7 @@ export default function App() {
         </form>
       </div>
       <div className="vehicle-section"><div className="section-heading"><div><p className="eyebrow">YOUR GARAGE</p><h2>Saved vehicles <span className="count">{vehicles.length}</span></h2></div></div>
-        {vehicles.length === 0 ? <div className="empty-state"><div className="empty-icon">＋</div><h3>Your garage is waiting</h3><p>Add your first vehicle using the form.</p></div> : <div className="vehicle-list">{vehicles.map(v => <article className="vehicle-card" key={v.id}><div className="vehicle-icon">{v.type === 'Car' ? '🚘' : v.type === 'Bike' ? '🏍️' : v.type === 'Scooter' ? '🛵' : '🚗'}</div><div className="vehicle-info"><span className="plate">{v.registration}</span><h3>{v.makeModel}</h3><p>{v.type}{v.color ? ' · ' + v.color : ''}</p></div><div className="card-actions"><button className="secondary compact" onClick={() => startEdit(v)}>Edit</button><button className="secondary compact" disabled={busy} onClick={() => generateQR(v)}>{v.qrToken ? 'View QR' : 'Generate QR'}</button><button className="danger compact" onClick={() => deleteVehicle(v)}>Delete</button></div>
+        {vehicles.length === 0 ? <div className="empty-state"><div className="empty-icon">＋</div><h3>Your garage is waiting</h3><p>Add your first vehicle using the form.</p></div> : <div className="vehicle-list">{vehicles.map(v => <article className="vehicle-card" key={v.id}><div className="vehicle-icon">{v.type === 'Car' ? '🚘' : v.type === 'Bike' ? '🏍️' : v.type === 'Scooter' ? '🛵' : '🚗'}</div><div className="vehicle-info"><span className="plate">{v.registration}</span><h3>{v.makeModel}</h3><p>{v.type}{v.color ? ' · ' + v.color : ''}</p></div><div className="card-actions"><button className="secondary compact" onClick={() => startEdit(v)}>Edit</button><button className="secondary compact" disabled={busy} onClick={() => generateQR(v)}>{v.qrToken ? (v.qrDisabled ? 'Enable QR' : 'View QR') : 'Generate QR'}</button><button className="danger compact" onClick={() => deleteVehicle(v)}>Delete</button></div>{v.qrToken && <div className="qr-actions">{!v.qrDisabled && <button className="secondary compact" disabled={busy} onClick={() => disableQR(v)}>Disable QR</button>}<button className="secondary compact" disabled={busy} onClick={() => replaceQR(v)}>Replace QR</button></div>}
           {v.qrToken && <div className="report-list"><b>Parking alerts ({reports[v.id]?.length ?? 0})</b>{(reports[v.id] ?? []).length === 0 ? <p>No visitor alerts yet.</p> : reports[v.id].map(r => <div className="report-item" key={r.id}><strong>{r.category}</strong><p>{r.message}</p><small>{new Date(r.createdAt).toLocaleString()}</small></div>)}</div>}
         </article>)}</div>}
         <div className="privacy-note"><span>🔒</span><p><b>Privacy first</b><br />The visitor QR page shows only your vehicle details. Your email, phone number, private notes and live location stay hidden.</p></div>
