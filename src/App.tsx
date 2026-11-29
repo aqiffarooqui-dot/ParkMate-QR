@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
+import { QRCodeCanvas } from 'qrcode.react'
 import { auth } from './firebase'
-import { addVehicle, editVehicle, removeVehicle, subscribeVehicles } from './vehicleService'
-import type { Vehicle, VehicleInput } from './types'
+import { addVehicle, createVehicleQR, editVehicle, removeVehicle, subscribeReports, subscribeVehicles } from './vehicleService'
+import type { ParkingReport, Vehicle, VehicleInput } from './types'
 
 const empty: VehicleInput = { registration: '', type: 'Car', makeModel: '', color: '', displayName: '', notes: '' }
 
@@ -13,17 +14,25 @@ export default function App() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
+  const [reports, setReports] = useState<Record<string, ParkingReport[]>>({})
   const [form, setForm] = useState<VehicleInput>(empty)
   const [editing, setEditing] = useState<string | null>(null)
+  const [selectedQR, setSelectedQR] = useState<Vehicle | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const qrCanvas = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true) }), [])
   useEffect(() => {
-    if (!user) { setVehicles([]); return }
+    if (!user) { setVehicles([]); setReports({}); return }
     return subscribeVehicles(user.uid, setVehicles, e => setError(e.message))
   }, [user])
+  useEffect(() => {
+    if (!user) return
+    const stops = vehicles.filter(v => v.qrToken).map(v => subscribeReports(user.uid, v.qrToken!, items => setReports(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
+    return () => stops.forEach(stop => stop())
+  }, [user, vehicles])
 
   async function authenticate(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError('')
@@ -50,13 +59,33 @@ export default function App() {
 
   function startEdit(vehicle: Vehicle) {
     setEditing(vehicle.id)
-    setForm({ registration: vehicle.registration, type: vehicle.type, makeModel: vehicle.makeModel, color: vehicle.color, displayName: vehicle.displayName, notes: vehicle.notes })
+    setForm({ registration: vehicle.registration, type: vehicle.type, makeModel: vehicle.makeModel, color: vehicle.color, displayName: vehicle.displayName, notes: vehicle.notes, qrToken: vehicle.qrToken })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  async function deleteVehicle(id: string) {
-    if (!user || !window.confirm('Delete this vehicle record?')) return
-    try { await removeVehicle(user.uid, id); setNotice('Vehicle deleted.') }
+  async function generateQR(vehicle: Vehicle) {
+    if (!user) return
+    setBusy(true); setError('')
+    try {
+      const token = await createVehicleQR(user.uid, vehicle)
+      setSelectedQR({ ...vehicle, qrToken: token })
+      setNotice('Your vehicle QR is ready. You can print or save it.')
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not generate QR') }
+    finally { setBusy(false) }
+  }
+
+  function downloadQR() {
+    const canvas = qrCanvas.current
+    if (!canvas || !selectedQR) return
+    const link = document.createElement('a')
+    link.download = `parkmate-${selectedQR.registration.replace(/\\s+/g, '-')}-qr.png`
+    link.href = canvas.toDataURL('image/png')
+    link.click()
+  }
+
+  async function deleteVehicle(vehicle: Vehicle) {
+    if (!user || !window.confirm('Delete this vehicle record and deactivate its QR?')) return
+    try { await removeVehicle(user.uid, vehicle.id, vehicle.qrToken); setNotice('Vehicle and its QR deleted.') }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not delete vehicle') }
   }
 
@@ -78,9 +107,12 @@ export default function App() {
     </section>
   </main>
 
+  const qrUrl = selectedQR?.qrToken ? `${window.location.origin}/v/${selectedQR.qrToken}` : ''
+
   return <main className="app-shell">
     <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small">P</span> ParkMate <b>QR</b></a><div className="user-menu"><span>{user.email}</span><button className="secondary compact" onClick={() => signOut(auth)}>Sign out</button></div></header>
-    <section className="hero"><div><p className="eyebrow">OWNER DASHBOARD</p><h1>Your vehicles,<br /><span>one safe place.</span></h1><p className="muted">Manage your vehicle details. Your records are private to your account.</p></div><div className="hero-art">🚘</div></section>
+    <section className="hero"><div><p className="eyebrow">OWNER DASHBOARD</p><h1>Your vehicles,<br /><span>one safe place.</span></h1><p className="muted">Manage your vehicle details and share a secure QR for parking alerts.</p></div><div className="hero-art">🚘</div></section>
+    {error && <p className="error global-message">{error}</p>}{notice && <p className="success global-message">{notice}</p>}
     <section className="content-grid">
       <div className="panel form-panel"><div className="panel-heading"><div><p className="eyebrow">VEHICLE PROFILE</p><h2>{editing ? 'Edit vehicle' : 'Add a vehicle'}</h2></div><span className="step">01</span></div>
         <form onSubmit={saveVehicle} className="stack">
@@ -89,15 +121,17 @@ export default function App() {
           <label>Make / model<input value={form.makeModel} onChange={e => setForm({...form, makeModel:e.target.value})} placeholder="e.g. Hyundai i20" required /></label>
           <label>Display name <span className="optional">optional</span><input value={form.displayName} onChange={e => setForm({...form, displayName:e.target.value})} placeholder="Name shown on your private dashboard" /></label>
           <label>Private notes <span className="optional">optional</span><textarea value={form.notes} onChange={e => setForm({...form, notes:e.target.value})} placeholder="Any details to remember…" rows={3} /></label>
-          {error && <p className="error">{error}</p>}{notice && <p className="success">{notice}</p>}
           <div className="button-row"><button disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Add vehicle'}</button>{editing && <button type="button" className="secondary" onClick={() => {setEditing(null);setForm(empty)}}>Cancel</button>}</div>
         </form>
       </div>
       <div className="vehicle-section"><div className="section-heading"><div><p className="eyebrow">YOUR GARAGE</p><h2>Saved vehicles <span className="count">{vehicles.length}</span></h2></div></div>
-        {vehicles.length === 0 ? <div className="empty-state"><div className="empty-icon">＋</div><h3>Your garage is waiting</h3><p>Add your first vehicle using the form.</p></div> : <div className="vehicle-list">{vehicles.map(v => <article className="vehicle-card" key={v.id}><div className="vehicle-icon">{v.type === 'Car' ? '🚘' : v.type === 'Bike' ? '🏍️' : v.type === 'Scooter' ? '🛵' : '🚗'}</div><div className="vehicle-info"><span className="plate">{v.registration}</span><h3>{v.makeModel}</h3><p>{v.type}{v.color ? ' · ' + v.color : ''}</p></div><div className="card-actions"><button className="secondary compact" onClick={() => startEdit(v)}>Edit</button><button className="danger compact" onClick={() => deleteVehicle(v.id)}>Delete</button></div></article>)}</div>}
-        <div className="privacy-note"><span>🔒</span><p><b>Privacy first</b><br />Your phone number and live location are not collected or displayed in Phase 1. Public QR features will be added in a later phase.</p></div>
+        {vehicles.length === 0 ? <div className="empty-state"><div className="empty-icon">＋</div><h3>Your garage is waiting</h3><p>Add your first vehicle using the form.</p></div> : <div className="vehicle-list">{vehicles.map(v => <article className="vehicle-card" key={v.id}><div className="vehicle-icon">{v.type === 'Car' ? '🚘' : v.type === 'Bike' ? '🏍️' : v.type === 'Scooter' ? '🛵' : '🚗'}</div><div className="vehicle-info"><span className="plate">{v.registration}</span><h3>{v.makeModel}</h3><p>{v.type}{v.color ? ' · ' + v.color : ''}</p></div><div className="card-actions"><button className="secondary compact" onClick={() => startEdit(v)}>Edit</button><button className="secondary compact" disabled={busy} onClick={() => generateQR(v)}>{v.qrToken ? 'View QR' : 'Generate QR'}</button><button className="danger compact" onClick={() => deleteVehicle(v)}>Delete</button></div>
+          {v.qrToken && <div className="report-list"><b>Parking alerts ({reports[v.id]?.length ?? 0})</b>{(reports[v.id] ?? []).length === 0 ? <p>No visitor alerts yet.</p> : reports[v.id].map(r => <div className="report-item" key={r.id}><strong>{r.category}</strong><p>{r.message}</p><small>{new Date(r.createdAt).toLocaleString()}</small></div>)}</div>}
+        </article>)}</div>}
+        <div className="privacy-note"><span>🔒</span><p><b>Privacy first</b><br />The visitor QR page shows only your vehicle details. Your email, phone number, private notes and live location stay hidden.</p></div>
       </div>
     </section>
-    <footer>ParkMate QR <span>Phase 1 · Private vehicle management</span></footer>
+    {selectedQR && <div className="modal-backdrop" role="presentation" onClick={() => setSelectedQR(null)}><section className="qr-modal" role="dialog" aria-modal="true" aria-label="Vehicle QR code" onClick={e => e.stopPropagation()}><button className="modal-close secondary compact" onClick={() => setSelectedQR(null)}>Close</button><p className="eyebrow">YOUR PARKMATE QR</p><h2>{selectedQR.registration}</h2><div className="qr-paper"><QRCodeCanvas ref={qrCanvas} value={qrUrl} size={240} level="H" includeMargin /></div><p className="muted qr-hint">Scan to open the visitor parking alert page.</p><button onClick={downloadQR}>Download QR PNG</button><p className="privacy-foot">Keep this QR visible in your vehicle. Anyone who scans it can send a parking alert.</p></section></div>}
+    <footer>ParkMate QR <span>Phase 2 · Vehicle QR & visitor alerts</span></footer>
   </main>
 }
