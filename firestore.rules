@@ -19,9 +19,12 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
       allow create, update: if request.resource.data.keys().hasOnly([
-        'vehicleId', 'registration', 'type', 'makeModel', 'color', 'contactPhone', 'updatedAt'
+        'vehicleId', 'registration', 'type', 'makeModel', 'color', 'contactPhone', 'showCall', 'showSms', 'showWhatsApp', 'updatedAt'
       ])
-        && (!('contactPhone' in request.resource.data) || (request.resource.data.contactPhone is string && request.resource.data.contactPhone.size() >= 8 && request.resource.data.contactPhone.size() <= 20))
+        && (!('contactPhone' in request.resource.data) || (request.resource.data.contactPhone is string && request.resource.data.contactPhone.size() <= 20))
+        && (!('showCall' in request.resource.data) || request.resource.data.showCall is bool)
+        && (!('showSms' in request.resource.data) || request.resource.data.showSms is bool)
+        && (!('showWhatsApp' in request.resource.data) || request.resource.data.showWhatsApp is bool)
         && ownsVehicle(request.resource.data.vehicleId, token);
       allow delete: if ownsVehicle(resource.data.vehicleId, token);
 
