@@ -13,7 +13,10 @@ function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
     type: vehicle.type,
     makeModel: vehicle.makeModel,
     color: vehicle.color,
-    ...(vehicle.shareContact && vehicle.contactPhone?.trim() ? { contactPhone: vehicle.contactPhone.trim() } : {}),
+    ...(vehicle.contactPhone?.trim() && (vehicle.showCall || vehicle.showSms || vehicle.showWhatsApp || (!('showCall' in vehicle) && !('showSms' in vehicle) && !('showWhatsApp' in vehicle) && vehicle.shareContact)) ? { contactPhone: vehicle.contactPhone.trim() } : {}),
+    showCall: !!vehicle.showCall || (!('showCall' in vehicle) && !!vehicle.shareContact),
+    showSms: !!vehicle.showSms || (!('showSms' in vehicle) && !!vehicle.shareContact),
+    showWhatsApp: !!vehicle.showWhatsApp || (!('showWhatsApp' in vehicle) && !!vehicle.shareContact),
     updatedAt: Date.now(),
   }
 }
@@ -34,8 +37,24 @@ export async function editVehicle(uid: string, id: string, input: VehicleInput) 
   const vehicleRef = doc(db, 'users', uid, 'vehicles', id)
   const safeInput = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)) as VehicleInput
   await updateDoc(vehicleRef, { ...safeInput, updatedAt: Date.now() })
-  if (input.qrToken && !input.qrDisabled) {
-    await setDoc(publicVehicleDoc(input.qrToken), publicVehicleData({ ...input, id }, id))
+  const saved = await getDoc(vehicleRef)
+  if (saved.exists()) {
+    const vehicle = { id, ...saved.data() } as Vehicle
+    if (vehicle.qrToken && !vehicle.qrDisabled) {
+      await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
+    }
+  }
+}
+
+export async function updateVehicleContactSettings(uid: string, id: string, settings: Pick<Vehicle, 'contactPhone' | 'showCall' | 'showSms' | 'showWhatsApp'>) {
+  const vehicleRef = doc(db, 'users', uid, 'vehicles', id)
+  const safeSettings = Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined))
+  await updateDoc(vehicleRef, { ...safeSettings, shareContact: !!(settings.showCall || settings.showSms || settings.showWhatsApp), updatedAt: Date.now() })
+  const saved = await getDoc(vehicleRef)
+  if (!saved.exists()) throw new Error('Vehicle was not found.')
+  const vehicle = { id, ...saved.data() } as Vehicle
+  if (vehicle.qrToken && !vehicle.qrDisabled) {
+    await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
   }
 }
 
