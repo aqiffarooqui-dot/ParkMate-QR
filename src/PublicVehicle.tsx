@@ -6,7 +6,6 @@ type PublicVehicleData = {
   type: string
   makeModel: string
   color?: string
-  displayName?: string
 }
 
 export default function PublicVehicle({ token }: { token: string }) {
@@ -42,7 +41,7 @@ export default function PublicVehicle({ token }: { token: string }) {
         <h1>Need to reach the <span>vehicle owner?</span></h1>
         <div className="public-vehicle">
           <span className="plate">{vehicle.registration}</span>
-          <h2>{vehicle.displayName || vehicle.makeModel}</h2>
+          <h2>{vehicle.makeModel}</h2>
           <p>{vehicle.type}{vehicle.color ? ' · ' + vehicle.color : ''}</p>
         </div>
         {sent ? <div className="success-panel"><h2>Report sent</h2><p>Your parking message has been shared with the vehicle owner. Thank you.</p><button onClick={() => setSent(false)}>Send another report</button></div> : <form onSubmit={report} className="stack">
