@@ -22,6 +22,14 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
+    match /users/{uid}/devices/{deviceId} {
+      allow read, create, update, delete: if signedInAs(uid)
+        && request.resource.data.keys().hasOnly(['fcmToken', 'updatedAt'])
+        && request.resource.data.fcmToken is string
+        && request.resource.data.fcmToken.size() > 0
+        && request.resource.data.updatedAt is int;
+    }
+
     match /users/{uid}/vehicles/{vehicleId} {
       allow read, create, update, delete: if signedInAs(uid);
 
