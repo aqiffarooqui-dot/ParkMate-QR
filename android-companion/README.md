@@ -1,6 +1,6 @@
 # ParkMate Companion (Android)
 
-Native Android companion for Phase 4. It signs in with the same Firebase Email/Password account as ParkMate QR, lets the owner select a vehicle and an already-paired car Bluetooth device, then listens for that device's disconnect while its foreground service is running. On disconnect it requests a fresh GPS location and writes it to the existing private path:
+Native Android companion for Phase 4. It signs in with the same Firebase Email/Password account as ParkMate QR, lets the owner select a vehicle and an already-paired car Bluetooth device, then arms a foreground service that listens for the selected device's Bluetooth connect and disconnect transitions. After the selected car connects, its disconnect triggers a fresh GPS location request and writes it to the existing private path:
 
 `users/{uid}/vehicles/{vehicleId}/parkingHistory/{locationId}`
 
@@ -23,7 +23,7 @@ The workflow also supports the older `GOOGLE_SERVICES_JSON_BASE64` secret if you
 
 - Android 8.0+; Bluetooth must be paired in Android Settings first.
 - Grant Nearby devices/Bluetooth, precise location and notifications permissions.
-- Start monitoring while the app is visible. Keep the ongoing notification enabled.
+- One-time setup: select the vehicle and paired car Bluetooth, then tap **Enable automatic parking** while the app is visible. This arms the foreground service; after the selected car connects, ParkMate marks the session active and saves GPS when that same car disconnects. Keep the ongoing notification enabled.
 - Android may stop background work under aggressive battery restrictions; add ParkMate Companion to the phone's unrestricted battery list if disconnect events are missed.
-- This initial build monitors one selected paired device and saves GPS only on disconnect. It does not run continuous tracking.
+- This build monitors one selected paired device. It ignores a disconnect until it has observed that device connect during the armed session, then saves GPS on disconnect. It does not run continuous tracking.
 - Sign-in currently uses Firebase Email/Password, matching the ParkMate web app. Google sign-in is not included in this companion prototype.

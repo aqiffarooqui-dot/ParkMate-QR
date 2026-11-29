@@ -25,6 +25,9 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [abuseSending, setAbuseSending] = useState(false)
   const [abuseSent, setAbuseSent] = useState(false)
   const [abuseError, setAbuseError] = useState('')
+  const [highSending, setHighSending] = useState(false)
+  const [highSent, setHighSent] = useState(false)
+  const [highError, setHighError] = useState('')
 
   useEffect(() => {
     getPublicVehicle(token).then(data => setVehicle(data)).catch(() => setError('Could not load this vehicle. Please try again.')).finally(() => setLoading(false))
@@ -43,6 +46,20 @@ export default function PublicVehicle({ token }: { token: string }) {
       setError('Your report could not be sent. Please try again.')
     } finally {
       setSending(false)
+    }
+  }
+
+  async function sendHighLevelAlert() {
+    if (highSending || highSent) return
+    setHighSending(true)
+    setHighError('')
+    try {
+      await submitParkingReport(token, 'HIGH_LEVEL_ALERT', 'A visitor has requested urgent attention. Please check your vehicle immediately.')
+      setHighSent(true)
+    } catch {
+      setHighError('The urgent alert could not be sent. Please try again.')
+    } finally {
+      setHighSending(false)
     }
   }
 
@@ -122,6 +139,16 @@ export default function PublicVehicle({ token }: { token: string }) {
             </a>}
           </div>
         </section>}
+
+        <section className="visitor-report-card high-alert-card">
+          <div className="visitor-report-heading">
+            <div className="visitor-report-icon">!</div>
+            <div><p className="visitor-kicker">URGENT ASSISTANCE</p><h2>Need the owner’s immediate attention?</h2><p>Send a high-level alert to the ParkMate app linked to this vehicle.</p></div>
+          </div>
+          {highSent ? <p className="success">High-level alert sent. The owner has been notified where push notifications are enabled.</p> : <button type="button" className="visitor-submit-button" disabled={highSending} onClick={sendHighLevelAlert}>{highSending ? 'Sending urgent alert…' : 'Send High-Level Alert'} <span>!</span></button>}
+          {highError && <p className="error">{highError}</p>}
+          <small>Use only for urgent situations. Please do not send repeated alerts.</small>
+        </section>
 
         <section className="visitor-report-card">
           {sent ? <div className="visitor-success-state">

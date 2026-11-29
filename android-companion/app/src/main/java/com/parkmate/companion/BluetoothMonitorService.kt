@@ -6,6 +6,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -30,10 +32,12 @@ class BluetoothMonitorService : Service() {
     private var receiverRegistered = false
     private var serviceActive = false
     private var captureInProgress = false
+    private var carConnected = false
 
     private val disconnectReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action != BluetoothDevice.ACTION_ACL_DISCONNECTED) return
+            val action = intent?.action ?: return
+            if (action != BluetoothDevice.ACTION_ACL_CONNECTED && action != BluetoothDevice.ACTION_ACL_DISCONNECTED) return
             if (Build.VERSION.SDK_INT >= 31 &&
                 ContextCompat.checkSelfPermission(this@BluetoothMonitorService, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
             ) {
@@ -47,7 +51,23 @@ class BluetoothMonitorService : Service() {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                 }
-                if (device?.address == deviceAddress) captureAndSaveLocation()
+                if (device?.address != deviceAddress) return
+                when (action) {
+                    BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                        carConnected = true
+                        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(EXTRA_CAR_CONNECTED, true).apply()
+                        updateNotification(deviceName + " connected. Automatic monitoring is active.")
+                    }
+                    BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                        if (carConnected) {
+                            carConnected = false
+                            getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(EXTRA_CAR_CONNECTED, false).apply()
+                            captureAndSaveLocation()
+                        } else {
+                            updateNotification("Waiting for " + deviceName + " to connect before saving a parking location.")
+                        }
+                    }
+                }
             } catch (_: SecurityException) {
                 updateNotification("Bluetooth permission is required. Open ParkMate Companion.")
             }
@@ -55,12 +75,20 @@ class BluetoothMonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        serviceActive = true
         val preferences = getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        if (intent?.getBooleanExtra(EXTRA_STOP, false) == true) {
+            serviceActive = false
+            preferences.edit().clear().putBoolean("monitoring", false).apply()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        serviceActive = true
         uid = intent?.getStringExtra(EXTRA_UID) ?: preferences.getString(EXTRA_UID, null)
         vehicleId = intent?.getStringExtra(EXTRA_VEHICLE_ID) ?: preferences.getString(EXTRA_VEHICLE_ID, null)
         deviceAddress = intent?.getStringExtra(EXTRA_DEVICE_ADDRESS) ?: preferences.getString(EXTRA_DEVICE_ADDRESS, null)
         deviceName = intent?.getStringExtra(EXTRA_DEVICE_NAME) ?: preferences.getString(EXTRA_DEVICE_NAME, null) ?: "Car Bluetooth"
+        // Preserve the active connection state if Android recreates this sticky service.
+        carConnected = preferences.getBoolean(EXTRA_CAR_CONNECTED, false)
 
         if (uid.isNullOrBlank() || vehicleId.isNullOrBlank() || deviceAddress.isNullOrBlank()) {
             stopSelf()
@@ -76,18 +104,58 @@ class BluetoothMonitorService : Service() {
             .apply()
 
         createNotificationChannel()
-        val notification = buildNotification("Waiting for $deviceName to disconnect")
+        val startupMessage = if (carConnected) {
+            deviceName + " was connected before service restart. Waiting for disconnect to save parking location."
+        } else {
+            "Waiting for " + deviceName + " to connect. Parking capture is armed."
+        }
+        val notification = buildNotification(startupMessage)
         val types = if (Build.VERSION.SDK_INT >= 29) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         } else 0
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, types)
 
         if (!receiverRegistered) {
-            val filter = IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            val filter = IntentFilter().apply {
+                addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+                addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            }
             ContextCompat.registerReceiver(this, disconnectReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
             receiverRegistered = true
         }
+        // If monitoring is armed after the car has already connected, no CONNECTED
+        // broadcast will arrive. Query common car audio profiles so the next disconnect
+        // can still trigger a parking save.
+        checkAlreadyConnectedProfile(BluetoothProfile.A2DP)
+        checkAlreadyConnectedProfile(BluetoothProfile.HEADSET)
         return START_STICKY
+    }
+
+    private fun checkAlreadyConnectedProfile(profile: Int) {
+        val targetAddress = deviceAddress ?: return
+        try {
+            val adapter = BluetoothAdapter.getDefaultAdapter() ?: return
+            adapter.getProfileProxy(this, object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profileId: Int, proxy: BluetoothProfile) {
+                    try {
+                        if (serviceActive && profileId == profile && proxy.connectedDevices.any { it.address == targetAddress }) {
+                            carConnected = true
+                            getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+                                .putBoolean(EXTRA_CAR_CONNECTED, true).apply()
+                            updateNotification(deviceName + " is already connected. Monitoring is active.")
+                        }
+                    } catch (_: SecurityException) {
+                        updateNotification("Bluetooth permission is required. Open ParkMate Companion.")
+                    } finally {
+                        try { adapter.closeProfileProxy(profileId, proxy) } catch (_: Exception) { }
+                    }
+                }
+
+                override fun onServiceDisconnected(profileId: Int) = Unit
+            }, profile)
+        } catch (_: SecurityException) {
+            updateNotification("Bluetooth permission is required. Open ParkMate Companion.")
+        }
     }
 
     private fun captureAndSaveLocation() {
@@ -183,7 +251,8 @@ class BluetoothMonitorService : Service() {
             try { unregisterReceiver(disconnectReceiver) } catch (_: IllegalArgumentException) { }
             receiverRegistered = false
         }
-        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().putBoolean("monitoring", false).apply()
+        // Keep the selected vehicle/device and connection state so START_STICKY can restore monitoring.
+        // Explicit user stop/sign-out clears these preferences through EXTRA_STOP.
         super.onDestroy()
     }
 
@@ -194,7 +263,9 @@ class BluetoothMonitorService : Service() {
         const val EXTRA_VEHICLE_ID = "vehicleId"
         const val EXTRA_DEVICE_ADDRESS = "deviceAddress"
         const val EXTRA_DEVICE_NAME = "deviceName"
+        const val EXTRA_STOP = "stopMonitoring"
         private const val PREFERENCES = "parkmate_monitor"
+        private const val EXTRA_CAR_CONNECTED = "carConnected"
         private const val CHANNEL_ID = "parkmate_bluetooth_monitor"
         private const val NOTIFICATION_ID = 4217
     }

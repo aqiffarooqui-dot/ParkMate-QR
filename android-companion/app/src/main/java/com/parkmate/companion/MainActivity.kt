@@ -1,48 +1,1047 @@
 package com.parkmate.companion
 
 import android.Manifest
+import android.app.AlertDialog
+import android.app.NotificationManager
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.graphics.Color as AndroidColor
+import android.view.ViewGroup
+import android.content.ActivityNotFoundException
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.MultiFormatWriter
+import java.util.UUID
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Intent
+import android.net.Uri
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.provider.Settings
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import androidx.print.PrintHelper
+
+private const val PARKMATE_ADMIN_UID = "TNgeP3B7iJf3NevBAGVBXyy8igg1"
+
+private val Ink = Color(0xFF09131F)
+private val Panel = Color(0xFF142235)
+private val PanelSoft = Color(0xFF1B2D42)
+private val Lime = Color(0xFFC7F36B)
+private val Mint = Color(0xFF70E1D1)
+private val Muted = Color(0xFF9BAABD)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ParkMateScreen() }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4201)
+        }
+        if (Build.VERSION.SDK_INT >= 34 &&
+            !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+        ) {
+            AlertDialog.Builder(this)
+                .setTitle("Enable urgent full-screen alerts")
+                .setMessage("Allow ParkMate to show an urgent visitor alert over the lock screen. If this access is unavailable, Android will show a high-priority notification instead.")
+                .setNegativeButton("Later", null)
+                .setPositiveButton("Open settings") { _, _ ->
+                    startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName")))
+                }
+                .show()
+        }
+        setContent { ParkMateApp() }
     }
 
     @Composable
-    private fun ParkMateScreen() {
+    private fun ParkMateApp() {
+        var tab by remember { mutableStateOf(0) }
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        var signedInUser by remember { mutableStateOf(auth.currentUser) }
+        var isAdmin by remember { mutableStateOf(false) }
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { signedInUser = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        LaunchedEffect(signedInUser?.uid) {
+            val uid = signedInUser?.uid ?: return@LaunchedEffect
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                db.collection("users").document(uid).collection("devices").document(token)
+                    .set(mapOf("fcmToken" to token, "updatedAt" to System.currentTimeMillis()))
+            }
+        }
+        DisposableEffect(signedInUser?.uid) {
+            val uid = signedInUser?.uid
+            if (uid != PARKMATE_ADMIN_UID) {
+                isAdmin = false
+                onDispose { }
+            } else {
+                val task = db.collection("adminUsers").document(uid).get()
+                task.addOnSuccessListener { isAdmin = it.exists() && it.getBoolean("active") == true }
+                task.addOnFailureListener { isAdmin = false }
+                onDispose { }
+            }
+        }
+        LaunchedEffect(isAdmin) { if (!isAdmin && tab == 5) tab = 0 }
+        MaterialTheme(
+            colorScheme = darkColorScheme(
+                primary = Lime, onPrimary = Ink, secondary = Mint,
+                background = Ink, surface = Panel,
+                onSurface = Color(0xFFEAF0F8), onBackground = Color(0xFFEAF0F8)
+            )
+        ) {
+            Scaffold(
+                containerColor = Ink,
+                bottomBar = {
+                    NavigationBar(containerColor = Color(0xFF101D2C), contentColor = Lime) {
+                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 },
+                            icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("Parking") })
+                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 },
+                            icon = { Icon(Icons.Default.DirectionsCar, contentDescription = null) }, label = { Text("My Garage") })
+                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 },
+                            icon = { Icon(Icons.Default.QrCode2, contentDescription = null) }, label = { Text("QR Studio") })
+                        NavigationBarItem(selected = tab == 3, onClick = { tab = 3 },
+                            icon = { Icon(Icons.Default.History, contentDescription = null) }, label = { Text("History") })
+                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 },
+                            icon = { Icon(Icons.Default.Notifications, contentDescription = null) }, label = { Text("Alerts") })
+                        if (isAdmin) NavigationBarItem(selected = tab == 5, onClick = { tab = 5 },
+                            icon = { Icon(Icons.Default.Security, contentDescription = null) }, label = { Text("Admin") })
+                        NavigationBarItem(selected = tab == 6, onClick = { tab = 6 },
+                            icon = { Icon(Icons.Default.Settings, contentDescription = null) }, label = { Text("Web App") })
+                    }
+                }
+            ) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding)) {
+                    AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen() }
+                    AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen() }
+                    AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
+                    AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
+                    AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
+                    if (isAdmin) AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen() }
+                    AnimatedVisibility(visible = tab == 6, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { WebDashboardScreen() }
+                }
+            }
+        }
+    }
+
+
+
+
+
+    @Composable
+    private fun WebDashboardScreen() {
+        val context = LocalContext.current
+        val webView = remember {
+            WebView(context).apply {
+                setBackgroundColor(AndroidColor.rgb(9, 19, 31))
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.databaseEnabled = true
+                settings.loadsImagesAutomatically = true
+                settings.javaScriptCanOpenWindowsAutomatically = true
+                settings.setSupportMultipleWindows(false)
+                webChromeClient = WebChromeClient()
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                        val uri = Uri.parse(url)
+                        if (uri.scheme == "https" && uri.host == "parkmate-qr.web.app") return false
+                        return try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            true
+                        } catch (_: ActivityNotFoundException) {
+                            true
+                        }
+                    }
+                }
+                loadUrl("https://parkmate-qr.web.app/")
+            }
+        }
+        DisposableEffect(webView) {
+            onDispose { webView.stopLoading() }
+        }
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier.fillMaxSize(),
+            update = { if (it.url.isNullOrBlank()) it.loadUrl("https://parkmate-qr.web.app/") }
+        )
+    }
+
+    @Composable
+    private fun NativeAdminScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        var user by remember { mutableStateOf(auth.currentUser) }
+        var reports by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var filter by remember { mutableStateOf("All") }
+        var busyId by remember { mutableStateOf("") }
+        var message by remember { mutableStateOf("") }
+        var accessGranted by remember { mutableStateOf(false) }
+
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        DisposableEffect(user?.uid) {
+            val current = user
+            if (current == null || current.uid != PARKMATE_ADMIN_UID) {
+                accessGranted = false
+                reports = emptyList()
+                onDispose { }
+            } else {
+                val adminRef = db.collection("adminUsers").document(current.uid)
+                val adminListener = adminRef.addSnapshotListener { snapshot, error ->
+                    accessGranted = error == null && snapshot?.exists() == true && snapshot.getBoolean("active") == true
+                    if (error != null) message = error.localizedMessage ?: "Could not verify admin access."
+                }
+                onDispose { adminListener.remove() }
+            }
+        }
+        DisposableEffect(user?.uid, accessGranted) {
+            val current = user
+            if (current == null || !accessGranted) onDispose { }
+            else {
+                val listener = db.collection("publicAbuseReports")
+                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .limit(100)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load abuse reports."
+                        else { reports = snapshot?.documents.orEmpty(); message = "" }
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+        fun updateStatus(report: com.google.firebase.firestore.DocumentSnapshot, status: String) {
+            busyId = report.id
+            db.collection("publicAbuseReports").document(report.id)
+                .update(mapOf("status" to status, "reviewedAt" to System.currentTimeMillis()))
+                .addOnSuccessListener { busyId = ""; message = "Report marked $status." }
+                .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not update report." }
+        }
+        val pending = reports.count { it.getString("status").isNullOrBlank() }
+        val reviewed = reports.count { it.getString("status") == "reviewed" }
+        val dismissed = reports.count { it.getString("status") == "dismissed" }
+        val visible = reports.filter {
+            val status = it.getString("status")
+            when (filter) {
+                "Pending" -> status.isNullOrBlank()
+                "Reviewed" -> status == "reviewed"
+                "Dismissed" -> status == "dismissed"
+                else -> true
+            }
+        }
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(Modifier.padding(top = 20.dp)) {
+                Text("PRIVATE ADMIN", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                Text("Trust & safety", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text(user?.email ?: "Authorised ParkMate administrator", color = Muted, fontSize = 12.sp)
+            }
+            if (!accessGranted) {
+                CardBlock { SectionTitle("Admin access unavailable", "This account must be authorised and active in the ParkMate adminUsers collection.") }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MetricCard(Modifier.weight(1f), "PENDING", pending.toString(), Icons.Default.Security)
+                    MetricCard(Modifier.weight(1f), "REVIEWED", reviewed.toString(), Icons.Default.Refresh)
+                    MetricCard(Modifier.weight(1f), "DISMISSED", dismissed.toString(), Icons.Default.Stop)
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("All", "Pending", "Reviewed", "Dismissed").forEach { choice ->
+                        FilterChip(selected = filter == choice, onClick = { filter = choice }, label = { Text(choice) })
+                    }
+                }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    if (visible.isEmpty()) item {
+                        CardBlock { SectionTitle("No reports here", "New visitor abuse reports will appear in this inbox.") }
+                    }
+                    items(visible, key = { it.id }) { report ->
+                        val status = report.getString("status") ?: "pending"
+                        val createdAt = report.getLong("createdAt") ?: 0L
+                        CardBlock {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(status.uppercase(), color = if (status == "pending") Lime else Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text(if (createdAt > 0) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(createdAt)) else "Time unavailable", color = Muted, fontSize = 10.sp)
+                            }
+                            Text(report.getString("reason") ?: "Abuse report", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(report.getString("details")?.ifBlank { "No additional details provided." } ?: "No additional details provided.", color = Muted, fontSize = 12.sp)
+                            Text("QR token: ${report.getString("token") ?: "Unknown"}", color = Mint, fontSize = 10.sp)
+                            if (status == "pending") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { updateStatus(report, "reviewed") }, enabled = busyId != report.id, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                                        Text(if (busyId == report.id) "Saving…" else "Mark reviewed")
+                                    }
+                                    OutlinedButton(onClick = { updateStatus(report, "dismissed") }, enabled = busyId != report.id, modifier = Modifier.weight(1f)) {
+                                        Text("Dismiss")
+                                    }
+                                }
+                            } else {
+                                Text("Reviewed at: ${report.getLong("reviewedAt")?.let { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(it)) } ?: "—"}", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun NativeParkingAlertsScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        var user by remember { mutableStateOf(auth.currentUser) }
+        var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var reportsByVehicle by remember { mutableStateOf<Map<String, List<com.google.firebase.firestore.DocumentSnapshot>>>(emptyMap()) }
+        var message by remember { mutableStateOf("") }
+
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        DisposableEffect(user?.uid) {
+            val current = user
+            if (current == null) onDispose { }
+            else {
+                val listener = db.collection("users").document(current.uid).collection("vehicles")
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
+                        else vehicles = snapshot?.documents.orEmpty()
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+        val qrKey = vehicles.mapNotNull { vehicle ->
+            vehicle.getString("qrToken")?.takeIf { it.isNotBlank() && vehicle.getBoolean("qrDisabled") != true }?.let { vehicle.id + ":" + it }
+        }.joinToString("|")
+        DisposableEffect(user?.uid, qrKey) {
+            val listeners = vehicles.mapNotNull { vehicle ->
+                val token = vehicle.getString("qrToken")
+                if (token.isNullOrBlank() || vehicle.getBoolean("qrDisabled") == true || user == null) null
+                else db.collection("publicVehicles").document(token).collection("reports")
+                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .limit(50)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load parking alerts."
+                        else reportsByVehicle = reportsByVehicle + (vehicle.id to snapshot?.documents.orEmpty())
+                    }
+            }
+            onDispose { listeners.forEach { it.remove() } }
+        }
+
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(Modifier.padding(top = 20.dp)) {
+                Text("PARKING ALERTS", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                Text("Messages from visitors", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Alerts sent by people scanning your active vehicle QR stickers.", color = Muted, fontSize = 12.sp)
+            }
+            if (user == null) {
+                CardBlock { SectionTitle("Sign in required", "Sign in from Parking to view your parking alerts.") }
+            } else if (vehicles.none { !it.getString("qrToken").isNullOrBlank() && it.getBoolean("qrDisabled") != true }) {
+                CardBlock { SectionTitle("No active QR stickers", "Generate a vehicle QR in QR Studio to receive parking alerts from visitors.") }
+            } else {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    vehicles.filter { !it.getString("qrToken").isNullOrBlank() && it.getBoolean("qrDisabled") != true }.forEach { vehicle ->
+                        item(key = "header-${vehicle.id}") {
+                            Text(vehicle.getString("registration") ?: "Vehicle", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                        val reports = reportsByVehicle[vehicle.id].orEmpty()
+                        if (reports.isEmpty()) item(key = "empty-${vehicle.id}") {
+                            CardBlock { Text("No alerts received for this vehicle yet.", color = Muted, fontSize = 12.sp) }
+                        }
+                        items(reports, key = { "${vehicle.id}-${it.id}" }) { report ->
+                            val createdAt = report.getLong("createdAt") ?: 0L
+                            CardBlock {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Notifications, contentDescription = null, tint = Mint)
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(report.getString("category") ?: "Parking alert", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(if (createdAt > 0) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(createdAt)) else "Time unavailable", color = Muted, fontSize = 11.sp)
+                                    }
+                                }
+                                Text(report.getString("message") ?: "", color = Color(0xFFEAF0F8), fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun NativeParkingHistoryScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        val context = LocalContext.current
+        var user by remember { mutableStateOf(auth.currentUser) }
+        var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var selectedVehicleId by remember { mutableStateOf<String?>(null) }
+        var history by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var message by remember { mutableStateOf("") }
+
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        DisposableEffect(user?.uid) {
+            val current = user
+            if (current == null) onDispose { }
+            else {
+                val listener = db.collection("users").document(current.uid).collection("vehicles")
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
+                        else {
+                            vehicles = snapshot?.documents.orEmpty()
+                            if (selectedVehicleId == null) selectedVehicleId = vehicles.firstOrNull()?.id
+                        }
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+        DisposableEffect(user?.uid, selectedVehicleId) {
+            val current = user
+            val vehicleId = selectedVehicleId
+            if (current == null || vehicleId == null) {
+                history = emptyList()
+                onDispose { }
+            } else {
+                val listener = db.collection("users").document(current.uid)
+                    .collection("vehicles").document(vehicleId).collection("parkingHistory")
+                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .limit(30)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load parking history."
+                        else { history = snapshot?.documents.orEmpty(); message = "" }
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(Modifier.padding(top = 20.dp)) {
+                Text("PARKING HISTORY", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                Text("Where you parked", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Your latest Bluetooth disconnect locations, synced from your account.", color = Muted, fontSize = 12.sp)
+            }
+            if (user == null) {
+                CardBlock { SectionTitle("Sign in required", "Sign in from Parking to view your saved parking locations.") }
+            } else if (vehicles.isEmpty()) {
+                CardBlock { SectionTitle("No vehicles yet", "Add a vehicle in My Garage to start saving parking history.") }
+            } else {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    vehicles.forEach { vehicle ->
+                        val active = selectedVehicleId == vehicle.id
+                        FilterChip(
+                            selected = active,
+                            onClick = { selectedVehicleId = vehicle.id },
+                            label = { Text(vehicle.getString("registration") ?: "Vehicle") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Lime,
+                                selectedLabelColor = Ink,
+                                labelColor = Color.White
+                            )
+                        )
+                    }
+                }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    if (history.isEmpty()) item {
+                        CardBlock { SectionTitle("No parking saved yet", "When your selected car Bluetooth disconnects, ParkMate will save its parking location here.") }
+                    }
+                    items(history, key = { it.id }) { record ->
+                        val latitude = record.getDouble("latitude")
+                        val longitude = record.getDouble("longitude")
+                        val accuracy = record.getDouble("accuracy")
+                        val createdAt = record.getLong("createdAt") ?: 0L
+                        CardBlock {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = Mint)
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Parking location", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text(if (createdAt > 0) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(createdAt)) else "Time unavailable", color = Muted, fontSize = 12.sp)
+                                }
+                            }
+                            if (latitude != null && longitude != null) {
+                                Text(String.format(Locale.getDefault(), "%.6f, %.6f", latitude, longitude), color = Color.White, fontSize = 13.sp)
+                                Text("GPS accuracy: ${accuracy?.let { "${it.toInt()} m" } ?: "Not recorded"}", color = Muted, fontSize = 11.sp)
+                                OutlinedButton(onClick = {
+                                    val label = vehicles.firstOrNull { it.id == selectedVehicleId }?.getString("registration") ?: "Parked vehicle"
+                                    val geo = Uri.parse("geo:0,0?q=$latitude,$longitude($label)")
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, geo))
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.LocationOn, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Open in Maps")
+                                }
+                            } else {
+                                Text("Location coordinates are unavailable for this record.", color = Muted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun NativeQrStudioScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        val context = LocalContext.current
+        var user by remember { mutableStateOf(auth.currentUser) }
+        var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var selectedId by remember { mutableStateOf<String?>(null) }
+        var qrUrl by remember { mutableStateOf<String?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        var message by remember { mutableStateOf("") }
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        DisposableEffect(user?.uid) {
+            val current = user
+            if (current == null) onDispose { }
+            else {
+                val listener = db.collection("users").document(current.uid).collection("vehicles")
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
+                        else vehicles = snapshot?.documents.orEmpty()
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+        fun disableQr(vehicle: com.google.firebase.firestore.DocumentSnapshot) {
+            val current = user ?: return
+            val token = vehicle.getString("qrToken") ?: return
+            busy = true
+            db.collection("publicVehicles").document(token).delete()
+                .continueWithTask { db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
+                    .update(mapOf("qrDisabled" to true, "updatedAt" to System.currentTimeMillis())) }
+                .addOnSuccessListener {
+                    if (selectedId == vehicle.id) { qrUrl = null; selectedId = null }
+                    busy = false
+                    message = "QR disabled. The old sticker will no longer open the vehicle page."
+                }
+                .addOnFailureListener {
+                    busy = false
+                    message = it.localizedMessage ?: "Could not disable QR."
+                }
+        }
+        fun prepareQr(vehicle: com.google.firebase.firestore.DocumentSnapshot, regenerate: Boolean = false) {
+            val current = user ?: return
+            val oldToken = vehicle.getString("qrToken")
+            val token = if (!regenerate && oldToken != null && vehicle.getBoolean("qrDisabled") != true) oldToken else UUID.randomUUID().toString().replace("-", "")
+            busy = true
+            val publicData = hashMapOf<String, Any>(
+                "vehicleId" to vehicle.id,
+                "registration" to (vehicle.getString("registration") ?: ""),
+                "type" to (vehicle.getString("type") ?: "Car"),
+                "makeModel" to (vehicle.getString("makeModel") ?: ""),
+                "color" to (vehicle.getString("color") ?: ""),
+                "showCall" to (vehicle.getBoolean("showCall") ?: vehicle.getBoolean("shareContact") ?: false),
+                "showSms" to (vehicle.getBoolean("showSms") ?: vehicle.getBoolean("shareContact") ?: false),
+                "showWhatsApp" to (vehicle.getBoolean("showWhatsApp") ?: vehicle.getBoolean("shareContact") ?: false),
+                "updatedAt" to System.currentTimeMillis()
+            )
+            val allowContact = (publicData["showCall"] as Boolean) ||
+                (publicData["showSms"] as Boolean) || (publicData["showWhatsApp"] as Boolean)
+            if (allowContact) vehicle.getString("contactPhone")?.trim()?.takeIf { it.isNotBlank() }?.let { publicData["contactPhone"] = it }
+            db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
+                .update(mapOf("qrToken" to token, "qrDisabled" to false, "updatedAt" to System.currentTimeMillis()))
+                .continueWithTask {
+                    if (regenerate && !oldToken.isNullOrBlank()) db.collection("publicVehicles").document(oldToken).delete()
+                    else com.google.android.gms.tasks.Tasks.forResult<Void>(null)
+                }
+                .continueWithTask { db.collection("publicVehicles").document(token).set(publicData) }
+                .addOnSuccessListener {
+                    selectedId = vehicle.id
+                    qrUrl = "https://parkmate-qr.web.app/v/" + token
+                    busy = false
+                    message = "Vehicle QR is ready."
+                }
+                .addOnFailureListener {
+                    busy = false
+                    message = it.localizedMessage ?: "Could not create vehicle QR."
+                }
+        }
+        val selected = vehicles.firstOrNull { it.id == selectedId }
+        val bitmap = remember(qrUrl) {
+            qrUrl?.let { value ->
+                runCatching {
+                    val matrix = MultiFormatWriter().encode(value, BarcodeFormat.QR_CODE, 640, 640, mapOf(EncodeHintType.MARGIN to 1))
+                    Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888).also { image ->
+                        for (x in 0 until 640) for (y in 0 until 640) {
+                            image.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                        }
+                    }
+                }.getOrNull()
+            }
+        }
+
+        val stickerBitmap = remember(bitmap, selectedId, vehicles) {
+            bitmap?.let { qr ->
+                runCatching {
+                    val output = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
+                    val canvas = android.graphics.Canvas(output)
+                    canvas.drawColor(android.graphics.Color.WHITE)
+                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.rgb(9, 19, 31)
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                    }
+                    paint.textSize = 62f
+                    canvas.drawText("PARKMATE", 500f, 82f, paint)
+                    paint.textSize = 38f
+                    canvas.drawText((selected?.getString("registration") ?: "Vehicle").take(24), 500f, 142f, paint)
+                    canvas.drawBitmap(qr, null, android.graphics.Rect(170, 180, 830, 840), null)
+                    paint.textSize = 32f
+                    paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+                    canvas.drawText("SCAN FOR PARKING CONTACT", 500f, 905f, paint)
+                    paint.textSize = 24f
+                    canvas.drawText("Keep this sticker visible on your vehicle", 500f, 950f, paint)
+                    output
+                }.getOrNull()
+            }
+        }
+        fun saveOrShareSticker(share: Boolean) {
+            val image = stickerBitmap ?: return
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "ParkMate-${(selected?.getString("registration") ?: "QR").replace(" ", "-")}.png")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ParkMate")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            if (uri == null) { message = "Could not save sticker. Please try again."; return }
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { stream ->
+                    if (!image.compress(Bitmap.CompressFormat.PNG, 100, stream)) error("Image encoding failed")
+                } ?: error("Could not open image destination")
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                context.contentResolver.update(uri, values, null, null)
+                if (share) {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "image/png"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(send, "Share ParkMate sticker"))
+                } else message = "Printable sticker saved in Gallery > Pictures > ParkMate."
+            } catch (error: Exception) {
+                context.contentResolver.delete(uri, null, null)
+                message = error.localizedMessage ?: "Could not export sticker."
+            }
+        }
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.padding(top = 20.dp)) {
+                Text("PARKMATE QR STUDIO", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                Text("Your parking QR", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Generate a native QR sticker for visitors. The public scan page opens in their phone browser.", color = Muted, fontSize = 12.sp)
+            }
+            if (user == null) {
+                CardBlock { SectionTitle("Sign in required", "Sign in from Parking to manage your QR codes.") }
+            } else {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    if (vehicles.isEmpty()) item { CardBlock { SectionTitle("No vehicles yet", "Add a vehicle in My Garage first.") } }
+                    items(vehicles, key = { it.id }) { vehicle ->
+                        val active = !vehicle.getString("qrToken").isNullOrBlank() && vehicle.getBoolean("qrDisabled") != true
+                        CardBlock {
+                            Text(vehicle.getString("registration") ?: "Vehicle", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(vehicle.getString("makeModel") ?: vehicle.getString("type") ?: "Vehicle", color = Muted, fontSize = 12.sp)
+                            Button(onClick = { prepareQr(vehicle) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                                Text(if (active) "View QR" else "Generate QR")
+                            }
+                            if (selectedId == vehicle.id) OutlinedButton(onClick = { prepareQr(vehicle, true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text("Regenerate QR (old sticker stops working)")
+                            }
+                            if (active) OutlinedButton(onClick = { disableQr(vehicle) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFA5A5))) {
+                                Text("Disable QR")
+                            }
+                        }
+                    }
+                    if (selected != null && bitmap != null && stickerBitmap != null) item {
+                        CardBlock {
+                            SectionTitle("Printable QR sticker", selected.getString("registration") ?: "Vehicle QR")
+                            Image(bitmap = stickerBitmap.asImageBitmap(), contentDescription = "Printable ParkMate vehicle QR sticker", modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Color.White))
+                            Button(onClick = { saveOrShareSticker(false) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                                Text("Save printable sticker to Gallery")
+                            }
+                            OutlinedButton(onClick = { saveOrShareSticker(true) }, modifier = Modifier.fillMaxWidth()) { Text("Share sticker image") }
+                            OutlinedButton(onClick = {
+                                val image = stickerBitmap
+                                if (image == null) message = "Sticker image is not ready."
+                                else runCatching { PrintHelper(context).apply { scaleMode = PrintHelper.SCALE_MODE_FIT }.printBitmap("ParkMate-sticker", image) }
+                                    .onFailure { message = it.localizedMessage ?: "Could not open the print service." }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Print sticker") }
+                            OutlinedButton(onClick = {
+                                val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, qrUrl) }
+                                startActivity(Intent.createChooser(share, "Share ParkMate QR link"))
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Share QR link") }
+                            OutlinedButton(onClick = {
+                                qrUrl?.let { url -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                    .onFailure { message = it.localizedMessage ?: "Could not open the public QR page." } }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Preview public QR page") }
+                        }
+                    }
+                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
+                }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun NativeGarageScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        val context = LocalContext.current
+        var user by remember { mutableStateOf(auth.currentUser) }
+        var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var registration by remember { mutableStateOf("") }
+        var makeModel by remember { mutableStateOf("") }
+        var displayName by remember { mutableStateOf("") }
+        var color by remember { mutableStateOf("") }
+        var notes by remember { mutableStateOf("") }
+        var contactPhone by remember { mutableStateOf("") }
+        var showCall by remember { mutableStateOf(false) }
+        var showSms by remember { mutableStateOf(false) }
+        var showWhatsApp by remember { mutableStateOf(false) }
+        var type by remember { mutableStateOf("Car") }
+        var editingId by remember { mutableStateOf<String?>(null) }
+        var showForm by remember { mutableStateOf(false) }
+        var busy by remember { mutableStateOf(false) }
+        var message by remember { mutableStateOf("") }
+        var typeMenu by remember { mutableStateOf(false) }
+        var pendingLocationVehicleId by remember { mutableStateOf<String?>(null) }
+
+        fun captureCurrentLocation(vehicleId: String) {
+            val current = user ?: run { message = "Sign in to save a parking location."; return }
+            val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!fineGranted && !coarseGranted) { message = "Location permission is required."; return }
+            busy = true
+            message = "Getting your current location…"
+            try {
+                LocationServices.getFusedLocationProviderClient(context)
+                    .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                    .addOnSuccessListener { location ->
+                        if (location == null) {
+                            busy = false
+                            message = "Could not determine your location. Turn on GPS and try again."
+                        } else {
+                            val record = hashMapOf<String, Any>(
+                                "latitude" to location.latitude,
+                                "longitude" to location.longitude,
+                                "accuracy" to location.accuracy.toDouble(),
+                                "createdAt" to System.currentTimeMillis()
+                            )
+                            db.collection("users").document(current.uid).collection("vehicles")
+                                .document(vehicleId).collection("parkingHistory").add(record)
+                                .addOnSuccessListener { busy = false; message = "Current parking location saved securely." }
+                                .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not save parking location." }
+                        }
+                    }
+                    .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Location request failed." }
+            } catch (_: SecurityException) {
+                busy = false
+                message = "Location permission is required. Please allow it and try again."
+            }
+        }
+        val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+            val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            val target = pendingLocationVehicleId
+            pendingLocationVehicleId = null
+            if (granted && target != null) captureCurrentLocation(target)
+            else message = "Location permission was denied. Allow location access to save your parking spot."
+        }
+
+        DisposableEffect(auth) {
+            val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+        DisposableEffect(user?.uid) {
+            val current = user
+            if (current == null) onDispose { }
+            else {
+                val registrationListener = db.collection("users").document(current.uid).collection("vehicles")
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
+                        else vehicles = snapshot?.documents.orEmpty()
+                    }
+                onDispose { registrationListener.remove() }
+            }
+        }
+
+        fun resetForm() {
+            registration = ""; makeModel = ""; displayName = ""; color = ""; notes = ""; contactPhone = ""
+            showCall = false; showSms = false; showWhatsApp = false
+            type = "Car"; editingId = null; showForm = false
+        }
+
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("MY GARAGE", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                    Text("Your vehicles", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Manage the vehicles linked to your ParkMate account.", color = Muted, fontSize = 12.sp)
+                }
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Lime), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Ink)
+                }
+            }
+            if (user == null) {
+                CardBlock {
+                    SectionTitle("Sign in required", "Sign in from the Parking tab to manage your vehicles.")
+                }
+            } else {
+                Button(onClick = { resetForm(); showForm = true }, modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                    Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Add vehicle", fontWeight = FontWeight.Bold)
+                }
+                if (showForm) {
+                    CardBlock {
+                        SectionTitle(if (editingId == null) "Add a vehicle" else "Edit vehicle", "Details are saved securely to your ParkMate account.")
+                        OutlinedTextField(registration, { registration = it }, label = { Text("Registration number *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                        OutlinedTextField(makeModel, { makeModel = it }, label = { Text("Make and model *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                        OutlinedTextField(displayName, { displayName = it }, label = { Text("Display name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                        OutlinedTextField(color, { color = it }, label = { Text("Vehicle colour") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                        ExposedDropdownMenuBox(expanded = typeMenu, onExpandedChange = { typeMenu = !typeMenu }) {
+                            OutlinedTextField(type, {}, readOnly = true, label = { Text("Vehicle type") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(typeMenu) }, modifier = Modifier.fillMaxWidth().menuAnchor(), colors = fieldColors())
+                            ExposedDropdownMenu(expanded = typeMenu, onDismissRequest = { typeMenu = false }) {
+                                listOf("Car", "Bike", "Scooter", "Other").forEach { item ->
+                                    DropdownMenuItem(text = { Text(item) }, onClick = { type = item; typeMenu = false })
+                                }
+                            }
+                        }
+                        OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2, colors = fieldColors())
+                        OutlinedTextField(contactPhone, { contactPhone = it }, label = { Text("Contact phone (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                        Text("Public QR contact permissions", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Allow calls", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = showCall, onCheckedChange = { showCall = it })
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Allow SMS", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = showSms, onCheckedChange = { showSms = it })
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Allow WhatsApp", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = showWhatsApp, onCheckedChange = { showWhatsApp = it })
+                        }
+                        Button(onClick = {
+                            val current = user ?: return@Button
+                            if (registration.isBlank() || makeModel.isBlank()) { message = "Registration number and make/model are required."; return@Button }
+                            busy = true
+                            val data = hashMapOf<String, Any>(
+                                "registration" to registration.trim().uppercase(), "type" to type,
+                                "makeModel" to makeModel.trim(), "displayName" to displayName.trim(),
+                                "color" to color.trim(), "notes" to notes.trim(), "contactPhone" to contactPhone.trim(),
+                                "showCall" to showCall, "showSms" to showSms, "showWhatsApp" to showWhatsApp,
+                                "shareContact" to (showCall || showSms || showWhatsApp), "updatedAt" to System.currentTimeMillis()
+                            )
+                            val collection = db.collection("users").document(current.uid).collection("vehicles")
+                            val wasEditing = editingId != null
+                            if (!wasEditing) {
+                                data["createdAt"] = System.currentTimeMillis()
+                                collection.add(data)
+                                    .addOnSuccessListener { busy = false; message = "Vehicle added."; resetForm() }
+                                    .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not add vehicle." }
+                            } else {
+                                val currentVehicleId = editingId!!
+                                val existingVehicle = vehicles.firstOrNull { it.id == currentVehicleId }
+                                val activeToken = existingVehicle?.getString("qrToken")
+                                    ?.takeIf { it.isNotBlank() && existingVehicle.getBoolean("qrDisabled") != true }
+                                collection.document(currentVehicleId).update(data)
+                                    .continueWithTask {
+                                        if (activeToken.isNullOrBlank()) com.google.android.gms.tasks.Tasks.forResult<Void>(null)
+                                        else {
+                                            val publicData = hashMapOf<String, Any>(
+                                                "vehicleId" to currentVehicleId,
+                                                "registration" to registration.trim().uppercase(),
+                                                "type" to type,
+                                                "makeModel" to makeModel.trim(),
+                                                "color" to color.trim(),
+                                                "showCall" to showCall,
+                                                "showSms" to showSms,
+                                                "showWhatsApp" to showWhatsApp,
+                                                "updatedAt" to System.currentTimeMillis()
+                                            )
+                                            if ((showCall || showSms || showWhatsApp) && contactPhone.isNotBlank()) {
+                                                publicData["contactPhone"] = contactPhone.trim()
+                                            }
+                                            db.collection("publicVehicles").document(activeToken).set(publicData)
+                                        }
+                                    }
+                                    .addOnSuccessListener { busy = false; message = "Vehicle updated."; resetForm() }
+                                    .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not update vehicle." }
+                            }
+                        }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                            Text(if (busy) "Saving…" else "Save vehicle", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(onClick = { resetForm() }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+                    }
+                }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    if (vehicles.isEmpty()) item {
+                        CardBlock {
+                            Text("Your garage is empty", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Add your first car, bike or scooter to get started.", color = Muted, fontSize = 13.sp)
+                        }
+                    }
+                    items(vehicles, key = { it.id }) { vehicle ->
+                        CardBlock {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(vehicle.getString("registration") ?: "Vehicle", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text(listOfNotNull(vehicle.getString("makeModel"), vehicle.getString("type"), vehicle.getString("color")).filter { it.isNotBlank() }.joinToString(" • "), color = Muted, fontSize = 12.sp)
+                                    vehicle.getString("displayName")?.takeIf { it.isNotBlank() }?.let { Text(it, color = Mint, fontSize = 11.sp) }
+                                }
+                                IconButton(onClick = {
+                                    registration = vehicle.getString("registration") ?: ""
+                                    makeModel = vehicle.getString("makeModel") ?: ""
+                                    displayName = vehicle.getString("displayName") ?: ""
+                                    color = vehicle.getString("color") ?: ""
+                                    notes = vehicle.getString("notes") ?: ""
+                                    contactPhone = vehicle.getString("contactPhone") ?: ""
+                                    showCall = vehicle.getBoolean("showCall") ?: vehicle.getBoolean("shareContact") ?: false
+                                    showSms = vehicle.getBoolean("showSms") ?: vehicle.getBoolean("shareContact") ?: false
+                                    showWhatsApp = vehicle.getBoolean("showWhatsApp") ?: vehicle.getBoolean("shareContact") ?: false
+                                    type = vehicle.getString("type") ?: "Car"
+                                    editingId = vehicle.id; showForm = true
+                                }) { Icon(Icons.Default.Edit, contentDescription = "Edit vehicle", tint = Mint) }
+                                IconButton(onClick = {
+                                    val fineGranted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                    val coarseGranted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                    if (fineGranted || coarseGranted) captureCurrentLocation(vehicle.id)
+                                    else {
+                                        pendingLocationVehicleId = vehicle.id
+                                        locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                    }
+                                }) { Icon(Icons.Default.LocationOn, contentDescription = "Save current parking location", tint = Mint) }
+                                IconButton(onClick = {
+                                    val current = user ?: return@IconButton
+                                    val token = vehicle.getString("qrToken")
+                                    val removePublicQr = if (!token.isNullOrBlank()) db.collection("publicVehicles").document(token).delete()
+                                        else com.google.android.gms.tasks.Tasks.forResult<Void>(null)
+                                    removePublicQr.continueWithTask {
+                                        db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id).delete()
+                                    }.addOnSuccessListener { message = "Vehicle and its public QR were deleted." }
+                                        .addOnFailureListener { message = it.localizedMessage ?: "Could not delete vehicle." }
+                                }) { Icon(Icons.Default.Delete, contentDescription = "Delete vehicle", tint = Color(0xFFFFA5A5)) }
+                            }
+                        }
+                    }
+                }
+                if (message.isNotBlank()) Text(message, color = Muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun CompanionScreen() {
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         var user by remember { mutableStateOf(auth.currentUser) }
         var email by remember { mutableStateOf("") }
         var password by remember { mutableStateOf("") }
+        var isSignUp by remember { mutableStateOf(false) }
         var vehicles by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
         var selectedVehicle by remember { mutableStateOf<Pair<String, String>?>(null) }
         var devices by remember { mutableStateOf<List<BluetoothDevice>>(emptyList()) }
         var selectedDevice by remember { mutableStateOf<BluetoothDevice?>(null) }
-        var message by remember { mutableStateOf("Sign in with the same ParkMate account you use on the website.") }
+        var message by remember { mutableStateOf("Sign in to your ParkMate account.") }
         var monitoring by remember { mutableStateOf(getSharedPreferences("parkmate_monitor", MODE_PRIVATE).getBoolean("monitoring", false)) }
         var showDevices by remember { mutableStateOf(false) }
+        var vehicleMenu by remember { mutableStateOf(false) }
+        var busy by remember { mutableStateOf(false) }
 
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { firebaseAuth -> user = firebaseAuth.currentUser }
@@ -70,7 +1069,7 @@ class MainActivity : ComponentActivity() {
                 try {
                     devices = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.toList().orEmpty()
                     showDevices = true
-                    message = if (devices.isEmpty()) "No paired Bluetooth devices found. Pair your car audio system in Android Settings first." else "Select your car Bluetooth device."
+                    message = if (devices.isEmpty()) "No paired Bluetooth devices found. Pair your car audio system in Android Settings first." else "Choose your car Bluetooth device."
                 } catch (_: SecurityException) { message = "Bluetooth permission is required to list paired devices." }
             } else message = "Bluetooth, location and notification permissions are needed for automatic parking capture."
         }
@@ -85,7 +1084,7 @@ class MainActivity : ComponentActivity() {
                         vehicles = snapshot?.documents?.map { doc ->
                             val registration = doc.getString("registration") ?: "Vehicle"
                             val label = listOf(registration, doc.getString("displayName"), doc.getString("makeModel"))
-                                .filterNotNull().filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                                .filterNotNull().filter { it.isNotBlank() }.distinct().joinToString("  •  ")
                             doc.id to label
                         }.orEmpty()
                         if (selectedVehicle == null) selectedVehicle = vehicles.firstOrNull()
@@ -94,96 +1093,256 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        MaterialTheme {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("ParkMate Companion", style = MaterialTheme.typography.headlineMedium)
-                    Text("Bluetooth disconnect → GPS parking save", style = MaterialTheme.typography.bodyMedium)
-                    if (user == null) {
-                        OutlinedTextField(email, { email = it }, label = { Text("ParkMate account email") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                        Button(onClick = {
-                            if (email.isBlank() || password.isBlank()) { message = "Enter your email and password."; return@Button }
-                            auth.signInWithEmailAndPassword(email.trim(), password)
-                                .addOnSuccessListener { user = it.user; message = "Signed in. Choose your vehicle and Bluetooth device." }
-                                .addOnFailureListener { message = it.localizedMessage ?: "Sign-in failed." }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
-                    } else {
-                        Text("Signed in: ${user?.email ?: "ParkMate user"}")
-                        if (monitoring) {
-                            Text("Bluetooth monitoring is active. Parking location saves when your selected device disconnects.", style = MaterialTheme.typography.bodyMedium)
-                        }
-                        Text("Choose the vehicle whose parking history should be updated.")
-                        var vehicleMenu by remember { mutableStateOf(false) }
-                        Box {
-                            OutlinedButton(onClick = { vehicleMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                                Text(selectedVehicle?.second ?: "Select vehicle")
-                            }
-                            DropdownMenu(expanded = vehicleMenu, onDismissRequest = { vehicleMenu = false }) {
-                                vehicles.forEach { vehicle ->
-                                    DropdownMenuItem(text = { Text(vehicle.second) }, onClick = { selectedVehicle = vehicle; vehicleMenu = false })
-                                }
-                            }
-                        }
-                        OutlinedButton(onClick = {
-                            val missing = permissions.filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
-                            if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
-                            else {
-                                try {
-                                    devices = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.toList().orEmpty()
-                                    showDevices = true
-                                } catch (_: SecurityException) { message = "Bluetooth permission was denied." }
-                            }
-                        }, modifier = Modifier.fillMaxWidth()) { Text(selectedDevice?.name ?: "Choose paired car Bluetooth") }
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Lime), contentAlignment = Alignment.Center) {
+                    Text("P", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("ParkMate", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text("SMART PARKING COMPANION", fontSize = 10.sp, letterSpacing = 1.8.sp, color = Mint, fontWeight = FontWeight.Bold)
+                }
+                Box(Modifier.clip(CircleShape).background(if (monitoring) Color(0xFF234B3C) else PanelSoft).padding(horizontal = 11.dp, vertical = 7.dp)) {
+                    Text(if (monitoring) "● ARMED" else "● READY", color = if (monitoring) Lime else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
 
-                        if (showDevices) {
-                            LazyColumn(Modifier.heightIn(max = 180.dp)) {
-                                items(devices) { device ->
-                                    TextButton(onClick = { selectedDevice = device; showDevices = false }) {
-                                        Text(device.name ?: "Bluetooth device")
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 18.dp)
+            ) {
+                item {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF263F55), Color(0xFF172B3E), Color(0xFF183D3C)))).padding(22.dp)) {
+                        Text("YOUR PARKING, SIMPLIFIED", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(10.dp))
+                        Text("Come back to your car.\nNot the parking hunt.", color = Color.White, fontSize = 27.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Automatically save your parking spot when your car Bluetooth disconnects.", color = Color(0xFFD0DCE7), fontSize = 13.sp, lineHeight = 19.sp)
+                        Spacer(Modifier.height(18.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.LocationOn, contentDescription = null, tint = Lime)
+                            Text("  GPS capture • Private by design", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricCard(Modifier.weight(1f), "YOUR VEHICLES", vehicles.size.toString(), Icons.Default.DirectionsCar)
+                        MetricCard(Modifier.weight(1f), "MONITORING", if (monitoring) "ARMED" else "OFF", Icons.Default.Bluetooth)
+                    }
+                }
+
+                if (user == null) {
+                    item {
+                        CardBlock {
+                            SectionTitle(if (isSignUp) "Create your account" else "Welcome back", if (isSignUp) "Create a ParkMate account to connect your vehicle." else "Sign in to connect your vehicle")
+                            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                onClick = {
+                                    if (email.isBlank() || password.isBlank()) { message = "Enter your email and password."; return@Button }
+                                    busy = true
+                                    val authTask = if (isSignUp) auth.createUserWithEmailAndPassword(email.trim(), password)
+                                        else auth.signInWithEmailAndPassword(email.trim(), password)
+                                    authTask
+                                        .addOnSuccessListener { user = it.user; message = if (isSignUp) "Account created. Add your vehicle to get started." else "Signed in. Choose your vehicle and Bluetooth device."; busy = false }
+                                        .addOnFailureListener { message = it.localizedMessage ?: if (isSignUp) "Account creation failed." else "Sign-in failed."; busy = false }
+                                },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(15.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
+                            ) { Text(if (busy) "Please wait…" else if (isSignUp) "Create account" else "Sign in securely", fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = { isSignUp = !isSignUp; message = if (isSignUp) "Create a new ParkMate account." else "Sign in to your existing account." }) {
+                                Text(if (isSignUp) "Already have an account? Sign in" else "New to ParkMate? Create account", color = Mint)
+                            }
+                        }
+                    }
+                } else {
+                    item {
+                        CardBlock {
+                            SectionTitle("Connected account", user?.email ?: "ParkMate user")
+                            Text("Select your vehicle and paired car Bluetooth once. Keep automatic parking armed; when the car connects, ParkMate starts watching and saves GPS only after that car disconnects.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                            Spacer(Modifier.height(14.dp))
+                            ExposedDropdownMenuBox(expanded = vehicleMenu, onExpandedChange = { vehicleMenu = !vehicleMenu }) {
+                                OutlinedTextField(
+                                    value = selectedVehicle?.second ?: "Select a vehicle",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Your vehicle") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = vehicleMenu) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                                    colors = fieldColors()
+                                )
+                                ExposedDropdownMenu(expanded = vehicleMenu, onDismissRequest = { vehicleMenu = false }) {
+                                    vehicles.forEach { vehicle ->
+                                        DropdownMenuItem(text = { Text(vehicle.second) }, onClick = { selectedVehicle = vehicle; vehicleMenu = false })
                                     }
                                 }
                             }
-                        }
-                        Button(
-                            enabled = !monitoring && selectedVehicle != null && selectedDevice != null,
-                            onClick = {
-                                val serviceIntent = Intent(this@MainActivity, BluetoothMonitorService::class.java).apply {
-                                    putExtra(BluetoothMonitorService.EXTRA_UID, user!!.uid)
-                                    putExtra(BluetoothMonitorService.EXTRA_VEHICLE_ID, selectedVehicle!!.first)
-                                    putExtra(BluetoothMonitorService.EXTRA_DEVICE_ADDRESS, selectedDevice!!.address)
-                                    putExtra(BluetoothMonitorService.EXTRA_DEVICE_NAME, selectedDevice!!.name ?: "Car Bluetooth")
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val missing = permissions.filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
+                                    if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
+                                    else try {
+                                        devices = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.toList().orEmpty()
+                                        showDevices = true
+                                        message = if (devices.isEmpty()) "Pair your car Bluetooth in Android Settings first." else "Select the paired car device below."
+                                    } catch (_: SecurityException) { message = "Bluetooth permission was denied." }
+                                },
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Mint)
+                            ) {
+                                Icon(Icons.Default.Bluetooth, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(selectedDevice?.name ?: "Choose car Bluetooth")
+                            }
+                            AnimatedVisibility(showDevices, enter = fadeIn() + slideInVertically(), exit = fadeOut()) {
+                                Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0D1A29)).padding(8.dp)) {
+                                    if (devices.isEmpty()) Text("No paired devices found.", color = Muted, modifier = Modifier.padding(12.dp))
+                                    devices.forEach { device ->
+                                        TextButton(onClick = { selectedDevice = device; showDevices = false }, modifier = Modifier.fillMaxWidth()) {
+                                            Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Mint)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(device.name ?: "Bluetooth device", color = Color.White)
+                                        }
+                                    }
                                 }
-                                ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
-                                monitoring = true
-                                message = "Monitoring started. Keep the ongoing ParkMate notification enabled."
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                enabled = !monitoring && selectedVehicle != null && selectedDevice != null,
+                                onClick = {
+                                    val serviceIntent = Intent(this@MainActivity, BluetoothMonitorService::class.java).apply {
+                                        putExtra(BluetoothMonitorService.EXTRA_UID, user!!.uid)
+                                        putExtra(BluetoothMonitorService.EXTRA_VEHICLE_ID, selectedVehicle!!.first)
+                                        putExtra(BluetoothMonitorService.EXTRA_DEVICE_ADDRESS, selectedDevice!!.address)
+                                        putExtra(BluetoothMonitorService.EXTRA_DEVICE_NAME, selectedDevice!!.name ?: "Car Bluetooth")
+                                    }
+                                    ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
+                                    monitoring = true
+                                    message = "Automatic parking is armed. When your selected car connects, monitoring becomes active; its disconnect triggers a GPS save. Keep the ParkMate notification enabled."
+                                },
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(15.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Enable automatic parking", fontWeight = FontWeight.Bold)
+                            }
+                            AnimatedVisibility(monitoring) {
+                                OutlinedButton(
+                                    onClick = {
+                                        startService(Intent(this@MainActivity, BluetoothMonitorService::class.java).putExtra(BluetoothMonitorService.EXTRA_STOP, true))
+                                        monitoring = false
+                                        message = "Bluetooth monitoring stopped."
+                                    },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFA5A5))
+                                ) {
+                                    Icon(Icons.Default.Stop, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Stop monitoring")
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        OutlinedButton(
+                            onClick = {
+                                startService(Intent(this@MainActivity, BluetoothMonitorService::class.java).putExtra(BluetoothMonitorService.EXTRA_STOP, true))
+                                auth.signOut()
+                                user = null
+                                monitoring = false
+                                selectedVehicle = null
+                                selectedDevice = null
+                                devices = emptyList()
+                                showDevices = false
+                                message = "Signed out. Monitoring stopped."
                             },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Start Bluetooth monitoring") }
-                        OutlinedButton(onClick = {
-                            stopService(Intent(this@MainActivity, BluetoothMonitorService::class.java))
-                            monitoring = false
-                            message = "Bluetooth monitoring stopped."
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Stop monitoring") }
-                        TextButton(onClick = {
-                            stopService(Intent(this@MainActivity, BluetoothMonitorService::class.java))
-                            auth.signOut()
-                            user = null
-                            monitoring = false
-                            selectedVehicle = null
-                            selectedDevice = null
-                            devices = emptyList()
-                            showDevices = false
-                            message = "Signed out. Bluetooth monitoring has been stopped."
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Muted)
+                        ) {
+                            Icon(Icons.Default.Logout, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Sign out")
+                        }
                     }
-                    Card(Modifier.fillMaxWidth()) {
-                        Text(message, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+
+                item {
+                    CardBlock {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Default.Security, contentDescription = null, tint = Mint, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Privacy comes first", color = Color.White, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(4.dp))
+                                Text("ParkMate saves a location only after the selected car Bluetooth disconnects. It does not continuously track your location.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                            }
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text("Location is saved only after the selected Bluetooth device disconnects. No continuous GPS tracking.", style = MaterialTheme.typography.labelSmall)
+                }
+                item {
+                    Text(message, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).padding(14.dp))
+                    Text("PARKMATE QR  •  SMARTER PARKING", color = Color(0xFF60748A), fontSize = 9.sp, letterSpacing = 1.4.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
     }
+
+    @Composable
+    private fun MetricCard(modifier: Modifier, label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+        Card(modifier = modifier.animateContentSize(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(15.dp)) {
+                Icon(icon, contentDescription = null, tint = Mint, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.height(12.dp))
+                Text(value, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text(label, color = Muted, fontSize = 9.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
+    @Composable
+    private fun CardBlock(content: @Composable ColumnScope.() -> Unit) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel).padding(18.dp).animateContentSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content
+        )
+    }
+
+    @Composable
+    private fun SectionTitle(title: String, subtitle: String) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = Muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+
+    @Composable
+    private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Lime,
+        unfocusedBorderColor = Color(0xFF3A4D61),
+        focusedLabelColor = Lime,
+        unfocusedLabelColor = Muted,
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        cursorColor = Lime
+    )
+
+
 }

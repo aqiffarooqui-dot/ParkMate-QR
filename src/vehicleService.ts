@@ -150,3 +150,11 @@ export function subscribeParkingHistory(uid: string, vehicleId: string, callback
     callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as ParkingLocation))
   }, onError)
 }
+
+export async function submitHighLevelAlert(token: string) {
+  await addDoc(reportsCollection(token), {
+    category: 'HIGH_LEVEL_ALERT',
+    message: 'A visitor has requested urgent attention. Please check your vehicle immediately.',
+    createdAt: Date.now(),
+  })
+}
