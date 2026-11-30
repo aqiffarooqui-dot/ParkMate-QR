@@ -16,6 +16,8 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -158,7 +160,7 @@ class BluetoothMonitorService : Service() {
         }
     }
 
-    private fun captureAndSaveLocation() {
+    private fun captureAndSaveLocation(attempt: Int = 0) {
         if (!serviceActive || captureInProgress) return
         val authenticatedUid = FirebaseAuth.getInstance().currentUser?.uid
         if (authenticatedUid.isNullOrBlank() || authenticatedUid != uid) {
@@ -185,8 +187,16 @@ class BluetoothMonitorService : Service() {
                         return@addOnSuccessListener
                     }
                     if (location == null) {
-                        captureInProgress = false
-                        updateNotification("Could not get GPS fix. Keep Location enabled and try again.")
+                        if (attempt < 2) {
+                            updateNotification("GPS fix not ready. Retrying parking capture (${attempt + 2}/3)…")
+                            Handler(Looper.getMainLooper()).postDelayed({
+                                captureInProgress = false
+                                captureAndSaveLocation(attempt + 1)
+                            }, 5_000L)
+                        } else {
+                            captureInProgress = false
+                            updateNotification("Could not get GPS fix after 3 attempts. Keep Location enabled and check GPS.")
+                        }
                         return@addOnSuccessListener
                     }
                     val currentUid = uid ?: return@addOnSuccessListener
@@ -211,8 +221,16 @@ class BluetoothMonitorService : Service() {
                         }
                 }
                 .addOnFailureListener {
-                    captureInProgress = false
-                    if (serviceActive) updateNotification("GPS request failed. Check Location permission and settings.")
+                    if (serviceActive && attempt < 2) {
+                        updateNotification("GPS request failed. Retrying parking capture (${attempt + 2}/3)…")
+                        Handler(Looper.getMainLooper()).postDelayed({
+                            captureInProgress = false
+                            captureAndSaveLocation(attempt + 1)
+                        }, 5_000L)
+                    } else {
+                        captureInProgress = false
+                        if (serviceActive) updateNotification("GPS request failed after 3 attempts. Check Location permission and settings.")
+                    }
                 }
         } catch (_: SecurityException) {
             captureInProgress = false
