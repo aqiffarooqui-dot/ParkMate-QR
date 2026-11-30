@@ -843,7 +843,7 @@ class MainActivity : ComponentActivity() {
             }
             if (user == null) {
                 CardBlock {
-                    SectionTitle("Sign in required", "Sign in from the Parking tab to manage your vehicles.")
+                    SectionTitle("Sign in required", "Sign in from the Home tab to manage your vehicles.")
                 }
             } else {
                 Button(onClick = { resetForm(); showForm = true }, modifier = Modifier.fillMaxWidth().height(50.dp),
