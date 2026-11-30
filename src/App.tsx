@@ -5,7 +5,7 @@ import './sticker.css'
 import { auth, db } from './firebase'
 import { doc, getDoc } from 'firebase/firestore'
 import AdminPanel from './AdminPanel'
-import { addVehicle, createVehicleQR, disableVehicleQR, editVehicle, regenerateVehicleQR, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
+import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, regenerateVehicleQR, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const ADMIN_UID = 'TNgeP3B7iJf3NevBAGVBXyy8igg1'
@@ -286,6 +286,17 @@ export default function App() {
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 })
   }
 
+  async function deleteSavedParkingLocation(vehicle: Vehicle, location: ParkingLocation) {
+    if (!user || !window.confirm('Delete this saved parking location? This cannot be undone.')) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      await deleteParkingLocation(user.uid, vehicle.id, location.id)
+      setNotice('Saved parking location deleted.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not delete saved parking location.')
+    } finally { setBusy(false) }
+  }
+
   async function deleteVehicle(vehicle: Vehicle) {
     if (!user || !window.confirm('Delete this vehicle record and deactivate its QR?')) return
     try { await removeVehicle(user.uid, vehicle.id, vehicle.qrToken); setNotice('Vehicle and its QR deleted.') }
@@ -360,7 +371,7 @@ export default function App() {
           <section className="parking-location-panel">
             <div className="parking-location-heading"><div><b>Parking location</b><small>Private to your account · never shown on QR</small></div><span>📍</span></div>
             <button className="secondary compact parking-save-button" disabled={busy} onClick={() => captureParkingLocation(v)}>{busy ? 'Please wait…' : '◎ Save current location'}</button>
-            {(parkingHistory[v.id] ?? []).length === 0 ? <p className="parking-empty">No saved parking locations yet.</p> : <div className="parking-history-list">{(parkingHistory[v.id] ?? []).map((item, index) => <div className="parking-history-item" key={item.id}><div><strong>{index === 0 ? 'Latest location' : 'Saved location'}</strong><small>{new Date(item.createdAt).toLocaleString()} · GPS accuracy ±{item.accuracy} m</small><small>{item.latitude.toFixed(6)}, {item.longitude.toFixed(6)}</small></div><a href={`https://www.google.com/maps?q=${item.latitude},${item.longitude}`} target="_blank" rel="noreferrer">View map ↗</a></div>)}</div>}
+            {(parkingHistory[v.id] ?? []).length === 0 ? <p className="parking-empty">No saved parking locations yet.</p> : <div className="parking-history-list">{(parkingHistory[v.id] ?? []).map((item, index) => <div className="parking-history-item" key={item.id}><div><strong>{index === 0 ? 'Latest location' : 'Saved location'}</strong><small>{new Date(item.createdAt).toLocaleString()} · GPS accuracy ±{item.accuracy} m</small><small>{item.latitude.toFixed(6)}, {item.longitude.toFixed(6)}</small></div><div className="parking-location-actions"><a href={`https://www.google.com/maps?q=${item.latitude},${item.longitude}`} target="_blank" rel="noreferrer">View map ↗</a><button type="button" className="danger compact" disabled={busy} onClick={() => deleteSavedParkingLocation(v, item)}>Delete</button></div></div>)}</div>}
           </section>
         </article>)}</div>}
         <div className="privacy-note"><span>🔒</span><p><b>Privacy first</b><br />The visitor QR page shows only your vehicle details. Your email, phone number, private notes and live location stay hidden.</p></div>
