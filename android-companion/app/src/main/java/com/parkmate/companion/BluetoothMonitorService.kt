@@ -199,8 +199,17 @@ class BluetoothMonitorService : Service() {
                         }
                         return@addOnSuccessListener
                     }
-                    val currentUid = uid ?: return@addOnSuccessListener
-                    val currentVehicleId = vehicleId ?: run { captureInProgress = false; return@addOnSuccessListener }
+                    val currentUid = uid
+                    if (currentUid.isNullOrBlank()) {
+                        captureInProgress = false
+                        if (serviceActive) updateNotification("Monitoring account is unavailable. Open ParkMate Companion and sign in again.")
+                        return@addOnSuccessListener
+                    }
+                    val currentVehicleId = vehicleId ?: run {
+                        captureInProgress = false
+                        if (serviceActive) updateNotification("No vehicle is selected for parking capture.")
+                        return@addOnSuccessListener
+                    }
                     val data = mapOf(
                         "latitude" to location.latitude,
                         "longitude" to location.longitude,
