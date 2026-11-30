@@ -174,7 +174,7 @@ class MainActivity : ComponentActivity() {
                 }
             ) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
-                    AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen() }
+                    AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen(onNavigate = { destination -> tab = destination }) }
                     AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen() }
                     AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
                     AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
@@ -987,7 +987,7 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun CompanionScreen() {
+    private fun CompanionScreen(onNavigate: (Int) -> Unit) {
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         var user by remember { mutableStateOf(auth.currentUser) }
@@ -1078,7 +1078,12 @@ class MainActivity : ComponentActivity() {
                 contentPadding = PaddingValues(bottom = 18.dp)
             ) {
                 item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF263F55), Color(0xFF172B3E), Color(0xFF183D3C)))).padding(22.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF31495E).copy(alpha = 0.92f), Color(0xFF172B3E).copy(alpha = 0.94f), Color(0xFF183D3C).copy(alpha = 0.90f))))
+                            .padding(22.dp)
+                    ) {
                         Text("YOUR PARKING, SIMPLIFIED", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
                         Text("Come back to your car.\nNot the parking hunt.", color = Color.White, fontSize = 27.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold)
@@ -1096,6 +1101,39 @@ class MainActivity : ComponentActivity() {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MetricCard(Modifier.weight(1f), "YOUR VEHICLES", vehicles.size.toString(), Icons.Default.DirectionsCar)
                         MetricCard(Modifier.weight(1f), "MONITORING", if (monitoring) "ARMED" else "OFF", Icons.Default.Bluetooth)
+                    }
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("QUICK ACCESS", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            listOf(
+                                Triple("My Garage", 1, Icons.Default.DirectionsCar),
+                                Triple("QR Studio", 2, Icons.Default.QrCode2),
+                                Triple("History", 3, Icons.Default.History),
+                                Triple("Alerts", 4, Icons.Default.Notifications)
+                            ).forEach { (label, destination, icon) ->
+                                Surface(
+                                    onClick = { onNavigate(destination) },
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color.White.copy(alpha = 0.07f),
+                                    contentColor = Color.White,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+                                ) {
+                                    Row(
+                                        Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(icon, contentDescription = null, tint = Mint, modifier = Modifier.size(18.dp))
+                                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
