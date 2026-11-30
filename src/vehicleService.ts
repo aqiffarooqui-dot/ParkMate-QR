@@ -144,6 +144,10 @@ export async function saveParkingLocation(uid: string, vehicleId: string, locati
   await addDoc(parkingHistoryCollection(uid, vehicleId), location)
 }
 
+export async function deleteParkingLocation(uid: string, vehicleId: string, locationId: string) {
+  await deleteDoc(doc(db, 'users', uid, 'vehicles', vehicleId, 'parkingHistory', locationId))
+}
+
 export function subscribeParkingHistory(uid: string, vehicleId: string, callback: (items: ParkingLocation[]) => void, onError: (error: Error) => void) {
   const historyQuery = query(parkingHistoryCollection(uid, vehicleId), orderBy('createdAt', 'desc'), limit(10))
   return onSnapshot(historyQuery, snapshot => {
