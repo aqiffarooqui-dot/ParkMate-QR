@@ -1236,9 +1236,17 @@ class MainActivity : ComponentActivity() {
                                         putExtra(BluetoothMonitorService.EXTRA_DEVICE_ADDRESS, selectedDevice!!.address)
                                         putExtra(BluetoothMonitorService.EXTRA_DEVICE_NAME, selectedDevice!!.name ?: "Car Bluetooth")
                                     }
-                                    ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
-                                    monitoring = true
-                                    message = "Automatic parking is armed. When your selected car connects, monitoring becomes active; its disconnect triggers a GPS save. Keep the ParkMate notification enabled."
+                                    try {
+                                        ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
+                                        monitoring = true
+                                        message = "Automatic parking is armed. When your selected car connects, monitoring becomes active; its disconnect triggers a GPS save. Keep the ParkMate notification enabled."
+                                    } catch (_: SecurityException) {
+                                        monitoring = false
+                                        message = "Android blocked monitoring because a required permission is missing. Allow Bluetooth, Location and Notifications, then try again."
+                                    } catch (_: IllegalStateException) {
+                                        monitoring = false
+                                        message = "Android could not start background monitoring right now. Open ParkMate normally, keep it in the foreground, and try again."
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 shape = RoundedCornerShape(15.dp),
@@ -1248,6 +1256,12 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.width(8.dp))
                                 Text("Enable automatic parking", fontWeight = FontWeight.Bold)
                             }
+                            Text(
+                                "Note: after restarting your phone, open ParkMate and enable automatic parking again. Android does not reliably allow this location foreground service to auto-start at boot.",
+                                color = Muted,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                            )
                             AnimatedVisibility(monitoring) {
                                 OutlinedButton(
                                     onClick = {
