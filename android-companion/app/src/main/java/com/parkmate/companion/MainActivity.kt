@@ -469,7 +469,7 @@ class MainActivity : ComponentActivity() {
                 Text("Your latest Bluetooth disconnect locations, synced from your account.", color = Muted, fontSize = 12.sp)
             }
             if (user == null) {
-                CardBlock { SectionTitle("Sign in required", "Sign in from Parking to view your saved parking locations.") }
+                CardBlock { SectionTitle("Sign in required", "Sign in from the Home tab to view your saved parking locations.") }
             } else if (vehicles.isEmpty()) {
                 CardBlock { SectionTitle("No vehicles yet", "Add a vehicle in My Garage to start saving parking history.") }
             } else {
