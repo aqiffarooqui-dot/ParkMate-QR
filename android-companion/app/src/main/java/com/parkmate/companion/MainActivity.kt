@@ -369,7 +369,7 @@ class MainActivity : ComponentActivity() {
                 Text("Alerts sent by people scanning your active vehicle QR stickers.", color = Muted, fontSize = 12.sp)
             }
             if (user == null) {
-                CardBlock { SectionTitle("Sign in required", "Sign in from Parking to view your parking alerts.") }
+                CardBlock { SectionTitle("Sign in required", "Sign in from the Home tab to view your parking alerts.") }
             } else if (vehicles.none { !it.getString("qrToken").isNullOrBlank() && it.getBoolean("qrDisabled") != true }) {
                 CardBlock { SectionTitle("No active QR stickers", "Generate a vehicle QR in QR Studio to receive parking alerts from visitors.") }
             } else {
