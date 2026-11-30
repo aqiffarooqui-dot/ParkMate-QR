@@ -45,7 +45,8 @@ service cloud.firestore {
           && request.resource.data.accuracy is number
           && request.resource.data.accuracy >= 0 && request.resource.data.accuracy <= 100000
           && request.resource.data.createdAt is int;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if signedInAs(uid);
       }
     }
 
