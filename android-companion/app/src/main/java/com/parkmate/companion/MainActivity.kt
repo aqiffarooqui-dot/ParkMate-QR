@@ -88,7 +88,16 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import androidx.print.PrintHelper
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
+import android.print.PageRange
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.graphics.pdf.PdfDocument
+import android.graphics.RectF
+import java.io.FileOutputStream
 
 private const val PARKMATE_ADMIN_UID = "TNgeP3B7iJf3NevBAGVBXyy8igg1"
 
@@ -100,6 +109,65 @@ private val Mint = Color(0xFF70E1D1)
 private val Muted = Color(0xFF9BAABD)
 
 class MainActivity : ComponentActivity() {
+    private fun printStickerAtExactSize(bitmap: Bitmap) {
+        val printManager = getSystemService(Context.PRINT_SERVICE) as PrintManager
+        val attributes = PrintAttributes.Builder()
+            .setMediaSize(PrintAttributes.MediaSize("PARKMATE_3_5_IN", "ParkMate 3.5 x 3.5 inch", 3500, 3500))
+            .setResolution(PrintAttributes.Resolution("PARKMATE_300_DPI", "ParkMate 300 DPI", 300, 300))
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+            .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+            .build()
+
+        val adapter = object : PrintDocumentAdapter() {
+            override fun onLayout(
+                oldAttributes: PrintAttributes?,
+                newAttributes: PrintAttributes,
+                cancellationSignal: CancellationSignal,
+                callback: LayoutResultCallback,
+                extras: Bundle?
+            ) {
+                if (cancellationSignal.isCanceled) {
+                    callback.onLayoutCancelled()
+                    return
+                }
+                val info = PrintDocumentInfo.Builder("ParkMate-3.5-inch-sticker.pdf")
+                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                    .setPageCount(1)
+                    .build()
+                callback.onLayoutFinished(info, true)
+            }
+
+            override fun onWrite(
+                pages: Array<PageRange>,
+                destination: ParcelFileDescriptor,
+                cancellationSignal: CancellationSignal,
+                callback: WriteResultCallback
+            ) {
+                val document = PdfDocument()
+                try {
+                    if (cancellationSignal.isCanceled) {
+                        callback.onWriteCancelled()
+                        return
+                    }
+                    val page = document.startPage(
+                        PdfDocument.PageInfo.Builder(252, 252, 1).create()
+                    )
+                    page.canvas.drawBitmap(bitmap, null, RectF(0f, 0f, 252f, 252f), null)
+                    document.finishPage(page)
+                    FileOutputStream(destination.fileDescriptor).use { output ->
+                        document.writeTo(output)
+                    }
+                    callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                } catch (error: Exception) {
+                    callback.onWriteFailed(error.localizedMessage ?: "Could not create the sticker PDF.")
+                } finally {
+                    document.close()
+                }
+            }
+        }
+        printManager.print("ParkMate 3.5 x 3.5 inch sticker", adapter, attributes)
+    }
+
     private fun showForegroundUrgentAlert(registration: String, message: String, reportId: String) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -886,7 +954,7 @@ class MainActivity : ComponentActivity() {
                             OutlinedButton(onClick = {
                                 val image = stickerBitmap
                                 if (image == null) message = "Sticker image is not ready."
-                                else runCatching { PrintHelper(context).apply { scaleMode = PrintHelper.SCALE_MODE_FIT }.printBitmap("ParkMate-sticker", image) }
+                                else runCatching { printStickerAtExactSize(image) }
                                     .onFailure { message = it.localizedMessage ?: "Could not open the print service." }
                             }, modifier = Modifier.fillMaxWidth()) { Text("Print sticker") }
                             OutlinedButton(onClick = {
