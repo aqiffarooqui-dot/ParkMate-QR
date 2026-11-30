@@ -339,23 +339,46 @@ class MainActivity : ComponentActivity() {
             Scaffold(
                 containerColor = Ink,
                 bottomBar = {
-                    NavigationBar(
-                        containerColor = Color(0xE6101D2C),
-                        contentColor = Lime,
-                        tonalElevation = 10.dp
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                        shape = RoundedCornerShape(50.dp),
+                        color = Color(0xF0142235),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                        shadowElevation = 12.dp
                     ) {
-                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 },
-                            icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("Home") })
-                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 },
-                            icon = { Icon(Icons.Default.DirectionsCar, contentDescription = null) }, label = { Text("My Garage") })
-                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 },
-                            icon = { Icon(Icons.Default.QrCode2, contentDescription = null) }, label = { Text("QR Studio") })
-                        NavigationBarItem(selected = tab == 3, onClick = { tab = 3 },
-                            icon = { Icon(Icons.Default.History, contentDescription = null) }, label = { Text("History") })
-                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 },
-                            icon = { Icon(Icons.Default.Notifications, contentDescription = null) }, label = { Text("Alerts") })
-                        if (isAdmin) NavigationBarItem(selected = tab == 5, onClick = { tab = 5 },
-                            icon = { Icon(Icons.Default.Security, contentDescription = null) }, label = { Text("Admin") })
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val destinations = buildList {
+                                add(Triple(0, "Home", Icons.Default.Home))
+                                add(Triple(1, "Garage", Icons.Default.DirectionsCar))
+                                add(Triple(2, "QR", Icons.Default.QrCode2))
+                                add(Triple(3, "History", Icons.Default.History))
+                                add(Triple(4, "Alerts", Icons.Default.Notifications))
+                                if (isAdmin) add(Triple(5, "Admin", Icons.Default.Security))
+                            }
+                            destinations.forEach { (destination, label, icon) ->
+                                val selected = tab == destination
+                                Surface(
+                                    onClick = { tab = destination },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(50.dp),
+                                    color = if (selected) Lime else Color.Transparent,
+                                    contentColor = if (selected) Ink else Muted
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 9.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(icon, contentDescription = label, modifier = Modifier.size(19.dp))
+                                        Text(label, fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             ) { padding ->
@@ -933,7 +956,7 @@ class MainActivity : ComponentActivity() {
                             Text(vehicle.getString("registration") ?: "Vehicle", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Text(vehicle.getString("makeModel") ?: vehicle.getString("type") ?: "Vehicle", color = Muted, fontSize = 12.sp)
                             Button(onClick = { prepareQr(vehicle) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
-                                Text(if (active) "View QR" else "Generate QR")
+                                Text(if (active) "View QR" else if (!vehicle.getString("qrToken").isNullOrBlank()) "Enable QR" else "Generate QR")
                             }
                             if (selectedId == vehicle.id) OutlinedButton(onClick = { prepareQr(vehicle, true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                                 Text("Regenerate QR (old sticker stops working)")
@@ -1217,6 +1240,54 @@ class MainActivity : ComponentActivity() {
                                     }.addOnSuccessListener { message = "Vehicle and its public QR were deleted." }
                                         .addOnFailureListener { message = it.localizedMessage ?: "Could not delete vehicle." }
                                 }) { Icon(Icons.Default.Delete, contentDescription = "Delete vehicle", tint = Color(0xFFFFA5A5)) }
+                            }
+                            val callVisible = vehicle.getBoolean("showCall") ?: vehicle.getBoolean("shareContact") ?: false
+                            val smsVisible = vehicle.getBoolean("showSms") ?: vehicle.getBoolean("shareContact") ?: false
+                            val whatsappVisible = vehicle.getBoolean("showWhatsApp") ?: vehicle.getBoolean("shareContact") ?: false
+                            Text("PUBLIC CONTACT VISIBILITY", color = Mint, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
+                            fun updateContactVisibility(field: String, enabled: Boolean) {
+                                val current = user ?: return
+                                val nextCall = if (field == "showCall") enabled else callVisible
+                                val nextSms = if (field == "showSms") enabled else smsVisible
+                                val nextWhatsApp = if (field == "showWhatsApp") enabled else whatsappVisible
+                                val anyContact = nextCall || nextSms || nextWhatsApp
+                                busy = true
+                                db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
+                                    .update(mapOf(field to enabled, "shareContact" to anyContact, "updatedAt" to System.currentTimeMillis()))
+                                    .addOnSuccessListener {
+                                        val token = vehicle.getString("qrToken")
+                                        if (!token.isNullOrBlank() && vehicle.getBoolean("qrDisabled") != true) {
+                                            val publicData = hashMapOf<String, Any>(
+                                                "vehicleId" to vehicle.id,
+                                                "registration" to (vehicle.getString("registration") ?: ""),
+                                                "type" to (vehicle.getString("type") ?: "Car"),
+                                                "makeModel" to (vehicle.getString("makeModel") ?: ""),
+                                                "color" to (vehicle.getString("color") ?: ""),
+                                                "showCall" to nextCall,
+                                                "showSms" to nextSms,
+                                                "showWhatsApp" to nextWhatsApp,
+                                                "updatedAt" to System.currentTimeMillis()
+                                            )
+                                            if (anyContact) vehicle.getString("contactPhone")?.takeIf { it.isNotBlank() }?.let { publicData["contactPhone"] = it }
+                                            db.collection("publicVehicles").document(token).set(publicData)
+                                                .addOnSuccessListener { busy = false; message = "Public contact visibility updated." }
+                                                .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not update public QR contact settings." }
+                                        } else {
+                                            busy = false
+                                            message = "Contact visibility saved. It will apply when you enable the QR."
+                                        }
+                                    }
+                                    .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not update contact visibility." }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Call", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                                Switch(checked = callVisible, onCheckedChange = { updateContactVisibility("showCall", it) })
+                                Text("SMS", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                                Switch(checked = smsVisible, onCheckedChange = { updateContactVisibility("showSms", it) })
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("WhatsApp", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                                Switch(checked = whatsappVisible, onCheckedChange = { updateContactVisibility("showWhatsApp", it) })
                             }
                         }
                     }
