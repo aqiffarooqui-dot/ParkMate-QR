@@ -533,6 +533,8 @@ class MainActivity : ComponentActivity() {
         var selectedVehicleId by remember { mutableStateOf<String?>(null) }
         var history by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
         var message by remember { mutableStateOf("") }
+        var pendingDeleteLocationId by remember { mutableStateOf<String?>(null) }
+        var deletingLocationId by remember { mutableStateOf<String?>(null) }
 
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
@@ -632,6 +634,15 @@ class MainActivity : ComponentActivity() {
                                     Spacer(Modifier.width(6.dp))
                                     Text("Open in Maps")
                                 }
+                                TextButton(
+                                    onClick = { pendingDeleteLocationId = record.id },
+                                    enabled = deletingLocationId == null,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFFF8A8A))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Delete saved location", color = Color(0xFFFF8A8A))
+                                }
                             } else {
                                 Text("Location coordinates are unavailable for this record.", color = Muted, fontSize = 12.sp)
                             }
@@ -640,6 +651,46 @@ class MainActivity : ComponentActivity() {
                     if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
                 }
             }
+        }
+        pendingDeleteLocationId?.let { locationId ->
+            AlertDialog(
+                onDismissRequest = { if (deletingLocationId == null) pendingDeleteLocationId = null },
+                title = { Text("Delete saved location?") },
+                text = { Text("This parking location will be permanently removed from your history.") },
+                confirmButton = {
+                    TextButton(
+                        enabled = deletingLocationId == null,
+                        onClick = {
+                            val current = user
+                            val vehicleId = selectedVehicleId
+                            if (current == null || vehicleId == null) {
+                                pendingDeleteLocationId = null
+                            } else {
+                                deletingLocationId = locationId
+                                db.collection("users").document(current.uid)
+                                    .collection("vehicles").document(vehicleId)
+                                    .collection("parkingHistory").document(locationId)
+                                    .delete()
+                                    .addOnSuccessListener {
+                                        deletingLocationId = null
+                                        pendingDeleteLocationId = null
+                                        message = "Saved parking location deleted."
+                                    }
+                                    .addOnFailureListener { error ->
+                                        deletingLocationId = null
+                                        message = error.localizedMessage ?: "Could not delete saved location."
+                                    }
+                            }
+                        }
+                    ) { Text(if (deletingLocationId != null) "Deleting…" else "Delete", color = Color(0xFFFF8A8A)) }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = deletingLocationId == null,
+                        onClick = { pendingDeleteLocationId = null }
+                    ) { Text("Cancel") }
+                }
+            )
         }
     }
 
