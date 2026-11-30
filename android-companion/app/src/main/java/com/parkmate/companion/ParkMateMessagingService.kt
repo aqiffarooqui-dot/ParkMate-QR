@@ -24,10 +24,11 @@ class ParkMateMessagingService : FirebaseMessagingService() {
         val title = message.data["title"] ?: "Urgent vehicle alert"
         val body = message.data["body"] ?: "Someone needs your immediate attention."
         val registration = message.data["registration"] ?: "Your vehicle"
-        showHighAlert(title, "$registration · $body")
+        val reportId = message.data["reportId"]
+        showHighAlert(title, "$registration · $body", reportId)
     }
 
-    private fun showHighAlert(title: String, body: String) {
+    private fun showHighAlert(title: String, body: String, reportId: String?) {
         val manager = getSystemService(NotificationManager::class.java)
         val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -51,7 +52,7 @@ class ParkMateMessagingService : FirebaseMessagingService() {
             putExtra("body", body)
         }
         val pendingIntent = PendingIntent.getActivity(
-            this, System.currentTimeMillis().toInt(), fullScreenIntent,
+            this, reportId?.hashCode() ?: System.currentTimeMillis().toInt(), fullScreenIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -68,7 +69,7 @@ class ParkMateMessagingService : FirebaseMessagingService() {
             .setContentIntent(pendingIntent)
             .apply { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) setSound(sound) }
             .build()
-        manager.notify(System.currentTimeMillis().toInt(), notification)
+        manager.notify(reportId?.hashCode() ?: System.currentTimeMillis().toInt(), notification)
     }
 
     companion object {
