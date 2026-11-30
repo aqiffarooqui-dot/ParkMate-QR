@@ -3,6 +3,9 @@ package com.parkmate.companion
 import android.Manifest
 import android.app.AlertDialog
 import android.app.NotificationManager
+import android.app.NotificationChannel
+import android.app.PendingIntent
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
@@ -77,6 +80,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.firestore.FirebaseFirestore
@@ -94,6 +98,49 @@ private val Mint = Color(0xFF70E1D1)
 private val Muted = Color(0xFF9BAABD)
 
 class MainActivity : ComponentActivity() {
+    private fun showForegroundUrgentAlert(registration: String, message: String, reportId: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        val manager = getSystemService(NotificationManager::class.java)
+        val channelId = "parkmate_high_level_alerts"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "High-level vehicle alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Urgent alerts sent by visitors scanning your ParkMate QR sticker"
+                    enableVibration(true)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
+            )
+        }
+
+        val title = "Urgent vehicle alert"
+        val body = "$registration · $message"
+        val alertIntent = Intent(this, HighAlertActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("title", title)
+            putExtra("body", body)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            this, reportId.hashCode(), alertIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setFullScreenIntent(pendingIntent, true)
+            .setContentIntent(pendingIntent)
+            .build()
+        manager.notify(reportId.hashCode(), notification)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -317,6 +364,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun NativeParkingAlertsScreen() {
+        val context = LocalContext.current
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         var user by remember { mutableStateOf(auth.currentUser) }
@@ -348,13 +396,34 @@ class MainActivity : ComponentActivity() {
             val listeners = vehicles.mapNotNull { vehicle ->
                 val token = vehicle.getString("qrToken")
                 if (token.isNullOrBlank() || vehicle.getBoolean("qrDisabled") == true || user == null) null
-                else db.collection("publicVehicles").document(token).collection("reports")
-                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                    .limit(50)
-                    .addSnapshotListener { snapshot, error ->
-                        if (error != null) message = error.localizedMessage ?: "Could not load parking alerts."
-                        else reportsByVehicle = reportsByVehicle + (vehicle.id to snapshot?.documents.orEmpty())
-                    }
+                else {
+                    var firstSnapshot = true
+                    val knownReportIds = mutableSetOf<String>()
+                    db.collection("publicVehicles").document(token).collection("reports")
+                        .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                        .limit(50)
+                        .addSnapshotListener { snapshot, error ->
+                            if (error != null) message = error.localizedMessage ?: "Could not load parking alerts."
+                            else {
+                                val docs = snapshot?.documents.orEmpty()
+                                if (firstSnapshot) {
+                                    knownReportIds.addAll(docs.map { it.id })
+                                    firstSnapshot = false
+                                } else {
+                                    docs.filter { it.id !in knownReportIds && it.getString("category") == "HIGH_LEVEL_ALERT" }
+                                        .forEach { urgent ->
+                                            showForegroundUrgentAlert(
+                                                vehicle.getString("registration") ?: "Your vehicle",
+                                                urgent.getString("message") ?: "A visitor needs your immediate attention.",
+                                                urgent.id
+                                            )
+                                        }
+                                    knownReportIds.addAll(docs.map { it.id })
+                                }
+                                reportsByVehicle = reportsByVehicle + (vehicle.id to docs)
+                            }
+                        }
+                }
             }
             onDispose { listeners.forEach { it.remove() } }
         }
