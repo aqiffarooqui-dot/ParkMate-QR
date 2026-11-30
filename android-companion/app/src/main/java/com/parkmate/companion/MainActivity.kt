@@ -184,6 +184,61 @@ class MainActivity : ComponentActivity() {
         }
         DisposableEffect(signedInUser?.uid) {
             val uid = signedInUser?.uid
+            if (uid == null) onDispose { }
+            else {
+                val reportListeners = mutableMapOf<String, com.google.firebase.firestore.ListenerRegistration>()
+                val seenReportIds = mutableMapOf<String, MutableSet<String>>()
+                val initializedTokens = mutableSetOf<String>()
+                val vehicleListener = db.collection("users").document(uid).collection("vehicles")
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) return@addSnapshotListener
+                        val activeVehicles = snapshot?.documents.orEmpty().filter {
+                            !it.getString("qrToken").isNullOrBlank() && it.getBoolean("qrDisabled") != true
+                        }
+                        val activeTokens = activeVehicles.mapNotNull { it.getString("qrToken") }.toSet()
+                        (reportListeners.keys - activeTokens).forEach { token ->
+                            reportListeners.remove(token)?.remove()
+                            seenReportIds.remove(token)
+                            initializedTokens.remove(token)
+                        }
+                        activeVehicles.forEach { vehicle ->
+                            val token = vehicle.getString("qrToken") ?: return@forEach
+                            if (reportListeners.containsKey(token)) return@forEach
+                            seenReportIds[token] = mutableSetOf()
+                            val registration = vehicle.getString("registration") ?: "Your vehicle"
+                            reportListeners[token] = db.collection("publicVehicles").document(token).collection("reports")
+                                .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                                .limit(50)
+                                .addSnapshotListener { reportSnapshot, reportError ->
+                                    if (reportError != null) return@addSnapshotListener
+                                    val reports = reportSnapshot?.documents.orEmpty()
+                                    val seen = seenReportIds[token] ?: mutableSetOf()
+                                    if (token !in initializedTokens) {
+                                        seen.addAll(reports.map { it.id })
+                                        initializedTokens.add(token)
+                                    } else {
+                                        reports.filter { it.id !in seen && it.getString("category") == "HIGH_LEVEL_ALERT" }
+                                            .forEach { report ->
+                                                showForegroundUrgentAlert(
+                                                    registration,
+                                                    report.getString("message") ?: "A visitor needs your immediate attention.",
+                                                    report.id
+                                                )
+                                            }
+                                        seen.addAll(reports.map { it.id })
+                                    }
+                                    seenReportIds[token] = seen
+                                }
+                        }
+                    }
+                onDispose {
+                    vehicleListener.remove()
+                    reportListeners.values.forEach { it.remove() }
+                }
+            }
+        }
+        DisposableEffect(signedInUser?.uid) {
+            val uid = signedInUser?.uid
             if (uid != PARKMATE_ADMIN_UID) {
                 isAdmin = false
                 onDispose { }
@@ -396,34 +451,13 @@ class MainActivity : ComponentActivity() {
             val listeners = vehicles.mapNotNull { vehicle ->
                 val token = vehicle.getString("qrToken")
                 if (token.isNullOrBlank() || vehicle.getBoolean("qrDisabled") == true || user == null) null
-                else {
-                    var firstSnapshot = true
-                    val knownReportIds = mutableSetOf<String>()
-                    db.collection("publicVehicles").document(token).collection("reports")
-                        .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                        .limit(50)
-                        .addSnapshotListener { snapshot, error ->
-                            if (error != null) message = error.localizedMessage ?: "Could not load parking alerts."
-                            else {
-                                val docs = snapshot?.documents.orEmpty()
-                                if (firstSnapshot) {
-                                    knownReportIds.addAll(docs.map { it.id })
-                                    firstSnapshot = false
-                                } else {
-                                    docs.filter { it.id !in knownReportIds && it.getString("category") == "HIGH_LEVEL_ALERT" }
-                                        .forEach { urgent ->
-                                            showForegroundUrgentAlert(
-                                                vehicle.getString("registration") ?: "Your vehicle",
-                                                urgent.getString("message") ?: "A visitor needs your immediate attention.",
-                                                urgent.id
-                                            )
-                                        }
-                                    knownReportIds.addAll(docs.map { it.id })
-                                }
-                                reportsByVehicle = reportsByVehicle + (vehicle.id to docs)
-                            }
-                        }
-                }
+                else db.collection("publicVehicles").document(token).collection("reports")
+                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .limit(50)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) message = error.localizedMessage ?: "Could not load parking alerts."
+                        else reportsByVehicle = reportsByVehicle + (vehicle.id to snapshot?.documents.orEmpty())
+                    }
             }
             onDispose { listeners.forEach { it.remove() } }
         }
