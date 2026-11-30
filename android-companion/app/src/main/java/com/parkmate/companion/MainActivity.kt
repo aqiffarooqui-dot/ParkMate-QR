@@ -40,6 +40,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -157,7 +158,11 @@ class MainActivity : ComponentActivity() {
             Scaffold(
                 containerColor = Ink,
                 bottomBar = {
-                    NavigationBar(containerColor = Color(0xFF101D2C), contentColor = Lime) {
+                    NavigationBar(
+                        containerColor = Color(0xE6101D2C),
+                        contentColor = Lime,
+                        tonalElevation = 10.dp
+                    ) {
                         NavigationBarItem(selected = tab == 0, onClick = { tab = 0 },
                             icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("Home") })
                         NavigationBarItem(selected = tab == 1, onClick = { tab = 1 },
@@ -1319,7 +1324,12 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun MetricCard(modifier: Modifier, label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-        Card(modifier = modifier.animateContentSize(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+        Card(
+            modifier = modifier.animateContentSize(),
+            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.065f)),
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+        ) {
             Column(Modifier.padding(15.dp)) {
                 Icon(icon, contentDescription = null, tint = Mint, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.height(12.dp))
@@ -1332,7 +1342,12 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun CardBlock(content: @Composable ColumnScope.() -> Unit) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel).padding(18.dp).animateContentSize(),
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color.White.copy(alpha = 0.065f))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
+                .padding(18.dp)
+                .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content
         )
