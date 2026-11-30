@@ -1178,7 +1178,7 @@ class MainActivity : ComponentActivity() {
                             SectionTitle("Connected account", user?.email ?: "ParkMate user")
                             Text("Select your vehicle and paired car Bluetooth once. Keep automatic parking armed; when the car connects, ParkMate starts watching and saves GPS only after that car disconnects.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                             Spacer(Modifier.height(14.dp))
-                            ExposedDropdownMenuBox(expanded = vehicleMenu, onExpandedChange = { vehicleMenu = !vehicleMenu }) {
+                            ExposedDropdownMenuBox(expanded = vehicleMenu, onExpandedChange = { if (!monitoring) vehicleMenu = !vehicleMenu }) {
                                 OutlinedTextField(
                                     value = selectedVehicle?.second ?: "Select a vehicle",
                                     onValueChange = {},
@@ -1190,12 +1190,13 @@ class MainActivity : ComponentActivity() {
                                 )
                                 ExposedDropdownMenu(expanded = vehicleMenu, onDismissRequest = { vehicleMenu = false }) {
                                     vehicles.forEach { vehicle ->
-                                        DropdownMenuItem(text = { Text(vehicle.second) }, onClick = { selectedVehicle = vehicle; vehicleMenu = false })
+                                        DropdownMenuItem(text = { Text(vehicle.second) }, enabled = !monitoring, onClick = { selectedVehicle = vehicle; vehicleMenu = false })
                                     }
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
                             OutlinedButton(
+                                enabled = !monitoring,
                                 onClick = {
                                     val missing = permissions.filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
                                     if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
