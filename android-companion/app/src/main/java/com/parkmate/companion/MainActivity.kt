@@ -628,9 +628,12 @@ class MainActivity : ComponentActivity() {
         val stickerBitmap = remember(bitmap, selectedId, vehicles) {
             bitmap?.let { qr ->
                 runCatching {
-                    val output = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
+                    // 3.5 inch square at 400 DPI = 1400 x 1400 pixels.
+                    // Scale the artwork uniformly to preserve the existing layout.
+                    val output = Bitmap.createBitmap(1400, 1400, Bitmap.Config.ARGB_8888).apply { density = 400 }
                     val canvas = android.graphics.Canvas(output)
                     canvas.drawColor(android.graphics.Color.WHITE)
+                    canvas.scale(1.4f, 1.4f)
                     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         color = android.graphics.Color.rgb(9, 19, 31)
                         textAlign = android.graphics.Paint.Align.CENTER
