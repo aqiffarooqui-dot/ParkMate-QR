@@ -54,6 +54,7 @@ exports.sendParkMateHighLevelAlert = onDocumentCreated(
         title: "Urgent vehicle alert",
         body: "A visitor needs your immediate attention. Please check your vehicle.",
         registration: String(registration),
+        reportId: event.params.reportId,
         token,
       },
       android: { priority: "high", ttl: 60000 },
