@@ -687,7 +687,7 @@ class MainActivity : ComponentActivity() {
                 Text("Generate a native QR sticker for visitors. The public scan page opens in their phone browser.", color = Muted, fontSize = 12.sp)
             }
             if (user == null) {
-                CardBlock { SectionTitle("Sign in required", "Sign in from Parking to manage your QR codes.") }
+                CardBlock { SectionTitle("Sign in required", "Sign in from the Home tab to manage your QR codes.") }
             } else {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                     if (vehicles.isEmpty()) item { CardBlock { SectionTitle("No vehicles yet", "Add a vehicle in My Garage first.") } }
