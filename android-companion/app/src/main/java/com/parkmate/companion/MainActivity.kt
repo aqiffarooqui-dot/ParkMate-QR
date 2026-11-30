@@ -21,6 +21,8 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Intent
 import android.net.Uri
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.content.ContentValues
 import android.provider.MediaStore
 import android.provider.Settings
@@ -106,10 +108,19 @@ class MainActivity : ComponentActivity() {
         val manager = getSystemService(NotificationManager::class.java)
         val channelId = "parkmate_high_level_alerts"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             manager.createNotificationChannel(
                 NotificationChannel(channelId, "High-level vehicle alerts", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "Urgent alerts sent by visitors scanning your ParkMate QR sticker"
                     enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 700, 300, 700, 300, 900)
+                    setSound(
+                        alarmSound,
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 }
             )
