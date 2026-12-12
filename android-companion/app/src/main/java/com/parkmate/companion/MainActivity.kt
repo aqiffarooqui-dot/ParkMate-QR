@@ -182,13 +182,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showForegroundUrgentAlert(registration: String, message: String, reportId: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
         val alertPrefs = getSharedPreferences("parkmate_alert_dedupe", Context.MODE_PRIVATE)
         val dedupeKey = "report_$reportId"
         if (alertPrefs.getBoolean(dedupeKey, false)) return
         alertPrefs.edit().putBoolean(dedupeKey, true).apply()
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
 
         val manager = getSystemService(NotificationManager::class.java)
         val channelId = "parkmate_high_level_alerts"
