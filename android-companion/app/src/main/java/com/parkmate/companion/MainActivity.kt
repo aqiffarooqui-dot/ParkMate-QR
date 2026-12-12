@@ -415,8 +415,8 @@ class MainActivity : ComponentActivity() {
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp))
-                                        Text(label, fontSize = 8.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
+                                        Icon(icon, contentDescription = label, modifier = Modifier.size(19.dp))
+                                        Text(label, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -1608,10 +1608,8 @@ class MainActivity : ComponentActivity() {
                             horizontalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
                             listOf(
-                                Triple("My Garage", 1, Icons.Default.DirectionsCar),
                                 Triple("QR Studio", 2, Icons.Default.QrCode2),
-                                Triple("History", 3, Icons.Default.History),
-                                Triple("Alerts", 4, Icons.Default.Notifications)
+                                Triple("Parking History", 3, Icons.Default.History)
                             ).forEach { (label, destination, icon) ->
                                 Surface(
                                     onClick = { onNavigate(destination) },
