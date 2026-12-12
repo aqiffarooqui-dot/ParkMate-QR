@@ -39,6 +39,13 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [chatError, setChatError] = useState('')
 
   useEffect(() => {
+    ensureChatIdentity().then(() => setChatReady(true)).catch((reason: unknown) => {
+      const detail = reason instanceof Error ? reason.message : String(reason)
+      setChatError(`Visitor sign-in failed: ${detail}`)
+    })
+  }, [])
+
+  useEffect(() => {
     getPublicVehicle(token).then(data => setVehicle(data)).catch(() => setError('Could not load this vehicle. Please try again.')).finally(() => setLoading(false))
   }, [token])
 
