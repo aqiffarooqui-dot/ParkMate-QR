@@ -6,9 +6,9 @@ export type ChatMessage = { id: string; text: string; senderUid: string; senderR
 export type ChatThread = { id: string; token: string; vehicleId: string; registration: string; visitorUid: string; lastMessage: string; updatedAt: number }
 
 export async function ensureChatIdentity() {
-  if (auth.currentUser) return auth.currentUser.uid
-  const credential = await signInAnonymously(auth)
-  return credential.user.uid
+  const user = auth.currentUser ?? (await signInAnonymously(auth)).user
+  await user.getIdToken(true)
+  return user.uid
 }
 
 export async function startVehicleChat(token: string, vehicle: { vehicleId: string; registration: string }, text: string) {
