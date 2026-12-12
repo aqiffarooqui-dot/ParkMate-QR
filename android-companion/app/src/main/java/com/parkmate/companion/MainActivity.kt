@@ -193,7 +193,7 @@ class MainActivity : ComponentActivity() {
         alertPrefs.edit().putBoolean(dedupeKey, true).apply()
 
         val manager = getSystemService(NotificationManager::class.java)
-        val channelId = "parkmate_high_level_alerts"
+        val channelId = "parkmate_high_level_alerts_v2"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             manager.createNotificationChannel(
@@ -541,6 +541,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun NativeParkingAlertsScreen() {
+        val context = LocalContext.current
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         var user by remember { mutableStateOf(auth.currentUser) }
@@ -623,7 +624,7 @@ class MainActivity : ComponentActivity() {
                         Text("Messages from visitors", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Alerts sent by people scanning your active vehicle QR stickers.", color = Muted, fontSize = 12.sp)
                     }
-                    TextButton(onClick = { confirmClearAll = true }, enabled = !busy && reportsByVehicle.values.any { it.isNotEmpty() }) { Text("Clear all", color = Color(0xFFFF9999)) }
+                    Column(horizontalAlignment = Alignment.End) { TextButton(onClick = { confirmClearAll = true }, enabled = !busy && reportsByVehicle.values.any { it.isNotEmpty() }) { Text("Clear all", color = Color(0xFFFF9999)) }; if (Build.VERSION.SDK_INT >= 34) TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))) }) { Text("Full-screen access", color = Mint) } }
                 }
             }
             if (user == null) CardBlock { SectionTitle("Sign in required", "Sign in from the Home tab to view your parking alerts.") }
