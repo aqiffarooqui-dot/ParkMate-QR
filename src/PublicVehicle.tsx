@@ -32,7 +32,8 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [highSent, setHighSent] = useState(false)
   const [highError, setHighError] = useState('')
   const [chatText, setChatText] = useState('')
-  const [chatReady, setChatReady] = useState(false)\n  const [chatThread, setChatThread] = useState<string | null>(() => window.localStorage.getItem(`parkmate-chat-${token}`))
+  const [chatReady, setChatReady] = useState(false)
+  const [chatThread, setChatThread] = useState<string | null>(() => window.localStorage.getItem(`parkmate-chat-${token}`))
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
   const [chatSending, setChatSending] = useState(false)
   const [chatError, setChatError] = useState('')
@@ -55,7 +56,11 @@ export default function PublicVehicle({ token }: { token: string }) {
       if (chatThread) await sendChatMessage(token, chatThread, text, 'visitor')
       else { const id = await startVehicleChat(token, { vehicleId: vehicle.vehicleId!, registration: vehicle.registration }, text); setChatThread(id); window.localStorage.setItem(`parkmate-chat-${token}`, id) }
       setChatText('')
-    } catch (reason: unknown) {\n      const code = typeof reason === 'object' && reason && 'code' in reason ? String((reason as {code: unknown}).code) : ''\n      const detail = reason instanceof Error ? reason.message : String(reason)\n      setChatError(code ? `Chat failed (${code}): ${detail}` : `Chat failed: ${detail}`)\n    }
+    } catch (reason: unknown) {
+      const code = typeof reason === 'object' && reason && 'code' in reason ? String((reason as {code: unknown}).code) : ''
+      const detail = reason instanceof Error ? reason.message : String(reason)
+      setChatError(code ? `Chat failed (${code}): ${detail}` : `Chat failed: ${detail}`)
+    }
     finally { setChatSending(false) }
   }
 
