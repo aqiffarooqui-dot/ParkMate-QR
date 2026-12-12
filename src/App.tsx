@@ -24,7 +24,7 @@ export default function App() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [reports, setReports] = useState<Record<string, ParkingReport[]>>({})
   const [parkingHistory, setParkingHistory] = useState<Record<string, ParkingLocation[]>>({})
-  const [contactDrafts, setContactDrafts] = useState<Record<string, { phone: string; call: boolean; sms: boolean; whatsapp: boolean }>>({})
+  const [contactDrafts, setContactDrafts] = useState<Record<string, { phone: string; phoneVisible: boolean; call: boolean; sms: boolean; whatsapp: boolean }>>({})
   const [form, setForm] = useState<VehicleInput>(empty)
   const [showVehicleForm, setShowVehicleForm] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -61,6 +61,7 @@ export default function App() {
       for (const v of vehicles) {
         next[v.id] = {
           phone: v.contactPhone ?? '',
+          phoneVisible: v.showPhone ?? false,
           call: v.showCall ?? v.shareContact ?? false,
           sms: v.showSms ?? v.shareContact ?? false,
           whatsapp: v.showWhatsApp ?? v.shareContact ?? false,
@@ -248,6 +249,7 @@ export default function App() {
     try {
       await updateVehicleContactSettings(user.uid, vehicle.id, {
         contactPhone: draft.phone.trim(),
+        showPhone: draft.phoneVisible,
         showCall: draft.call,
         showSms: draft.sms,
         showWhatsApp: draft.whatsapp,
@@ -358,8 +360,9 @@ export default function App() {
         {vehicles.length === 0 ? <div className="empty-state"><div className="empty-icon">＋</div><h3>Your garage is waiting</h3><p>Your vehicle list will appear here once you add one.</p><button className="add-vehicle-trigger empty-add" onClick={() => { setEditing(null); setForm(empty); setShowVehicleForm(true) }}>＋ Add your first vehicle</button></div> : <div className="vehicle-list">{vehicles.map(v => <article className="vehicle-card" key={v.id}><div className="vehicle-icon">{v.type === 'Car' ? '🚘' : v.type === 'Bike' ? '🏍️' : v.type === 'Scooter' ? '🛵' : '🚗'}</div><div className="vehicle-info"><span className="plate">{v.registration}</span><h3>{v.makeModel}</h3><p>{v.type}{v.color ? ' · ' + v.color : ''}</p></div><div className="card-actions"><button className="secondary compact" onClick={() => startEdit(v)}>Edit</button><button className="secondary compact" disabled={busy} onClick={() => generateQR(v)}>{v.qrToken ? (v.qrDisabled ? 'Enable QR' : 'View QR') : 'Generate QR'}</button><button className="danger compact" onClick={() => deleteVehicle(v)}>Delete</button></div><details className="contact-manager">
             <summary className="contact-manager-summary"><span><b>Contact sharing</b><small>Manage phone number and visitor actions</small></span><span className={(contactDrafts[v.id]?.call || contactDrafts[v.id]?.sms || contactDrafts[v.id]?.whatsapp) ? 'sharing-status active' : 'sharing-status'}>{(contactDrafts[v.id]?.call || contactDrafts[v.id]?.sms || contactDrafts[v.id]?.whatsapp) ? 'Sharing on' : 'Private'}</span></summary>
             <div className="contact-manager-content">
-              <input aria-label="Contact phone number" type="tel" value={contactDrafts[v.id]?.phone ?? v.contactPhone ?? ''} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', call: false, sms: false, whatsapp: false}), phone:e.target.value}}))} placeholder="Contact number (e.g. +91 98765 43210)" />
+              <input aria-label="Contact phone number" type="tel" value={contactDrafts[v.id]?.phone ?? v.contactPhone ?? ''} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', phoneVisible: false, call: false, sms: false, whatsapp: false}), phone:e.target.value}}))} placeholder="Contact number (e.g. +91 98765 43210)" />
               <div className="contact-manager-toggles">
+                <label className="privacy-toggle"><input type="checkbox" checked={!!contactDrafts[v.id]?.phoneVisible} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', phoneVisible: false, call: false, sms: false, whatsapp: false}), phoneVisible:e.target.checked}}))} /> Show number</label>
                 <label className="privacy-toggle"><input type="checkbox" checked={!!contactDrafts[v.id]?.call} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', call: false, sms: false, whatsapp: false}), call:e.target.checked}}))} /> Call</label>
                 <label className="privacy-toggle"><input type="checkbox" checked={!!contactDrafts[v.id]?.sms} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', call: false, sms: false, whatsapp: false}), sms:e.target.checked}}))} /> Text</label>
                 <label className="privacy-toggle"><input type="checkbox" checked={!!contactDrafts[v.id]?.whatsapp} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', call: false, sms: false, whatsapp: false}), whatsapp:e.target.checked}}))} /> WhatsApp</label>
