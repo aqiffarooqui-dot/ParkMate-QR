@@ -1625,15 +1625,35 @@ class MainActivity : ComponentActivity() {
                     item {
                         OutlinedButton(
                             onClick = {
-                                startService(Intent(this@MainActivity, BluetoothMonitorService::class.java).putExtra(BluetoothMonitorService.EXTRA_STOP, true))
-                                auth.signOut()
-                                user = null
-                                monitoring = false
-                                selectedVehicle = null
-                                selectedDevice = null
-                                devices = emptyList()
-                                showDevices = false
-                                message = "Signed out. Monitoring stopped."
+                                busy = true
+                                val signedOutUid = auth.currentUser?.uid ?: user?.uid
+                                fun finishSignOut(tokenCleanupSucceeded: Boolean) {
+                                    startService(Intent(this@MainActivity, BluetoothMonitorService::class.java).putExtra(BluetoothMonitorService.EXTRA_STOP, true))
+                                    auth.signOut()
+                                    user = null
+                                    monitoring = false
+                                    selectedVehicle = null
+                                    selectedDevice = null
+                                    devices = emptyList()
+                                    showDevices = false
+                                    busy = false
+                                    message = if (tokenCleanupSucceeded) {
+                                        "Signed out. Monitoring stopped and this device was removed from alert delivery."
+                                    } else {
+                                        "Signed out and monitoring stopped. Device alert registration could not be cleared; sign in again to refresh it."
+                                    }
+                                }
+                                if (signedOutUid.isNullOrBlank()) {
+                                    finishSignOut(true)
+                                } else {
+                                    FirebaseMessaging.getInstance().token
+                                        .addOnSuccessListener { token ->
+                                            db.collection("users").document(signedOutUid)
+                                                .collection("devices").document(token).delete()
+                                                .addOnCompleteListener { task -> finishSignOut(task.isSuccessful) }
+                                        }
+                                        .addOnFailureListener { finishSignOut(false) }
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Muted)
