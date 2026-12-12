@@ -41,7 +41,7 @@ class ParkMateMessagingService : FirebaseMessagingService() {
 
     private fun showChatNotification(data: Map<String, String>) {
         val manager = getSystemService(NotificationManager::class.java)
-        val channelId = "parkmate_chat_messages"
+        val channelId = "parkmate_chat_messages_v2"
         val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(channelId, "ParkMate chat messages", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -110,6 +110,6 @@ class ParkMateMessagingService : FirebaseMessagingService() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "parkmate_high_level_alerts"
+        private const val CHANNEL_ID = "parkmate_high_level_alerts_v2"
     }
 }
