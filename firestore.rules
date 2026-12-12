@@ -85,18 +85,21 @@ service cloud.firestore {
           return request.auth != null && resource.data.visitorUid == request.auth.uid;
         }
         allow create: if request.auth != null
-          && request.resource.data.keys().hasOnly(['vehicleId', 'registration', 'visitorUid', 'lastMessage', 'updatedAt', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['vehicleId', 'registration', 'visitorUid', 'lastMessage', 'lastSenderRole', 'updatedAt', 'createdAt'])
           && request.resource.data.vehicleId == get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId
           && request.resource.data.registration is string
           && request.resource.data.visitorUid == request.auth.uid
           && request.resource.data.lastMessage is string
           && request.resource.data.lastMessage.size() > 0 && request.resource.data.lastMessage.size() <= 1000
+          && request.resource.data.lastSenderRole == 'visitor'
           && request.resource.data.updatedAt is int && request.resource.data.createdAt is int;
         allow read: if chatOwner() || chatVisitor();
         allow update: if (chatOwner() || chatVisitor())
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'updatedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'updatedAt'])
           && request.resource.data.lastMessage is string
           && request.resource.data.lastMessage.size() > 0 && request.resource.data.lastMessage.size() <= 1000
+          && request.resource.data.lastSenderRole in ['visitor', 'owner']
+          && ((chatOwner() && request.resource.data.lastSenderRole == 'owner') || (chatVisitor() && request.resource.data.lastSenderRole == 'visitor'))
           && request.resource.data.updatedAt is int;
         allow delete: if chatOwner();
 
