@@ -832,27 +832,106 @@ class MainActivity : ComponentActivity() {
         val stickerBitmap = remember(bitmap, selectedId, vehicles) {
             bitmap?.let { qr ->
                 runCatching {
-                    // 3.5 inch square at 400 DPI = 1400 x 1400 pixels.
-                    // Scale the artwork uniformly to preserve the existing layout.
+                    // Premium 3.5-inch square windshield decal, matching the web sticker palette.
                     val output = Bitmap.createBitmap(1400, 1400, Bitmap.Config.ARGB_8888).apply { density = 400 }
                     val canvas = android.graphics.Canvas(output)
-                    canvas.drawColor(android.graphics.Color.WHITE)
                     canvas.scale(1.4f, 1.4f)
-                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.rgb(9, 19, 31)
-                        textAlign = android.graphics.Paint.Align.CENTER
+
+                    val backgroundPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = android.graphics.LinearGradient(
+                            0f, 0f, 1000f, 1000f,
+                            intArrayOf(
+                                android.graphics.Color.rgb(16, 42, 67),
+                                android.graphics.Color.rgb(23, 76, 101),
+                                android.graphics.Color.rgb(29, 53, 87)
+                            ),
+                            null,
+                            android.graphics.Shader.TileMode.CLAMP
+                        )
+                    }
+                    canvas.drawRoundRect(8f, 8f, 992f, 992f, 42f, 42f, backgroundPaint)
+
+                    val accent = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = android.graphics.LinearGradient(
+                            8f, 0f, 992f, 0f,
+                            intArrayOf(
+                                android.graphics.Color.rgb(255, 184, 107),
+                                android.graphics.Color.rgb(255, 127, 107),
+                                android.graphics.Color.rgb(112, 225, 209)
+                            ),
+                            null,
+                            android.graphics.Shader.TileMode.CLAMP
+                        )
+                    }
+                    canvas.drawRoundRect(8f, 8f, 992f, 24f, 8f, 8f, accent)
+
+                    val white = android.graphics.Color.rgb(247, 251, 255)
+                    val mint = android.graphics.Color.rgb(112, 225, 209)
+                    val muted = android.graphics.Color.rgb(197, 216, 229)
+                    val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = white
+                        textAlign = android.graphics.Paint.Align.LEFT
                         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
                     }
-                    paint.textSize = 62f
-                    canvas.drawText("PARKMATE", 500f, 82f, paint)
-                    paint.textSize = 38f
-                    canvas.drawText((selected?.getString("registration") ?: "Vehicle").take(24), 500f, 142f, paint)
-                    canvas.drawBitmap(qr, null, android.graphics.Rect(170, 180, 830, 840), null)
-                    paint.textSize = 32f
-                    paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
-                    canvas.drawText("SCAN FOR PARKING CONTACT", 500f, 905f, paint)
-                    paint.textSize = 24f
-                    canvas.drawText("Keep this sticker visible on your vehicle", 500f, 950f, paint)
+                    val markPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = android.graphics.LinearGradient(
+                            54f, 55f, 126f, 130f,
+                            intArrayOf(android.graphics.Color.rgb(255, 207, 138), android.graphics.Color.rgb(255, 144, 111)),
+                            null,
+                            android.graphics.Shader.TileMode.CLAMP
+                        )
+                    }
+                    canvas.drawRoundRect(54f, 52f, 126f, 124f, 18f, 18f, markPaint)
+                    textPaint.color = android.graphics.Color.rgb(16, 42, 67)
+                    textPaint.textAlign = android.graphics.Paint.Align.CENTER
+                    textPaint.textSize = 48f
+                    canvas.drawText("P", 90f, 104f, textPaint)
+
+                    textPaint.color = white
+                    textPaint.textAlign = android.graphics.Paint.Align.LEFT
+                    textPaint.textSize = 43f
+                    canvas.drawText("ParkMate QR", 148f, 88f, textPaint)
+                    textPaint.color = mint
+                    textPaint.textSize = 15f
+                    textPaint.letterSpacing = 0.12f
+                    canvas.drawText("SMART PARKING CONTACT", 150f, 113f, textPaint)
+
+                    val dividerPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.argb(75, 255, 255, 255)
+                        strokeWidth = 2f
+                    }
+                    canvas.drawLine(54f, 150f, 946f, 150f, dividerPaint)
+
+                    textPaint.color = muted
+                    textPaint.textAlign = android.graphics.Paint.Align.CENTER
+                    textPaint.textSize = 17f
+                    textPaint.letterSpacing = 0.08f
+                    canvas.drawText("VEHICLE IDENTIFICATION", 500f, 190f, textPaint)
+                    textPaint.color = white
+                    textPaint.textSize = 43f
+                    textPaint.letterSpacing = 0f
+                    canvas.drawText((selected?.getString("registration") ?: "Vehicle").take(26), 500f, 242f, textPaint)
+
+                    val qrPanelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.WHITE
+                    }
+                    canvas.drawRoundRect(174f, 270f, 826f, 922f, 28f, 28f, qrPanelPaint)
+                    val qrBorderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = mint
+                        style = android.graphics.Paint.Style.STROKE
+                        strokeWidth = 7f
+                    }
+                    canvas.drawRoundRect(174f, 270f, 826f, 922f, 28f, 28f, qrBorderPaint)
+                    canvas.drawBitmap(qr, null, android.graphics.Rect(204, 300, 796, 892), null)
+
+                    textPaint.color = white
+                    textPaint.textSize = 22f
+                    textPaint.letterSpacing = 0.06f
+                    canvas.drawText("SCAN FOR PARKING CONTACT", 500f, 958f, textPaint)
+                    textPaint.color = muted
+                    textPaint.textSize = 16f
+                    textPaint.letterSpacing = 0f
+                    canvas.drawText("Keep this sticker visible on your vehicle", 500f, 982f, textPaint)
                     output
                 }.getOrNull()
             }
