@@ -1857,23 +1857,46 @@ class MainActivity : ComponentActivity() {
                 onDispose { listener.remove() }
             }
         }
-        DisposableEffect(vehicles) {
+        val chatVehicles = vehicles.mapNotNull { vehicle ->
+            val token = vehicle.getString("qrToken")?.takeIf { it.isNotBlank() }
+            if (token == null || vehicle.getBoolean("qrDisabled") == true) null
+            else token to (vehicle.getString("registration") ?: "Vehicle")
+        }
+        DisposableEffect(uid, chatVehicles) {
             val listeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
-            vehicles.forEach { vehicle ->
-                val token = vehicle.getString("qrToken") ?: return@forEach
-                if (vehicle.getBoolean("qrDisabled") == true) return@forEach
-                val listener = db.collection("publicVehicles").document(token).collection("chats")
-                    .orderBy("updatedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                    .addSnapshotListener { snapshot, error ->
-                        if (error != null) status = error.localizedMessage ?: "Could not load chats."
-                        else {
-                            val next = snapshot?.documents.orEmpty().map { d -> mapOf<String, Any?>("id" to d.id, "token" to token, "registration" to d.getString("registration"), "lastMessage" to d.getString("lastMessage"), "updatedAt" to d.getLong("updatedAt")) }
-                            conversations = (conversations.filterNot { it["token"] == token } + next).sortedByDescending { it["updatedAt"] as? Long ?: 0L }
+            if (uid.isNullOrBlank()) {
+                conversations = emptyList()
+                onDispose { }
+            } else {
+                chatVehicles.forEach { (token, registration) ->
+                    val listener = db.collection("publicVehicles").document(token).collection("chats")
+                        .orderBy("updatedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                        .addSnapshotListener { snapshot, error ->
+                            if (error != null) {
+                                status = "Chat sync failed (${error.code}): ${error.localizedMessage ?: "Firestore access denied"}"
+                            } else {
+                                val next = snapshot?.documents.orEmpty().map { d ->
+                                    mapOf<String, Any?>(
+                                        "id" to d.id,
+                                        "token" to token,
+                                        "registration" to (d.getString("registration") ?: registration),
+                                        "lastMessage" to d.getString("lastMessage"),
+                                        "updatedAt" to (d.getLong("updatedAt") ?: 0L)
+                                    )
+                                }
+                                conversations = (conversations.filterNot { it["token"] == token } + next)
+                                    .sortedByDescending { it["updatedAt"] as? Long ?: 0L }
+                                status = "Live chat sync active · ${chatVehicles.size} active QR code(s)."
+                            }
                         }
-                    }
-                listeners.add(listener)
+                    listeners.add(listener)
+                }
+                if (chatVehicles.isEmpty()) {
+                    conversations = emptyList()
+                    status = "No active QR code found. Enable a vehicle QR in QR Studio to receive chats."
+                }
+                onDispose { listeners.forEach { it.remove() } }
             }
-            onDispose { listeners.forEach { it.remove() } }
         }
         DisposableEffect(selected?.get("token"), selected?.get("id")) {
             val token = selected?.get("token") as? String
@@ -1883,7 +1906,7 @@ class MainActivity : ComponentActivity() {
                 val listener = db.collection("publicVehicles").document(token).collection("chats").document(threadId).collection("messages")
                     .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.ASCENDING)
                     .addSnapshotListener { snapshot, error ->
-                        if (error != null) status = error.localizedMessage ?: "Could not load messages."
+                        if (error != null) status = "Message sync failed (${error.code}): ${error.localizedMessage ?: "Could not load messages."}"
                         else messages = snapshot?.documents.orEmpty()
                     }
                 onDispose { listener.remove() }
@@ -1957,8 +1980,22 @@ class MainActivity : ComponentActivity() {
                             sending = true
                             val threadRef = db.collection("publicVehicles").document(token).collection("chats").document(threadId)
                             threadRef.collection("messages").add(mapOf("text" to text, "senderUid" to sender, "senderRole" to "owner", "createdAt" to System.currentTimeMillis()))
-                                .addOnSuccessListener { threadRef.update(mapOf("lastMessage" to text, "lastSenderRole" to "owner", "updatedAt" to System.currentTimeMillis())); draft = ""; sending = false }
-                                .addOnFailureListener { status = it.localizedMessage ?: "Reply could not be sent."; sending = false }
+                                .addOnSuccessListener {
+                                    draft = ""
+                                    threadRef.update(mapOf("lastMessage" to text, "lastSenderRole" to "owner", "updatedAt" to System.currentTimeMillis()))
+                                        .addOnSuccessListener {
+                                            status = "Reply sent."
+                                            sending = false
+                                        }
+                                        .addOnFailureListener { error ->
+                                            status = "Message saved, but chat preview update failed (${error.code}): ${error.localizedMessage ?: "Unknown Firestore error"}"
+                                            sending = false
+                                        }
+                                }
+                                .addOnFailureListener { error ->
+                                    status = "Reply failed (${error.code}): ${error.localizedMessage ?: "Unknown Firestore error"}"
+                                    sending = false
+                                }
                         }, enabled = draft.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) { Text(if (sending) "Sending…" else "Send reply", fontWeight = FontWeight.Bold) }
                     }
                 }
