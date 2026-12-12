@@ -93,6 +93,7 @@ class BluetoothMonitorService : Service() {
         carConnected = preferences.getBoolean(EXTRA_CAR_CONNECTED, false)
 
         if (uid.isNullOrBlank() || vehicleId.isNullOrBlank() || deviceAddress.isNullOrBlank()) {
+            preferences.edit().putBoolean("monitoring", false).apply()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -115,7 +116,21 @@ class BluetoothMonitorService : Service() {
         val types = if (Build.VERSION.SDK_INT >= 29) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         } else 0
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, types)
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, types)
+        } catch (_: SecurityException) {
+            // Android may reject a location/connected-device foreground service when
+            // permissions or system eligibility changed between arming and startup.
+            preferences.edit().putBoolean("monitoring", false).apply()
+            serviceActive = false
+            stopSelf()
+            return START_NOT_STICKY
+        } catch (_: IllegalStateException) {
+            preferences.edit().putBoolean("monitoring", false).apply()
+            serviceActive = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         if (!receiverRegistered) {
             val filter = IntentFilter().apply {
