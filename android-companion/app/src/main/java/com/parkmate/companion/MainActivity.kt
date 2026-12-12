@@ -1410,8 +1410,19 @@ class MainActivity : ComponentActivity() {
         var devices by remember { mutableStateOf<List<BluetoothDevice>>(emptyList()) }
         var selectedDevice by remember { mutableStateOf<BluetoothDevice?>(null) }
         var message by remember { mutableStateOf("Sign in to your ParkMate account.") }
-        var monitoring by remember { mutableStateOf(getSharedPreferences("parkmate_monitor", MODE_PRIVATE).getBoolean("monitoring", false)) }
+        val monitorPreferences = remember { getSharedPreferences("parkmate_monitor", MODE_PRIVATE) }
+        var monitoring by remember { mutableStateOf(monitorPreferences.getBoolean("monitoring", false)) }
         var showDevices by remember { mutableStateOf(false) }
+
+        DisposableEffect(monitorPreferences) {
+            val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == "monitoring") {
+                    monitoring = monitorPreferences.getBoolean("monitoring", false)
+                }
+            }
+            monitorPreferences.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { monitorPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
         var vehicleMenu by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
 
