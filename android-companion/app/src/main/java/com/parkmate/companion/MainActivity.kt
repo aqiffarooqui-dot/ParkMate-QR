@@ -1113,6 +1113,7 @@ class MainActivity : ComponentActivity() {
         var color by remember { mutableStateOf("") }
         var notes by remember { mutableStateOf("") }
         var contactPhone by remember { mutableStateOf("") }
+        var showPhone by remember { mutableStateOf(false) }
         var showCall by remember { mutableStateOf(false) }
         var showSms by remember { mutableStateOf(false) }
         var showWhatsApp by remember { mutableStateOf(false) }
@@ -1185,7 +1186,7 @@ class MainActivity : ComponentActivity() {
 
         fun resetForm() {
             registration = ""; makeModel = ""; displayName = ""; color = ""; notes = ""; contactPhone = ""
-            showCall = false; showSms = false; showWhatsApp = false
+            showPhone = false; showCall = false; showSms = false; showWhatsApp = false
             type = "Car"; editingId = null; showForm = false
         }
 
@@ -1231,7 +1232,11 @@ class MainActivity : ComponentActivity() {
                         OutlinedTextField(contactPhone, { contactPhone = it }, label = { Text("Contact phone (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
                         Text("Public QR contact permissions", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Allow calls", color = Color.White, modifier = Modifier.weight(1f))
+                            Text("Show contact number", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = showPhone, onCheckedChange = { showPhone = it })
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Allow direct calls", color = Color.White, modifier = Modifier.weight(1f))
                             Switch(checked = showCall, onCheckedChange = { showCall = it })
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1250,8 +1255,8 @@ class MainActivity : ComponentActivity() {
                                 "registration" to registration.trim().uppercase(), "type" to type,
                                 "makeModel" to makeModel.trim(), "displayName" to displayName.trim(),
                                 "color" to color.trim(), "notes" to notes.trim(), "contactPhone" to contactPhone.trim(),
-                                "showCall" to showCall, "showSms" to showSms, "showWhatsApp" to showWhatsApp,
-                                "shareContact" to (showCall || showSms || showWhatsApp), "updatedAt" to System.currentTimeMillis()
+                                "showPhone" to showPhone, "showCall" to showCall, "showSms" to showSms, "showWhatsApp" to showWhatsApp,
+                                "shareContact" to (showPhone || showCall || showSms || showWhatsApp), "updatedAt" to System.currentTimeMillis()
                             )
                             val collection = db.collection("users").document(current.uid).collection("vehicles")
                             val wasEditing = editingId != null
@@ -1275,12 +1280,13 @@ class MainActivity : ComponentActivity() {
                                                 "type" to type,
                                                 "makeModel" to makeModel.trim(),
                                                 "color" to color.trim(),
+                                                "showPhone" to showPhone,
                                                 "showCall" to showCall,
                                                 "showSms" to showSms,
                                                 "showWhatsApp" to showWhatsApp,
                                                 "updatedAt" to System.currentTimeMillis()
                                             )
-                                            if ((showCall || showSms || showWhatsApp) && contactPhone.isNotBlank()) {
+                                            if ((showPhone || showCall || showSms || showWhatsApp) && contactPhone.isNotBlank()) {
                                                 publicData["contactPhone"] = contactPhone.trim()
                                             }
                                             db.collection("publicVehicles").document(activeToken).set(publicData)
@@ -1318,6 +1324,7 @@ class MainActivity : ComponentActivity() {
                                     color = vehicle.getString("color") ?: ""
                                     notes = vehicle.getString("notes") ?: ""
                                     contactPhone = vehicle.getString("contactPhone") ?: ""
+                                    showPhone = vehicle.getBoolean("showPhone") ?: false
                                     showCall = vehicle.getBoolean("showCall") ?: vehicle.getBoolean("shareContact") ?: false
                                     showSms = vehicle.getBoolean("showSms") ?: vehicle.getBoolean("shareContact") ?: false
                                     showWhatsApp = vehicle.getBoolean("showWhatsApp") ?: vehicle.getBoolean("shareContact") ?: false
@@ -1344,16 +1351,18 @@ class MainActivity : ComponentActivity() {
                                         .addOnFailureListener { message = it.localizedMessage ?: "Could not delete vehicle." }
                                 }) { Icon(Icons.Default.Delete, contentDescription = "Delete vehicle", tint = Color(0xFFFFA5A5)) }
                             }
+                            val phoneVisible = vehicle.getBoolean("showPhone") ?: false
                             val callVisible = vehicle.getBoolean("showCall") ?: vehicle.getBoolean("shareContact") ?: false
                             val smsVisible = vehicle.getBoolean("showSms") ?: vehicle.getBoolean("shareContact") ?: false
                             val whatsappVisible = vehicle.getBoolean("showWhatsApp") ?: vehicle.getBoolean("shareContact") ?: false
                             Text("PUBLIC CONTACT VISIBILITY", color = Mint, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
                             fun updateContactVisibility(field: String, enabled: Boolean) {
                                 val current = user ?: return
+                                val nextPhone = if (field == "showPhone") enabled else phoneVisible
                                 val nextCall = if (field == "showCall") enabled else callVisible
                                 val nextSms = if (field == "showSms") enabled else smsVisible
                                 val nextWhatsApp = if (field == "showWhatsApp") enabled else whatsappVisible
-                                val anyContact = nextCall || nextSms || nextWhatsApp
+                                val anyContact = nextPhone || nextCall || nextSms || nextWhatsApp
                                 busy = true
                                 db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
                                     .update(mapOf(field to enabled, "shareContact" to anyContact, "updatedAt" to System.currentTimeMillis()))
@@ -1366,6 +1375,7 @@ class MainActivity : ComponentActivity() {
                                                 "type" to (vehicle.getString("type") ?: "Car"),
                                                 "makeModel" to (vehicle.getString("makeModel") ?: ""),
                                                 "color" to (vehicle.getString("color") ?: ""),
+                                                "showPhone" to nextPhone,
                                                 "showCall" to nextCall,
                                                 "showSms" to nextSms,
                                                 "showWhatsApp" to nextWhatsApp,
@@ -1383,7 +1393,9 @@ class MainActivity : ComponentActivity() {
                                     .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not update contact visibility." }
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Call", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                                Text("Show number", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                                Switch(checked = phoneVisible, onCheckedChange = { updateContactVisibility("showPhone", it) })
+                                Text("Direct call", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
                                 Switch(checked = callVisible, onCheckedChange = { updateContactVisibility("showCall", it) })
                                 Text("SMS", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
                                 Switch(checked = smsVisible, onCheckedChange = { updateContactVisibility("showSms", it) })
