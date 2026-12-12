@@ -54,7 +54,7 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
       allow create, update: if request.resource.data.keys().hasOnly([
-        'vehicleId', 'registration', 'type', 'makeModel', 'color', 'contactPhone', 'showCall', 'showSms', 'showWhatsApp', 'updatedAt'
+        'vehicleId', 'registration', 'type', 'makeModel', 'color', 'contactPhone', 'showPhone', 'showCall', 'showSms', 'showWhatsApp', 'updatedAt'
       ])
         && request.resource.data.keys().hasAll(['vehicleId', 'registration', 'type', 'makeModel', 'color', 'updatedAt'])
         && request.resource.data.vehicleId is string
@@ -69,11 +69,60 @@ service cloud.firestore {
         && request.resource.data.color.size() <= 40
         && request.resource.data.updatedAt is int
         && (!('contactPhone' in request.resource.data) || (request.resource.data.contactPhone is string && request.resource.data.contactPhone.size() <= 20))
+        && (!('showPhone' in request.resource.data) || request.resource.data.showPhone is bool)
         && (!('showCall' in request.resource.data) || request.resource.data.showCall is bool)
         && (!('showSms' in request.resource.data) || request.resource.data.showSms is bool)
         && (!('showWhatsApp' in request.resource.data) || request.resource.data.showWhatsApp is bool)
         && ownsVehicle(request.resource.data.vehicleId, token);
       allow delete: if ownsVehicle(resource.data.vehicleId, token);
+
+
+      match /chats/{threadId} {
+        function chatOwner() {
+          return request.auth != null && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+        }
+        function chatVisitor() {
+          return request.auth != null && resource.data.visitorUid == request.auth.uid;
+        }
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['vehicleId', 'registration', 'visitorUid', 'lastMessage', 'updatedAt', 'createdAt'])
+          && request.resource.data.vehicleId == get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId
+          && request.resource.data.registration is string
+          && request.resource.data.visitorUid == request.auth.uid
+          && request.resource.data.lastMessage is string
+          && request.resource.data.lastMessage.size() > 0 && request.resource.data.lastMessage.size() <= 1000
+          && request.resource.data.updatedAt is int && request.resource.data.createdAt is int;
+        allow read: if chatOwner() || chatVisitor();
+        allow update: if (chatOwner() || chatVisitor())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'updatedAt'])
+          && request.resource.data.lastMessage is string
+          && request.resource.data.lastMessage.size() > 0 && request.resource.data.lastMessage.size() <= 1000
+          && request.resource.data.updatedAt is int;
+        allow delete: if chatOwner();
+
+        match /messages/{messageId} {
+          function parentThread() {
+            return get(/databases/$(database)/documents/publicVehicles/$(token)/chats/$(threadId)).data;
+          }
+          function ownerCanChat() {
+            return request.auth != null && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+          }
+          function visitorCanChat() {
+            return request.auth != null && parentThread().visitorUid == request.auth.uid;
+          }
+          allow read: if ownerCanChat() || visitorCanChat();
+          allow create: if (ownerCanChat() || visitorCanChat())
+            && request.resource.data.keys().hasOnly(['text', 'senderUid', 'senderRole', 'createdAt'])
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+            && request.resource.data.senderUid == request.auth.uid
+            && request.resource.data.senderRole in ['visitor', 'owner']
+            && ((request.resource.data.senderRole == 'owner' && ownerCanChat())
+              || (request.resource.data.senderRole == 'visitor' && visitorCanChat()))
+            && request.resource.data.createdAt is int;
+          allow update, delete: if false;
+        }
+      }
 
       match /reports/{reportId} {
         allow create: if exists(/databases/$(database)/documents/publicVehicles/$(token))
