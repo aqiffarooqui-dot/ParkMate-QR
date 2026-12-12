@@ -71,3 +71,45 @@ exports.sendParkMateHighLevelAlert = onDocumentCreated(
     await Promise.all(invalidDeviceRefs.map((ref) => ref.delete()));
   }
 );
+
+
+exports.sendParkMateChatMessage = onDocumentCreated(
+  "publicVehicles/{token}/chats/{threadId}/messages/{messageId}",
+  async (event) => {
+    const message = event.data && event.data.data();
+    if (!message || message.senderRole !== "visitor") return;
+    const token = event.params.token;
+    const vehicleQuery = await db.collectionGroup("vehicles")
+      .where("qrToken", "==", token).limit(1).get();
+    if (vehicleQuery.empty) return;
+    const vehicleDoc = vehicleQuery.docs[0];
+    if (vehicleDoc.get("qrDisabled") === true) return;
+    const ownerUid = vehicleDoc.ref.path.split("/")[1];
+    const registration = vehicleDoc.get("registration") || "Your vehicle";
+    const devicesSnapshot = await db.collection("users").doc(ownerUid)
+      .collection("devices").get();
+    const devices = devicesSnapshot.docs
+      .map((device) => ({ ref: device.ref, token: device.get("fcmToken") }))
+      .filter((device) => typeof device.token === "string" && device.token.length > 0);
+    if (!devices.length) return;
+    const body = String(message.text || "You have a new visitor message.").slice(0, 160);
+    const response = await getMessaging().sendEachForMulticast({
+      tokens: devices.map((device) => device.token),
+      data: {
+        kind: "CHAT_MESSAGE",
+        title: "New ParkMate message",
+        body,
+        registration: String(registration),
+        token,
+        threadId: event.params.threadId,
+      },
+      android: { priority: "high", ttl: 86400000 },
+    });
+    const invalid = [];
+    response.responses.forEach((result, index) => {
+      const code = result.error && result.error.code;
+      if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token") invalid.push(devices[index].ref);
+    });
+    await Promise.all(invalid.map((ref) => ref.delete()));
+  }
+);
