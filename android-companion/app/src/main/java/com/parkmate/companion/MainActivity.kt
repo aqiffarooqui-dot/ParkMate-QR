@@ -109,6 +109,19 @@ private val Mint = Color(0xFF70E1D1)
 private val Muted = Color(0xFF9BAABD)
 
 class MainActivity : ComponentActivity() {
+    var activityResumed by mutableStateOf(false)
+        private set
+
+    override fun onResume() {
+        super.onResume()
+        activityResumed = true
+    }
+
+    override fun onPause() {
+        activityResumed = false
+        super.onPause()
+    }
+
     private fun printStickerAtExactSize(bitmap: Bitmap) {
         val printManager = getSystemService(Context.PRINT_SERVICE) as PrintManager
         val attributes = PrintAttributes.Builder()
@@ -169,6 +182,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showForegroundUrgentAlert(registration: String, message: String, reportId: String) {
+        val alertPrefs = getSharedPreferences("parkmate_alert_dedupe", Context.MODE_PRIVATE)
+        val dedupeKey = "report_$reportId"
+        if (alertPrefs.getBoolean(dedupeKey, false)) return
+        alertPrefs.edit().putBoolean(dedupeKey, true).apply()
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -261,9 +278,54 @@ class MainActivity : ComponentActivity() {
                     .set(mapOf("fcmToken" to token, "updatedAt" to System.currentTimeMillis()))
             }
         }
-        // Urgent alerts are delivered through Firebase Cloud Messaging.
-        // Do not also watch report documents here: doing so duplicates the FCM alert
-        // whenever the app is open.
+        val activityResumed = (LocalContext.current as? MainActivity)?.activityResumed == true
+        DisposableEffect(signedInUser?.uid, activityResumed) {
+            val uid = signedInUser?.uid
+            if (uid == null || !activityResumed) {
+                onDispose { }
+            } else {
+                val reportListeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
+                var vehicleListener: com.google.firebase.firestore.ListenerRegistration? = null
+                vehicleListener = db.collection("users").document(uid).collection("vehicles")
+                    .addSnapshotListener { vehiclesSnapshot, vehicleError ->
+                        if (vehicleError != null || vehiclesSnapshot == null) return@addSnapshotListener
+                        reportListeners.forEach { it.remove() }
+                        reportListeners.clear()
+                        vehiclesSnapshot.documents.forEach { vehicle ->
+                            val token = vehicle.getString("qrToken")
+                            if (token.isNullOrBlank() || vehicle.getBoolean("qrDisabled") == true) return@forEach
+                            var firstSnapshot = true
+                            val listener = db.collection("publicVehicles").document(token).collection("reports")
+                                .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                                .limit(20)
+                                .addSnapshotListener { reportsSnapshot, reportError ->
+                                    if (reportError != null || reportsSnapshot == null) return@addSnapshotListener
+                                    if (firstSnapshot) {
+                                        firstSnapshot = false
+                                        return@addSnapshotListener
+                                    }
+                                    reportsSnapshot.documentChanges
+                                        .filter { it.type == com.google.firebase.firestore.DocumentChange.Type.ADDED }
+                                        .filter { it.document.getString("category") == "HIGH_LEVEL_ALERT" }
+                                        .forEach { change ->
+                                            val reportId = change.document.id
+                                            val reportMessage = change.document.getString("message") ?: "A visitor needs your immediate attention."
+                                            showForegroundUrgentAlert(
+                                                vehicle.getString("registration") ?: "Your vehicle",
+                                                reportMessage,
+                                                reportId
+                                            )
+                                        }
+                                }
+                            reportListeners.add(listener)
+                        }
+                    }
+                onDispose {
+                    vehicleListener?.remove()
+                    reportListeners.forEach { it.remove() }
+                }
+            }
+        }
         DisposableEffect(signedInUser?.uid) {
             val uid = signedInUser?.uid
             if (uid != PARKMATE_ADMIN_UID) {
