@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -338,7 +339,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
         }
-        LaunchedEffect(isAdmin) { if (!isAdmin && tab == 5) tab = 0 }
+        LaunchedEffect(isAdmin) { if (!isAdmin && tab == 6) tab = 0 }
         MaterialTheme(
             colorScheme = darkColorScheme(
                 primary = Lime, onPrimary = Ink, secondary = Mint,
@@ -367,7 +368,8 @@ class MainActivity : ComponentActivity() {
                                 add(Triple(2, "QR", Icons.Default.QrCode2))
                                 add(Triple(3, "History", Icons.Default.History))
                                 add(Triple(4, "Alerts", Icons.Default.Notifications))
-                                if (isAdmin) add(Triple(5, "Admin", Icons.Default.Security))
+                                add(Triple(5, "Chat", Icons.Default.Chat))
+                                if (isAdmin) add(Triple(6, "Admin", Icons.Default.Security))
                             }
                             destinations.forEach { (destination, label, icon) ->
                                 val selected = tab == destination
@@ -401,7 +403,8 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
                         AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
                         AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
-                        if (isAdmin) AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen() }
+                        AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen() }
+                        if (isAdmin) AnimatedVisibility(visible = tab == 6, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen() }
                     }
                 }
             }
@@ -1781,6 +1784,112 @@ class MainActivity : ComponentActivity() {
                     Text("PARKMATE QR  •  SMARTER PARKING", color = Color(0xFF60748A), fontSize = 9.sp, letterSpacing = 1.4.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun NativeChatInboxScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        val uid = auth.currentUser?.uid
+        var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var conversations by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+        var selected by remember { mutableStateOf<Map<String, Any?>?>(null) }
+        var messages by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var draft by remember { mutableStateOf("") }
+        var status by remember { mutableStateOf("") }
+        var sending by remember { mutableStateOf(false) }
+
+        DisposableEffect(uid) {
+            if (uid.isNullOrBlank()) onDispose { } else {
+                val listener = db.collection("users").document(uid).collection("vehicles")
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) status = error.localizedMessage ?: "Could not load vehicles."
+                        else vehicles = snapshot?.documents.orEmpty()
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+        DisposableEffect(vehicles) {
+            val listeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
+            vehicles.forEach { vehicle ->
+                val token = vehicle.getString("qrToken") ?: return@forEach
+                if (vehicle.getBoolean("qrDisabled") == true) return@forEach
+                val listener = db.collection("publicVehicles").document(token).collection("chats")
+                    .orderBy("updatedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) status = error.localizedMessage ?: "Could not load chats."
+                        else {
+                            val next = snapshot?.documents.orEmpty().map { d -> mapOf<String, Any?>("id" to d.id, "token" to token, "registration" to d.getString("registration"), "lastMessage" to d.getString("lastMessage"), "updatedAt" to d.getLong("updatedAt")) }
+                            conversations = (conversations.filterNot { it["token"] == token } + next).sortedByDescending { it["updatedAt"] as? Long ?: 0L }
+                        }
+                    }
+                listeners.add(listener)
+            }
+            onDispose { listeners.forEach { it.remove() } }
+        }
+        DisposableEffect(selected?.get("token"), selected?.get("id")) {
+            val token = selected?.get("token") as? String
+            val threadId = selected?.get("id") as? String
+            if (token.isNullOrBlank() || threadId.isNullOrBlank()) { messages = emptyList(); onDispose { } }
+            else {
+                val listener = db.collection("publicVehicles").document(token).collection("chats").document(threadId).collection("messages")
+                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.ASCENDING)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) status = error.localizedMessage ?: "Could not load messages."
+                        else messages = snapshot?.documents.orEmpty()
+                    }
+                onDispose { listener.remove() }
+            }
+        }
+        Column(Modifier.fillMaxSize().background(Ink).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionTitle("Vehicle chat", "Reply to visitors who contact you through your QR sticker.")
+            if (conversations.isEmpty()) {
+                CardBlock { Text("No conversations yet", color = Color.White, fontWeight = FontWeight.Bold); Text("When a visitor starts a chat from your vehicle QR, it will appear here.", color = Muted, fontSize = 12.sp) }
+            } else {
+                Text("INBOX · ${conversations.size}", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    conversations.forEach { thread ->
+                        val isSelected = selected?.get("id") == thread["id"] && selected?.get("token") == thread["token"]
+                        Surface(onClick = { selected = thread }, shape = RoundedCornerShape(14.dp), color = if (isSelected) Color(0xFF254239) else Panel, border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Mint else Color.White.copy(alpha = 0.08f))) {
+                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(thread["registration"] as? String ?: "Vehicle chat", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(thread["lastMessage"] as? String ?: "New message", color = Muted, fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                if (selected != null) {
+                    CardBlock {
+                        Text("Conversation · ${selected?.get("registration") ?: "Vehicle"}", color = Color.White, fontWeight = FontWeight.Bold)
+                        Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            messages.forEach { message ->
+                                val ownerMessage = message.getString("senderRole") == "owner"
+                                Column(Modifier.fillMaxWidth(), horizontalAlignment = if (ownerMessage) Alignment.End else Alignment.Start) {
+                                    Text(if (ownerMessage) "You" else "Visitor", color = Muted, fontSize = 10.sp)
+                                    Text(message.getString("text") ?: "", color = Color.White, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (ownerMessage) Color(0xFF254239) else PanelSoft).padding(11.dp))
+                                }
+                            }
+                        }
+                        OutlinedTextField(value = draft, onValueChange = { draft = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Write a reply") }, colors = fieldColors())
+                        Button(onClick = {
+                            val thread = selected ?: return@Button
+                            val token = thread["token"] as? String ?: return@Button
+                            val threadId = thread["id"] as? String ?: return@Button
+                            val text = draft.trim()
+                            val sender = auth.currentUser?.uid ?: return@Button
+                            if (text.isBlank() || sending) return@Button
+                            sending = true
+                            val threadRef = db.collection("publicVehicles").document(token).collection("chats").document(threadId)
+                            threadRef.collection("messages").add(mapOf("text" to text, "senderUid" to sender, "senderRole" to "owner", "createdAt" to System.currentTimeMillis()))
+                                .addOnSuccessListener { threadRef.update(mapOf("lastMessage" to text, "updatedAt" to System.currentTimeMillis())); draft = ""; sending = false }
+                                .addOnFailureListener { status = it.localizedMessage ?: "Reply could not be sent."; sending = false }
+                        }, enabled = draft.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) { Text(if (sending) "Sending…" else "Send reply", fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
+            if (status.isNotBlank()) Text(status, color = Muted, fontSize = 11.sp)
+            Text("Visitor contact details stay private. Only your account can read chats for your vehicles.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 
