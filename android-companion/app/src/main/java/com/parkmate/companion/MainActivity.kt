@@ -262,7 +262,9 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ParkMateApp() {
-        var tab by remember { mutableStateOf(0) }
+        val launchActivity = LocalContext.current as? MainActivity
+        var tab by remember { mutableStateOf(if (launchActivity?.intent?.getBooleanExtra("openChat", false) == true) 5 else 0) }
+        LaunchedEffect(Unit) { launchActivity?.intent?.removeExtra("openChat") }
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         var signedInUser by remember { mutableStateOf(auth.currentUser) }
