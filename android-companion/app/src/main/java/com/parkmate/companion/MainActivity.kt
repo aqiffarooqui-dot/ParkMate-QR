@@ -349,8 +349,8 @@ class MainActivity : ComponentActivity() {
             Scaffold(
                 containerColor = Ink,
                 bottomBar = {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                    if (signedInUser != null) Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(50.dp),
                         color = Color(0xF0142235),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
@@ -358,7 +358,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val destinations = buildList {
@@ -379,12 +379,12 @@ class MainActivity : ComponentActivity() {
                                     contentColor = if (selected) Ink else Muted
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 9.dp),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 1.dp, vertical = 8.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Icon(icon, contentDescription = label, modifier = Modifier.size(19.dp))
-                                        Text(label, fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                                        Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp))
+                                        Text(label, fontSize = 8.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -393,12 +393,16 @@ class MainActivity : ComponentActivity() {
                 }
             ) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
-                    AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen(onNavigate = { destination -> tab = destination }) }
-                    AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen() }
-                    AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
-                    AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
-                    AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
-                    if (isAdmin) AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen() }
+                    if (signedInUser == null) {
+                        NativeLoginScreen(auth)
+                    } else {
+                        AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen(onNavigate = { destination -> tab = destination }) }
+                        AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen() }
+                        AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
+                        AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
+                        AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
+                        if (isAdmin) AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen() }
+                    }
                 }
             }
         }
@@ -1755,6 +1759,93 @@ class MainActivity : ComponentActivity() {
                     Text(message, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).padding(14.dp))
                     Text("PARKMATE QR  •  SMARTER PARKING", color = Color(0xFF60748A), fontSize = 9.sp, letterSpacing = 1.4.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun NativeLoginScreen(auth: FirebaseAuth) {
+        var email by remember { mutableStateOf("") }
+        var password by remember { mutableStateOf("") }
+        var isSignUp by remember { mutableStateOf(false) }
+        var busy by remember { mutableStateOf(false) }
+        var error by remember { mutableStateOf("") }
+        Box(
+            modifier = Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0xFF172B40), Ink, Ink))
+            ).padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Panel)
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Lime),
+                    contentAlignment = Alignment.Center
+                ) { Text("P", color = Ink, fontSize = 29.sp, fontWeight = FontWeight.Black) }
+                Text("ParkMate QR", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    if (isSignUp) "Create your account to get started." else "Sign in to access your garage, QR codes and parking alerts.",
+                    color = Muted, fontSize = 13.sp, lineHeight = 19.sp
+                )
+                OutlinedTextField(
+                    value = email, onValueChange = { email = it },
+                    label = { Text("Email address") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), colors = fieldColors()
+                )
+                OutlinedTextField(
+                    value = password, onValueChange = { password = it },
+                    label = { Text("Password") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors()
+                )
+                if (error.isNotBlank()) {
+                    Text(error, color = Color(0xFFFFA5A5), fontSize = 12.sp, lineHeight = 17.sp)
+                }
+                Button(
+                    onClick = {
+                        if (email.isBlank() || password.length < 6) {
+                            error = "Enter a valid email and a password of at least 6 characters."
+                            return@Button
+                        }
+                        busy = true
+                        error = ""
+                        val task = if (isSignUp) auth.createUserWithEmailAndPassword(email.trim(), password)
+                            else auth.signInWithEmailAndPassword(email.trim(), password)
+                        task.addOnSuccessListener { busy = false }
+                            .addOnFailureListener {
+                                error = it.localizedMessage ?: "Could not sign in. Please try again."
+                                busy = false
+                            }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
+                ) {
+                    Text(
+                        if (busy) "Please wait…" else if (isSignUp) "Create account" else "Sign in securely",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                TextButton(
+                    onClick = { isSignUp = !isSignUp; error = "" },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text(
+                        if (isSignUp) "Already have an account? Sign in" else "New to ParkMate? Create account",
+                        color = Mint
+                    )
+                }
+                Text(
+                    "Your account keeps your vehicles and private parking locations secure.",
+                    color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+                )
             }
         }
     }
