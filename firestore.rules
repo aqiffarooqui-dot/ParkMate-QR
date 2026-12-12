@@ -93,7 +93,9 @@ service cloud.firestore {
           && request.resource.data.lastMessage.size() > 0 && request.resource.data.lastMessage.size() <= 1000
           && request.resource.data.lastSenderRole == 'visitor'
           && request.resource.data.updatedAt is int && request.resource.data.createdAt is int;
-        allow read: if chatOwner() || chatVisitor();
+        // Owners must be able to list every conversation for their QR. Visitors may only read their own thread by document ID.
+        allow get: if chatOwner() || chatVisitor();
+        allow list: if chatOwner();
         allow update: if (chatOwner() || chatVisitor())
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'updatedAt'])
           && request.resource.data.lastMessage is string
@@ -113,7 +115,8 @@ service cloud.firestore {
           function visitorCanChat() {
             return request.auth != null && parentThread().visitorUid == request.auth.uid;
           }
-          allow read: if ownerCanChat() || visitorCanChat();
+          // Both the vehicle owner and the visitor belonging to this thread may load its messages.
+          allow get, list: if ownerCanChat() || visitorCanChat();
           allow create: if (ownerCanChat() || visitorCanChat())
             && request.resource.data.keys().hasOnly(['text', 'senderUid', 'senderRole', 'createdAt'])
             && request.resource.data.text is string
