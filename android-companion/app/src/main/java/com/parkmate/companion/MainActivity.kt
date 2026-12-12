@@ -239,6 +239,23 @@ class MainActivity : ComponentActivity() {
         manager.notify(reportId.hashCode(), notification)
     }
 
+    private fun showBackgroundChatNotification(registration: String, message: String, token: String, threadId: String) {
+        if (activityResumed) return
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val manager = getSystemService(NotificationManager::class.java)
+        val channelId = "parkmate_chat_messages_v2"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(channelId, "ParkMate chat messages", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "New messages from people contacting your vehicle through its QR code"
+            enableVibration(true)
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+        })
+        val intent = Intent(this, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP; putExtra("openChat", true); putExtra("chatToken", token); putExtra("chatThreadId", threadId) }
+        val pending = PendingIntent.getActivity(this, threadId.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val body = "$registration · $message"
+        val notification = NotificationCompat.Builder(this, channelId).setSmallIcon(android.R.drawable.sym_action_chat).setContentTitle("New ParkMate message").setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body)).setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pending).apply { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)) }.build()
+        manager.notify(threadId.hashCode(), notification)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -321,6 +338,19 @@ class MainActivity : ComponentActivity() {
                                         }
                                 }
                             reportListeners.add(listener)
+                            var firstChatSnapshot = true
+                            val chatListener = db.collection("publicVehicles").document(token).collection("chats")
+                                .addSnapshotListener { chatsSnapshot, chatError ->
+                                    if (chatError != null || chatsSnapshot == null) return@addSnapshotListener
+                                    if (firstChatSnapshot) { firstChatSnapshot = false; return@addSnapshotListener }
+                                    chatsSnapshot.documentChanges
+                                        .filter { it.type == com.google.firebase.firestore.DocumentChange.Type.ADDED || it.type == com.google.firebase.firestore.DocumentChange.Type.MODIFIED }
+                                        .filter { it.document.getString("lastSenderRole") == "visitor" }
+                                        .forEach { change ->
+                                            showBackgroundChatNotification(vehicle.getString("registration") ?: "Your vehicle", change.document.getString("lastMessage") ?: "A visitor sent you a message.", token, change.document.id)
+                                        }
+                                }
+                            reportListeners.add(chatListener)
                         }
                     }
                 onDispose {
@@ -1938,7 +1968,7 @@ class MainActivity : ComponentActivity() {
                             sending = true
                             val threadRef = db.collection("publicVehicles").document(token).collection("chats").document(threadId)
                             threadRef.collection("messages").add(mapOf("text" to text, "senderUid" to sender, "senderRole" to "owner", "createdAt" to System.currentTimeMillis()))
-                                .addOnSuccessListener { threadRef.update(mapOf("lastMessage" to text, "updatedAt" to System.currentTimeMillis())); draft = ""; sending = false }
+                                .addOnSuccessListener { threadRef.update(mapOf("lastMessage" to text, "lastSenderRole" to "owner", "updatedAt" to System.currentTimeMillis())); draft = ""; sending = false }
                                 .addOnFailureListener { status = it.localizedMessage ?: "Reply could not be sent."; sending = false }
                         }, enabled = draft.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) { Text(if (sending) "Sending…" else "Send reply", fontWeight = FontWeight.Bold) }
                     }
