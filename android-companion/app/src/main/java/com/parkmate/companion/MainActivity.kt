@@ -397,8 +397,6 @@ class MainActivity : ComponentActivity() {
                             val destinations = buildList {
                                 add(Triple(0, "Home", Icons.Default.Home))
                                 add(Triple(1, "Garage", Icons.Default.DirectionsCar))
-                                add(Triple(2, "QR", Icons.Default.QrCode2))
-                                add(Triple(3, "History", Icons.Default.History))
                                 add(Triple(4, "Alerts", Icons.Default.Notifications))
                                 add(Triple(5, "Chat", Icons.Default.Chat))
                                 if (isAdmin) add(Triple(6, "Admin", Icons.Default.Security))
@@ -903,10 +901,10 @@ class MainActivity : ComponentActivity() {
                     message = it.localizedMessage ?: "Could not disable QR."
                 }
         }
-        fun prepareQr(vehicle: com.google.firebase.firestore.DocumentSnapshot, regenerate: Boolean = false) {
+        fun prepareQr(vehicle: com.google.firebase.firestore.DocumentSnapshot) {
             val current = user ?: return
             val oldToken = vehicle.getString("qrToken")
-            val token = if (!regenerate && oldToken != null && vehicle.getBoolean("qrDisabled") != true) oldToken else UUID.randomUUID().toString().replace("-", "")
+            val token = oldToken ?: UUID.randomUUID().toString().replace("-", "")
             busy = true
             val publicData = hashMapOf<String, Any>(
                 "vehicleId" to vehicle.id,
@@ -925,10 +923,6 @@ class MainActivity : ComponentActivity() {
             if (allowContact) vehicle.getString("contactPhone")?.trim()?.takeIf { it.isNotBlank() }?.let { publicData["contactPhone"] = it }
             db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
                 .update(mapOf("qrToken" to token, "qrDisabled" to false, "updatedAt" to System.currentTimeMillis()))
-                .continueWithTask {
-                    if (regenerate && !oldToken.isNullOrBlank()) db.collection("publicVehicles").document(oldToken).delete()
-                    else com.google.android.gms.tasks.Tasks.forResult<Void>(null)
-                }
                 .continueWithTask { db.collection("publicVehicles").document(token).set(publicData) }
                 .addOnSuccessListener {
                     selectedId = vehicle.id
@@ -1110,9 +1104,6 @@ class MainActivity : ComponentActivity() {
                             Text(vehicle.getString("makeModel") ?: vehicle.getString("type") ?: "Vehicle", color = Muted, fontSize = 12.sp)
                             Button(onClick = { prepareQr(vehicle) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
                                 Text(if (active) "View QR" else if (!vehicle.getString("qrToken").isNullOrBlank()) "Enable QR" else "Generate QR")
-                            }
-                            if (selectedId == vehicle.id) OutlinedButton(onClick = { prepareQr(vehicle, true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                                Text("Regenerate QR (old sticker stops working)")
                             }
                             if (active) OutlinedButton(onClick = { disableQr(vehicle) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFA5A5))) {
                                 Text("Disable QR")
@@ -2049,6 +2040,18 @@ class MainActivity : ComponentActivity() {
                         fontWeight = FontWeight.Bold
                     )
                 }
+                if (!isSignUp) TextButton(
+                    onClick = {
+                        if (email.isBlank()) { error = "Enter your account email first."; return@TextButton }
+                        busy = true
+                        error = ""
+                        auth.sendPasswordResetEmail(email.trim())
+                            .addOnSuccessListener { error = "Password reset link sent. Check your inbox and spam folder."; busy = false }
+                            .addOnFailureListener { error = it.localizedMessage ?: "Could not send password reset email."; busy = false }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) { Text("Forgot password?", color = Mint) }
                 TextButton(
                     onClick = { isSignUp = !isSignUp; error = "" },
                     modifier = Modifier.align(Alignment.CenterHorizontally)
