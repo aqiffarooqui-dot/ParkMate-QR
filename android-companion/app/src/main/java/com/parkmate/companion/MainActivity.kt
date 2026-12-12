@@ -1917,9 +1917,14 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             messages.forEach { message ->
                                 val ownerMessage = message.getString("senderRole") == "owner"
-                                Column(Modifier.fillMaxWidth(), horizontalAlignment = if (ownerMessage) Alignment.End else Alignment.Start) {
-                                    Text(if (ownerMessage) "You" else "Visitor", color = Muted, fontSize = 10.sp)
-                                    Text(message.getString("text") ?: "", color = Color.White, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (ownerMessage) Color(0xFF254239) else PanelSoft).padding(11.dp))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (ownerMessage) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), horizontalAlignment = if (ownerMessage) Alignment.End else Alignment.Start) {
+                                        Text(if (ownerMessage) "You" else "Visitor", color = Muted, fontSize = 10.sp)
+                                        Text(message.getString("text") ?: "", color = Color.White, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (ownerMessage) Color(0xFF254239) else PanelSoft).padding(11.dp))
+                                    }
+                                    IconButton(onClick = { message.reference.delete().addOnFailureListener { status = it.localizedMessage ?: "Could not delete message." } }, modifier = Modifier.size(34.dp)) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete message", tint = Color(0xFFFF9999), modifier = Modifier.size(16.dp))
+                                    }
                                 }
                             }
                         }
