@@ -18,6 +18,7 @@ export async function startVehicleChat(token: string, vehicle: { vehicleId: stri
     registration: vehicle.registration,
     visitorUid: uid,
     lastMessage: text.trim(),
+    lastSenderRole: 'visitor',
     updatedAt: Date.now(),
     createdAt: Date.now(),
   })
@@ -31,7 +32,7 @@ export async function sendChatMessage(token: string, threadId: string, text: str
   const uid = await ensureChatIdentity()
   const threadRef = doc(db, 'publicVehicles', token, 'chats', threadId)
   await addDoc(collection(threadRef, 'messages'), { text: text.trim(), senderUid: uid, senderRole: role, createdAt: Date.now() })
-  await setDoc(threadRef, { lastMessage: text.trim(), updatedAt: Date.now() }, { merge: true })
+  await setDoc(threadRef, { lastMessage: text.trim(), lastSenderRole: role, updatedAt: Date.now() }, { merge: true })
 }
 
 export function watchChatMessages(token: string, threadId: string, callback: (items: ChatMessage[]) => void, onError: (error: Error) => void) {
