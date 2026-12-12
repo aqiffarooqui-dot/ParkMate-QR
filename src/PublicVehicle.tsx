@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getPublicVehicle, submitParkingReport, submitAbuseReport } from './vehicleService'
+import { sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
 
 type PublicVehicleData = {
   registration: string
   type: string
   makeModel: string
   color?: string
+  vehicleId?: string
   contactPhone?: string
   showPhone?: boolean
   showCall?: boolean
@@ -29,10 +31,33 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [highSending, setHighSending] = useState(false)
   const [highSent, setHighSent] = useState(false)
   const [highError, setHighError] = useState('')
+  const [chatText, setChatText] = useState('')
+  const [chatThread, setChatThread] = useState<string | null>(null)
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
+  const [chatSending, setChatSending] = useState(false)
+  const [chatError, setChatError] = useState('')
 
   useEffect(() => {
     getPublicVehicle(token).then(data => setVehicle(data)).catch(() => setError('Could not load this vehicle. Please try again.')).finally(() => setLoading(false))
   }, [token])
+
+  useEffect(() => {
+    if (!chatThread) return
+    return watchChatMessages(token, chatThread, setChatMessages, () => setChatError('Could not load this conversation.'))
+  }, [token, chatThread])
+
+  async function sendChat(e: FormEvent) {
+    e.preventDefault()
+    const text = chatText.trim()
+    if (!text || !vehicle || chatSending) return
+    setChatSending(true); setChatError('')
+    try {
+      if (chatThread) await sendChatMessage(token, chatThread, text, 'visitor')
+      else { const id = await startVehicleChat(token, { vehicleId: vehicle.vehicleId!, registration: vehicle.registration }, text); setChatThread(id) }
+      setChatText('')
+    } catch { setChatError('Message could not be sent. Please enable Anonymous sign-in in Firebase Authentication and try again.') }
+    finally { setChatSending(false) }
+  }
 
   async function report(e: FormEvent) {
     e.preventDefault()
@@ -142,6 +167,12 @@ export default function PublicVehicle({ token }: { token: string }) {
           </div>
         </section>}
 
+        <section className="visitor-report-card visitor-chat-card">
+          <div className="visitor-report-heading"><div className="visitor-report-icon">✉</div><div><p className="visitor-kicker">PRIVATE IN-APP CHAT</p><h2>Chat with the owner</h2><p>Send a message without sharing your phone number. Replies appear here.</p></div></div>
+          {chatThread && <div className="visitor-chat-messages" aria-live="polite">{chatMessages.map(item => <div key={item.id} className={item.senderRole === "visitor" ? "visitor-chat-bubble mine" : "visitor-chat-bubble"}><small>{item.senderRole === "visitor" ? "You" : "Vehicle owner"}</small><p>{item.text}</p></div>)}</div>}
+          <form className="visitor-form" onSubmit={sendChat}><label>Your message<textarea rows={3} maxLength={1000} value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Hi, I’m contacting you about your vehicle…" required /></label>{chatError && <p className="error">{chatError}</p>}<button className="visitor-submit-button" disabled={chatSending || !chatText.trim()}>{chatSending ? "Sending…" : chatThread ? "Send message" : "Start chat"} <span>→</span></button></form>
+          <small className="visitor-chat-privacy">Your chat is linked to this QR. Your phone number is not shared.</small>
+        </section>
         <section className="visitor-report-card high-alert-card">
           <div className="visitor-report-heading">
             <div className="visitor-report-icon">!</div>
