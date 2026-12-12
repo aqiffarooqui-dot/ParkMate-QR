@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getPublicVehicle, submitParkingReport, submitAbuseReport } from './vehicleService'
-import { sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
+import { ensureChatIdentity, sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
 
 type PublicVehicleData = {
   registration: string
@@ -32,7 +32,7 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [highSent, setHighSent] = useState(false)
   const [highError, setHighError] = useState('')
   const [chatText, setChatText] = useState('')
-  const [chatThread, setChatThread] = useState<string | null>(() => window.localStorage.getItem(`parkmate-chat-${token}`))
+  const [chatReady, setChatReady] = useState(false)\n  const [chatThread, setChatThread] = useState<string | null>(() => window.localStorage.getItem(`parkmate-chat-${token}`))
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
   const [chatSending, setChatSending] = useState(false)
   const [chatError, setChatError] = useState('')
@@ -49,13 +49,13 @@ export default function PublicVehicle({ token }: { token: string }) {
   async function sendChat(e: FormEvent) {
     e.preventDefault()
     const text = chatText.trim()
-    if (!text || !vehicle || chatSending) return
+    if (!text || !vehicle || chatSending || !chatReady) return
     setChatSending(true); setChatError('')
     try {
       if (chatThread) await sendChatMessage(token, chatThread, text, 'visitor')
       else { const id = await startVehicleChat(token, { vehicleId: vehicle.vehicleId!, registration: vehicle.registration }, text); setChatThread(id); window.localStorage.setItem(`parkmate-chat-${token}`, id) }
       setChatText('')
-    } catch { setChatError('Message could not be sent. Please enable Anonymous sign-in in Firebase Authentication and try again.') }
+    } catch (reason: unknown) {\n      const code = typeof reason === 'object' && reason && 'code' in reason ? String((reason as {code: unknown}).code) : ''\n      const detail = reason instanceof Error ? reason.message : String(reason)\n      setChatError(code ? `Chat failed (${code}): ${detail}` : `Chat failed: ${detail}`)\n    }
     finally { setChatSending(false) }
   }
 
@@ -170,7 +170,7 @@ export default function PublicVehicle({ token }: { token: string }) {
         <section className="visitor-report-card visitor-chat-card">
           <div className="visitor-report-heading"><div className="visitor-report-icon">✉</div><div><p className="visitor-kicker">PRIVATE IN-APP CHAT</p><h2>Chat with the owner</h2><p>Send a message without sharing your phone number. Replies appear here.</p></div></div>
           {chatThread && <div className="visitor-chat-messages" aria-live="polite">{chatMessages.map(item => <div key={item.id} className={item.senderRole === "visitor" ? "visitor-chat-bubble mine" : "visitor-chat-bubble"}><small>{item.senderRole === "visitor" ? "You" : "Vehicle owner"}</small><p>{item.text}</p></div>)}</div>}
-          <form className="visitor-form" onSubmit={sendChat}><label>Your message<textarea rows={3} maxLength={1000} value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Hi, I’m contacting you about your vehicle…" required /></label>{chatError && <p className="error">{chatError}</p>}<button className="visitor-submit-button" disabled={chatSending || !chatText.trim()}>{chatSending ? "Sending…" : chatThread ? "Send message" : "Start chat"} <span>→</span></button></form>
+          <form className="visitor-form" onSubmit={sendChat}><label>Your message<textarea rows={3} maxLength={1000} value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Hi, I’m contacting you about your vehicle…" required /></label>{chatError && <p className="error">{chatError}</p>}<button className="visitor-submit-button" disabled={chatSending || !chatReady || !chatText.trim()}>{!chatReady ? "Connecting securely…" : chatSending ? "Sending…" : chatThread ? "Send message" : "Start chat"} <span>→</span></button></form>
           <small className="visitor-chat-privacy">Your chat is linked to this QR. Your phone number is not shared.</small>
         </section>
         <section className="visitor-report-card high-alert-card">
