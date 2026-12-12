@@ -82,7 +82,16 @@ export default function App() {
     return () => stops.forEach(stop => stop())
   }, [user, vehicles])
 
-  async function resetPassword() {\n    setError(''); setNotice('')\n    if (!email.trim()) { setError('Enter your account email first.'); return }\n    setBusy(true)\n    try { await sendPasswordResetEmail(auth, email.trim()); setNotice('Password reset link sent. Check your inbox and spam folder.') }\n    catch (e) { setError(e instanceof Error ? e.message : 'Could not send password reset email.') }\n    finally { setBusy(false) }\n  }\n\n  async function authenticate(e: FormEvent) {
+  async function resetPassword() {
+    setError(''); setNotice('')
+    if (!email.trim()) { setError('Enter your account email first.'); return }
+    setBusy(true)
+    try { await sendPasswordResetEmail(auth, email.trim()); setNotice('Password reset link sent. Check your inbox and spam folder.') }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not send password reset email.') }
+    finally { setBusy(false) }
+  }
+
+  async function authenticate(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError('')
     try {
       if (mode === 'signup') await createUserWithEmailAndPassword(auth, email.trim(), password)
@@ -320,7 +329,8 @@ export default function App() {
         {error && <p className="error">{error}</p>}
         <button disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
       </form>
-      {mode === 'login' && <button type="button" className="text-button forgot-password" disabled={busy} onClick={resetPassword}>Forgot password?</button>}\n      <p className="switch">{mode === 'login' ? 'New to ParkMate?' : 'Already have an account?'} <button className="text-button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError('') }}>{mode === 'login' ? 'Create account' : 'Sign in'}</button></p>
+      {mode === 'login' && <button type="button" className="text-button forgot-password" disabled={busy} onClick={resetPassword}>Forgot password?</button>}
+      <p className="switch">{mode === 'login' ? 'New to ParkMate?' : 'Already have an account?'} <button className="text-button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError('') }}>{mode === 'login' ? 'Create account' : 'Sign in'}</button></p>
     </section>
   </main>
 
