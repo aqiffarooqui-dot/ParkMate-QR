@@ -134,7 +134,7 @@ export default function PublicVehicle({ token }: { token: string }) {
             {(vehicle.showSms ?? false) && <a className="visitor-contact-card text" href={`sms:${vehicle.contactPhone}`}>
               <span className="visitor-action-icon">✉</span><span><b>Send a text</b><small>Message by SMS</small></span><span className="visitor-action-arrow">↗</span>
             </a>}
-            {(vehicle.showWhatsApp ?? false) && <a className="visitor-contact-card whatsapp" href={`https://wa.me/${vehicle.contactPhone.replace(/\\D/g, '')}`} target="_blank" rel="noreferrer">
+            {(vehicle.showWhatsApp ?? false) && <a className="visitor-contact-card whatsapp" href={`https://wa.me/${vehicle.contactPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
               <span className="visitor-action-icon">◉</span><span><b>WhatsApp</b><small>Chat with the owner</small></span><span className="visitor-action-arrow">↗</span>
             </a>}
           </div>
