@@ -855,13 +855,14 @@ class MainActivity : ComponentActivity() {
                 "type" to (vehicle.getString("type") ?: "Car"),
                 "makeModel" to (vehicle.getString("makeModel") ?: ""),
                 "color" to (vehicle.getString("color") ?: ""),
+                "showPhone" to (vehicle.getBoolean("showPhone") ?: false),
                 "showCall" to (vehicle.getBoolean("showCall") ?: vehicle.getBoolean("shareContact") ?: false),
                 "showSms" to (vehicle.getBoolean("showSms") ?: vehicle.getBoolean("shareContact") ?: false),
                 "showWhatsApp" to (vehicle.getBoolean("showWhatsApp") ?: vehicle.getBoolean("shareContact") ?: false),
                 "updatedAt" to System.currentTimeMillis()
             )
-            val allowContact = (publicData["showCall"] as Boolean) ||
-                (publicData["showSms"] as Boolean) || (publicData["showWhatsApp"] as Boolean)
+            val allowContact = (publicData["showPhone"] as Boolean) ||
+                (publicData["showCall"] as Boolean) || (publicData["showSms"] as Boolean) || (publicData["showWhatsApp"] as Boolean)
             if (allowContact) vehicle.getString("contactPhone")?.trim()?.takeIf { it.isNotBlank() }?.let { publicData["contactPhone"] = it }
             db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
                 .update(mapOf("qrToken" to token, "qrDisabled" to false, "updatedAt" to System.currentTimeMillis()))
