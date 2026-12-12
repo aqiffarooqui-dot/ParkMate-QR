@@ -6,6 +6,7 @@ export type ChatMessage = { id: string; text: string; senderUid: string; senderR
 export type ChatThread = { id: string; token: string; vehicleId: string; registration: string; visitorUid: string; lastMessage: string; updatedAt: number }
 
 export async function ensureChatIdentity() {
+  await auth.authStateReady()
   const user = auth.currentUser ?? (await signInAnonymously(auth)).user
   await user.getIdToken(true)
   return user.uid
