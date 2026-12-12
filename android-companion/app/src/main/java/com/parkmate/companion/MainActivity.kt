@@ -1230,7 +1230,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2, colors = fieldColors())
-                        OutlinedTextField(contactPhone, { contactPhone = it }, label = { Text("Contact phone (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                        OutlinedTextField(contactPhone, { contactPhone = it }, label = { Text("Contact / WhatsApp number (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
                         Text("Public QR contact permissions", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("Show contact number", color = Color.White, modifier = Modifier.weight(1f))
@@ -1393,17 +1393,25 @@ class MainActivity : ComponentActivity() {
                                     }
                                     .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Could not update contact visibility." }
                             }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Show number", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                                Switch(checked = phoneVisible, onCheckedChange = { updateContactVisibility("showPhone", it) })
-                                Text("Direct call", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                                Switch(checked = callVisible, onCheckedChange = { updateContactVisibility("showCall", it) })
-                                Text("SMS", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                                Switch(checked = smsVisible, onCheckedChange = { updateContactVisibility("showSms", it) })
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Show number", color = Color.White, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                                    Switch(checked = phoneVisible, onCheckedChange = { updateContactVisibility("showPhone", it) })
+                                }
+                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Direct call", color = Color.White, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                                    Switch(checked = callVisible, onCheckedChange = { updateContactVisibility("showCall", it) })
+                                }
                             }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("WhatsApp", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                                Switch(checked = whatsappVisible, onCheckedChange = { updateContactVisibility("showWhatsApp", it) })
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("SMS", color = Color.White, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                                    Switch(checked = smsVisible, onCheckedChange = { updateContactVisibility("showSms", it) })
+                                }
+                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("WhatsApp", color = Color.White, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                                    Switch(checked = whatsappVisible, onCheckedChange = { updateContactVisibility("showWhatsApp", it) })
+                                }
                             }
                         }
                     }
