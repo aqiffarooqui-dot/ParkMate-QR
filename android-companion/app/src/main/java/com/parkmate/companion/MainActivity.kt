@@ -603,7 +603,7 @@ class MainActivity : ComponentActivity() {
                 val token = vehicle.getString("qrToken")
                 if (token.isNullOrBlank() || vehicle.getBoolean("qrDisabled") == true || user == null) null
                 else db.collection("publicVehicles").document(token).collection("reports")
-                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(50)
+                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
                     .addSnapshotListener { snapshot, error ->
                         if (error != null) message = error.localizedMessage ?: "Could not load parking alerts."
                         else reportsByVehicle = reportsByVehicle + (vehicle.id to snapshot?.documents.orEmpty())
@@ -628,13 +628,13 @@ class MainActivity : ComponentActivity() {
         if (confirmClearAll) AlertDialog(
             onDismissRequest = { confirmClearAll = false },
             title = { Text("Clear all alerts?") },
-            text = { Text("All currently loaded alerts for your active vehicle QR codes will be deleted.") },
+            text = { Text("All alerts for your active vehicle QR codes will be permanently deleted.") },
             confirmButton = { TextButton(onClick = {
                 val docs = reportsByVehicle.values.flatten()
                 busy = true
                 val batches = docs.chunked(400)
                 fun deleteBatch(index: Int) {
-                    if (index >= batches.size) { busy = false; confirmClearAll = false; message = "All loaded alerts cleared."; return }
+                    if (index >= batches.size) { busy = false; confirmClearAll = false; message = "All alerts cleared."; return }
                     val batch = db.batch()
                     batches[index].forEach { batch.delete(it.reference) }
                     batch.commit().addOnSuccessListener { deleteBatch(index + 1) }
