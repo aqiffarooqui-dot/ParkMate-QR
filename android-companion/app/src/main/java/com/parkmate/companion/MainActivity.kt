@@ -1988,12 +1988,12 @@ class MainActivity : ComponentActivity() {
                                             sending = false
                                         }
                                         .addOnFailureListener { error ->
-                                            status = "Message saved, but chat preview update failed (${error.code}): ${error.localizedMessage ?: "Unknown Firestore error"}"
+                                            status = "Message saved, but chat preview update failed: ${error.localizedMessage ?: "Unknown Firestore error"}"
                                             sending = false
                                         }
                                 }
                                 .addOnFailureListener { error ->
-                                    status = "Reply failed (${error.code}): ${error.localizedMessage ?: "Unknown Firestore error"}"
+                                    status = "Reply failed: ${error.localizedMessage ?: "Unknown Firestore error"}"
                                     sending = false
                                 }
                         }, enabled = draft.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) { Text(if (sending) "Sending…" else "Send reply", fontWeight = FontWeight.Bold) }
