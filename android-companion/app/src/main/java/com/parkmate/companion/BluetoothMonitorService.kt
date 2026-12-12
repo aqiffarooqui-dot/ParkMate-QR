@@ -4,7 +4,10 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothProfile
@@ -35,6 +38,8 @@ class BluetoothMonitorService : Service() {
     private var serviceActive = false
     private var captureInProgress = false
     private var carConnected = false
+    private var vehicleAlertListener: com.google.firebase.firestore.ListenerRegistration? = null
+    private val reportAlertListeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
 
     private val disconnectReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -145,7 +150,98 @@ class BluetoothMonitorService : Service() {
         // can still trigger a parking save.
         checkAlreadyConnectedProfile(BluetoothProfile.A2DP)
         checkAlreadyConnectedProfile(BluetoothProfile.HEADSET)
+        attachUrgentAlertListeners()
         return START_STICKY
+    }
+
+    private fun attachUrgentAlertListeners() {
+        val ownerUid = uid ?: return
+        val db = FirebaseFirestore.getInstance()
+        vehicleAlertListener?.remove()
+        reportAlertListeners.forEach { it.remove() }
+        reportAlertListeners.clear()
+        vehicleAlertListener = db.collection("users").document(ownerUid).collection("vehicles")
+            .addSnapshotListener { vehiclesSnapshot, vehicleError ->
+                if (!serviceActive || vehicleError != null || vehiclesSnapshot == null) return@addSnapshotListener
+                reportAlertListeners.forEach { it.remove() }
+                reportAlertListeners.clear()
+                vehiclesSnapshot.documents.forEach { vehicle ->
+                    val token = vehicle.getString("qrToken")
+                    if (token.isNullOrBlank() || vehicle.getBoolean("qrDisabled") == true) return@forEach
+                    var firstSnapshot = true
+                    val listener = db.collection("publicVehicles").document(token).collection("reports")
+                        .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                        .limit(20)
+                        .addSnapshotListener { reportsSnapshot, reportError ->
+                            if (!serviceActive || reportError != null || reportsSnapshot == null) return@addSnapshotListener
+                            if (firstSnapshot) {
+                                firstSnapshot = false
+                                return@addSnapshotListener
+                            }
+                            reportsSnapshot.documentChanges
+                                .filter { it.type == com.google.firebase.firestore.DocumentChange.Type.ADDED }
+                                .filter { it.document.getString("category") == "HIGH_LEVEL_ALERT" }
+                                .forEach { change ->
+                                    showUrgentAlert(
+                                        vehicle.getString("registration") ?: "Your vehicle",
+                                        change.document.getString("message") ?: "A visitor needs your immediate attention.",
+                                        change.document.id
+                                    )
+                                }
+                        }
+                    reportAlertListeners.add(listener)
+                }
+            }
+    }
+
+    private fun showUrgentAlert(registration: String, message: String, reportId: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        val prefs = getSharedPreferences("parkmate_alert_dedupe", Context.MODE_PRIVATE)
+        val key = "report_$reportId"
+        if (prefs.getBoolean(key, false)) return
+        prefs.edit().putBoolean(key, true).apply()
+
+        val channelId = "parkmate_high_level_alerts"
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "High-level vehicle alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Urgent alerts sent by visitors scanning your ParkMate QR sticker"
+                    enableVibration(true)
+                    setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+            )
+        }
+        val title = "Urgent vehicle alert"
+        val body = "$registration · $message"
+        val alertIntent = Intent(this, HighAlertActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("title", title)
+            putExtra("body", body)
+        }
+        val pending = PendingIntent.getActivity(
+            this, reportId.hashCode(), alertIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setVibrate(longArrayOf(0, 700, 300, 700, 300, 900))
+            .setFullScreenIntent(pending, true)
+            .setContentIntent(pending)
+            .build()
+        manager.notify(reportId.hashCode(), notification)
     }
 
     private fun checkAlreadyConnectedProfile(profile: Int) {
@@ -289,6 +385,10 @@ class BluetoothMonitorService : Service() {
     override fun onDestroy() {
         serviceActive = false
         captureInProgress = false
+        vehicleAlertListener?.remove()
+        vehicleAlertListener = null
+        reportAlertListeners.forEach { it.remove() }
+        reportAlertListeners.clear()
         if (receiverRegistered) {
             try { unregisterReceiver(disconnectReceiver) } catch (_: IllegalArgumentException) { }
             receiverRegistered = false
