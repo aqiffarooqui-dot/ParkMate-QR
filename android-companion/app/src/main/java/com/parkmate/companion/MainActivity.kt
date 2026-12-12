@@ -1825,6 +1825,8 @@ class MainActivity : ComponentActivity() {
         var draft by remember { mutableStateOf("") }
         var status by remember { mutableStateOf("") }
         var sending by remember { mutableStateOf(false) }
+        var deleteTarget by remember { mutableStateOf<Map<String, Any?>?>(null) }
+        var clearAllChats by remember { mutableStateOf(false) }
 
         DisposableEffect(uid) {
             if (uid.isNullOrBlank()) onDispose { } else {
@@ -1868,8 +1870,28 @@ class MainActivity : ComponentActivity() {
                 onDispose { listener.remove() }
             }
         }
+        if (deleteTarget != null) AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("Delete conversation?") }, text = { Text("All messages in this conversation will be deleted.") }, confirmButton = { TextButton(onClick = {
+            val item = deleteTarget ?: return@TextButton
+            val token = item["token"] as? String ?: return@TextButton
+            val id = item["id"] as? String ?: return@TextButton
+            val ref = db.collection("publicVehicles").document(token).collection("chats").document(id)
+            ref.collection("messages").get().addOnSuccessListener { snap ->
+                val batch = db.batch(); snap.documents.forEach { batch.delete(it.reference) }
+                batch.commit().addOnSuccessListener { ref.delete().addOnSuccessListener { if (selected?.get("id") == id) selected = null; status = "Conversation deleted." }.addOnFailureListener { status = it.localizedMessage ?: "Delete failed." } }.addOnFailureListener { status = it.localizedMessage ?: "Could not delete messages." }
+            }.addOnFailureListener { status = it.localizedMessage ?: "Could not load messages." }
+            deleteTarget = null
+        }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
+        if (clearAllChats) AlertDialog(onDismissRequest = { clearAllChats = false }, title = { Text("Delete all chats?") }, text = { Text("All conversations and their messages will be permanently deleted.") }, confirmButton = { TextButton(onClick = {
+            val all = conversations.toList(); var remaining = all.size
+            if (remaining == 0) { clearAllChats = false } else all.forEach { item ->
+                val token = item["token"] as? String; val id = item["id"] as? String
+                if (token == null || id == null) { remaining--; return@forEach }
+                val ref = db.collection("publicVehicles").document(token).collection("chats").document(id)
+                ref.collection("messages").get().addOnSuccessListener { snap -> val batch = db.batch(); snap.documents.forEach { batch.delete(it.reference) }; batch.commit().addOnSuccessListener { ref.delete().addOnCompleteListener { remaining--; if (remaining == 0) { selected = null; status = "All conversations deleted."; clearAllChats = false } } } }
+            }
+        }) { Text("Delete all") } }, dismissButton = { TextButton(onClick = { clearAllChats = false }) { Text("Cancel") } })
         Column(Modifier.fillMaxSize().background(Ink).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionTitle("Vehicle chat", "Reply to visitors who contact you through your QR sticker.")
+            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { SectionTitle("Vehicle chat", "Reply to visitors who contact you through your QR sticker.") }; TextButton(onClick = { clearAllChats = true }, enabled = conversations.isNotEmpty()) { Text("Delete all", color = Color(0xFFFF9999)) } }
             if (conversations.isEmpty()) {
                 CardBlock { Text("No conversations yet", color = Color.White, fontWeight = FontWeight.Bold); Text("When a visitor starts a chat from your vehicle QR, it will appear here.", color = Muted, fontSize = 12.sp) }
             } else {
@@ -1877,11 +1899,14 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     conversations.forEach { thread ->
                         val isSelected = selected?.get("id") == thread["id"] && selected?.get("token") == thread["token"]
-                        Surface(onClick = { selected = thread }, shape = RoundedCornerShape(14.dp), color = if (isSelected) Color(0xFF254239) else Panel, border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Mint else Color.White.copy(alpha = 0.08f))) {
-                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(thread["registration"] as? String ?: "Vehicle chat", color = Color.White, fontWeight = FontWeight.Bold)
-                                Text(thread["lastMessage"] as? String ?: "New message", color = Muted, fontSize = 12.sp, maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(onClick = { selected = thread }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = if (isSelected) Color(0xFF254239) else Panel, border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Mint else Color.White.copy(alpha = 0.08f))) {
+                                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(thread["registration"] as? String ?: "Vehicle chat", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text(thread["lastMessage"] as? String ?: "New message", color = Muted, fontSize = 12.sp, maxLines = 1)
+                                }
                             }
+                            IconButton(onClick = { deleteTarget = thread }) { Icon(Icons.Default.Delete, contentDescription = "Delete conversation", tint = Color(0xFFFF9999)) }
                         }
                     }
                 }
