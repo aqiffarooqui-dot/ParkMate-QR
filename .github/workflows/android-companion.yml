@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "android-companion/**"
+      - "firestore.rules"
       - ".github/workflows/android-companion.yml"
 
 jobs:
@@ -28,6 +29,12 @@ jobs:
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::warning::Add GOOGLE_SERVICES_JSON repository secret after registering Android app com.parkmate.companion in Firebase."
           fi
+      - name: Validate Firebase Android project and package
+        if: steps.firebase-config.outputs.configured == 'true'
+        run: |
+          jq -e '.project_info.project_id == "parkmate-qr" and any(.client[]; .client_info.android_client_info.package_name == "com.parkmate.companion")' android-companion/app/google-services.json > /dev/null
+          echo "Firebase Android configuration matches ParkMate QR."
+
       - name: Set up Java
         if: steps.firebase-config.outputs.configured == 'true'
         uses: actions/setup-java@v4
