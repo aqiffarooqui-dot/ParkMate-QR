@@ -140,17 +140,6 @@ export default function App() {
     finally { setBusy(false) }
   }
 
-  async function replaceQR(vehicle: Vehicle) {
-    if (!user || !window.confirm('Replace this QR? The old printed QR will stop working permanently.')) return
-    setBusy(true); setError(''); setNotice('')
-    try {
-      const token = await regenerateVehicleQR(user.uid, vehicle)
-      setSelectedQR({ ...vehicle, qrToken: token, qrDisabled: false })
-      setNotice('New QR created. Download and replace any old printed sticker.')
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not replace QR') }
-    finally { setBusy(false) }
-  }
-
   function createStickerImage(): Promise<File | null> {
     const qr = qrCanvas.current
     if (!qr || !selectedQR) return Promise.resolve(null)
