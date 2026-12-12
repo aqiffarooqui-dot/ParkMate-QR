@@ -32,7 +32,7 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [highSent, setHighSent] = useState(false)
   const [highError, setHighError] = useState('')
   const [chatText, setChatText] = useState('')
-  const [chatThread, setChatThread] = useState<string | null>(null)
+  const [chatThread, setChatThread] = useState<string | null>(() => window.localStorage.getItem(`parkmate-chat-${token}`))
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
   const [chatSending, setChatSending] = useState(false)
   const [chatError, setChatError] = useState('')
@@ -53,7 +53,7 @@ export default function PublicVehicle({ token }: { token: string }) {
     setChatSending(true); setChatError('')
     try {
       if (chatThread) await sendChatMessage(token, chatThread, text, 'visitor')
-      else { const id = await startVehicleChat(token, { vehicleId: vehicle.vehicleId!, registration: vehicle.registration }, text); setChatThread(id) }
+      else { const id = await startVehicleChat(token, { vehicleId: vehicle.vehicleId!, registration: vehicle.registration }, text); setChatThread(id); window.localStorage.setItem(`parkmate-chat-${token}`, id) }
       setChatText('')
     } catch { setChatError('Message could not be sent. Please enable Anonymous sign-in in Firebase Authentication and try again.') }
     finally { setChatSending(false) }
