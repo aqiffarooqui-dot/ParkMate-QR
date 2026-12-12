@@ -282,10 +282,9 @@ class MainActivity : ComponentActivity() {
                     .set(mapOf("fcmToken" to token, "updatedAt" to System.currentTimeMillis()))
             }
         }
-        val activityResumed = (LocalContext.current as? MainActivity)?.activityResumed == true
-        DisposableEffect(signedInUser?.uid, activityResumed) {
+        DisposableEffect(signedInUser?.uid) {
             val uid = signedInUser?.uid
-            if (uid == null || !activityResumed) {
+            if (uid == null) {
                 onDispose { }
             } else {
                 val reportListeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
