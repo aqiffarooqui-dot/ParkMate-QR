@@ -7,6 +7,7 @@ type PublicVehicleData = {
   makeModel: string
   color?: string
   contactPhone?: string
+  showPhone?: boolean
   showCall?: boolean
   showSms?: boolean
   showWhatsApp?: boolean
@@ -128,6 +129,7 @@ export default function PublicVehicle({ token }: { token: string }) {
             <span className="visitor-private-tag">Owner enabled</span>
           </div>
           <div className="visitor-contact-grid">
+            {(vehicle.showPhone ?? false) && <div className="visitor-contact-card phone"><span className="visitor-action-icon">☎</span><span><b>Contact number</b><small>{vehicle.contactPhone}</small></span></div>}
             {(vehicle.showCall ?? false) && <a className="visitor-contact-card call" href={`tel:${vehicle.contactPhone}`}>
               <span className="visitor-action-icon">☎</span><span><b>Call owner</b><small>Speak directly</small></span><span className="visitor-action-arrow">↗</span>
             </a>}
