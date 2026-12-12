@@ -17,10 +17,11 @@ export type AbuseReport = {
 }
 
 function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
+  const showPhone = vehicle.showPhone ?? false
   const showCall = vehicle.showCall ?? vehicle.shareContact ?? false
   const showSms = vehicle.showSms ?? vehicle.shareContact ?? false
   const showWhatsApp = vehicle.showWhatsApp ?? vehicle.shareContact ?? false
-  const hasContactAction = showCall || showSms || showWhatsApp
+  const hasContactAction = showPhone || showCall || showSms || showWhatsApp
   return {
     vehicleId,
     registration: vehicle.registration,
@@ -28,6 +29,7 @@ function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
     makeModel: vehicle.makeModel,
     color: vehicle.color,
     ...(hasContactAction && vehicle.contactPhone?.trim() ? { contactPhone: vehicle.contactPhone.trim() } : {}),
+    showPhone,
     showCall,
     showSms,
     showWhatsApp,
@@ -60,10 +62,10 @@ export async function editVehicle(uid: string, id: string, input: VehicleInput) 
   }
 }
 
-export async function updateVehicleContactSettings(uid: string, id: string, settings: Pick<Vehicle, 'contactPhone' | 'showCall' | 'showSms' | 'showWhatsApp'>) {
+export async function updateVehicleContactSettings(uid: string, id: string, settings: Pick<Vehicle, 'contactPhone' | 'showPhone' | 'showCall' | 'showSms' | 'showWhatsApp'>) {
   const vehicleRef = doc(db, 'users', uid, 'vehicles', id)
   const safeSettings = Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined))
-  await updateDoc(vehicleRef, { ...safeSettings, shareContact: !!(settings.showCall || settings.showSms || settings.showWhatsApp), updatedAt: Date.now() })
+  await updateDoc(vehicleRef, { ...safeSettings, shareContact: !!(settings.showPhone || settings.showCall || settings.showSms || settings.showWhatsApp), updatedAt: Date.now() })
   const saved = await getDoc(vehicleRef)
   if (!saved.exists()) throw new Error('Vehicle was not found.')
   const vehicle = { id, ...saved.data() } as Vehicle
