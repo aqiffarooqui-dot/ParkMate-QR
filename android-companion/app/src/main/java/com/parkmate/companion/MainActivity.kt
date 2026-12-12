@@ -929,6 +929,16 @@ class MainActivity : ComponentActivity() {
                                     .onFailure { message = it.localizedMessage ?: "Could not open the print service." }
                             }, modifier = Modifier.fillMaxWidth()) { Text("Print sticker") }
                             OutlinedButton(onClick = {
+                                val url = qrUrl
+                                if (url.isNullOrBlank()) {
+                                    message = "QR link is not ready yet."
+                                } else {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ParkMate QR link", url))
+                                    message = "QR link copied. You can paste it anywhere."
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Copy QR link") }
+                            OutlinedButton(onClick = {
                                 val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, qrUrl) }
                                 startActivity(Intent.createChooser(share, "Share ParkMate QR link"))
                             }, modifier = Modifier.fillMaxWidth()) { Text("Share QR link") }
