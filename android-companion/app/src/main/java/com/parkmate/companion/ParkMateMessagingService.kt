@@ -25,6 +25,12 @@ class ParkMateMessagingService : FirebaseMessagingService() {
         val body = message.data["body"] ?: "Someone needs your immediate attention."
         val registration = message.data["registration"] ?: "Your vehicle"
         val reportId = message.data["reportId"]
+        if (!reportId.isNullOrBlank()) {
+            val prefs = getSharedPreferences("parkmate_alert_dedupe", MODE_PRIVATE)
+            val key = "report_$reportId"
+            if (prefs.getBoolean(key, false)) return
+            prefs.edit().putBoolean(key, true).apply()
+        }
         showHighAlert(title, "$registration · $body", reportId)
     }
 
