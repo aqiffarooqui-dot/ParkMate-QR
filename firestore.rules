@@ -182,7 +182,16 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /userProfiles/{uid} {\n      allow read: if signedInAs(uid) || isAdmin();\n      allow create, update: if signedInAs(uid)\n        && request.resource.data.uid == uid\n        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])\n        && request.resource.data.email is string;\n      allow delete: if false;\n    }\n\n    match /subscriptions/{uid} {
+    match /userProfiles/{uid} {
+      allow read: if signedInAs(uid) || isAdmin();
+      allow create, update: if signedInAs(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && request.resource.data.email is string;
+      allow delete: if false;
+    }
+
+    match /subscriptions/{uid} {
       allow read: if signedInAs(uid) || isAdmin();
       allow create, update: if isAdmin()
         && request.resource.data.uid == uid
