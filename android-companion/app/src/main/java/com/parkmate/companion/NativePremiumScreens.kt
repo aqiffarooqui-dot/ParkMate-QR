@@ -65,7 +65,7 @@ fun NativePremiumCenter(db: FirebaseFirestore, user: FirebaseUser, ink: Color, p
     var instructions by remember { mutableStateOf("Pay the exact amount and enter the UPI transaction reference below.") }
     var utr by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    var subscription by remember { mutableStateOf<Map<String, Any>?>(null) }
+    var subscription by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
     var requests by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -79,7 +79,7 @@ fun NativePremiumCenter(db: FirebaseFirestore, user: FirebaseUser, ink: Color, p
             }
         }
         val b = db.collection("subscriptions").document(user.uid).addSnapshotListener { s, _ ->
-            subscription = if (s?.exists() == true) s.data else null
+            subscription = s?.takeIf { it.exists() }
         }
         val c = db.collection("premiumRequests").whereEqualTo("uid", user.uid).limit(20).addSnapshotListener { s, _ ->
             requests = s?.documents.orEmpty().sortedByDescending { it.getLong("createdAt") ?: 0L }
