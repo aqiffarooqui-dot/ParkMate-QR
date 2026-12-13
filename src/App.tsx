@@ -4,6 +4,7 @@ import { QRCodeCanvas } from 'qrcode.react'
 import './sticker.css'
 import { auth, db } from './firebase'
 import { doc, getDoc } from 'firebase/firestore'
+import { syncUserProfile } from './premiumService'
 import AdminPanel from './AdminPanel'
 import ChatInbox from './ChatInbox'
 import PremiumCenter from './PremiumCenter'
@@ -37,6 +38,7 @@ export default function App() {
   const qrCanvas = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true) }), [])
+  useEffect(() => { if (user) syncUserProfile(user.uid, user.email || '', user.displayName || '').catch(e => setError(e instanceof Error ? e.message : 'Could not sync account profile.')) }, [user])
   useEffect(() => {
     let active = true
     setIsAdmin(false)
