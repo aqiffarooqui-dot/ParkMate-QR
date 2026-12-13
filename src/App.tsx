@@ -4,8 +4,10 @@ import { QRCodeCanvas } from 'qrcode.react'
 import './sticker.css'
 import { auth, db } from './firebase'
 import { doc, getDoc } from 'firebase/firestore'
+import { syncUserProfile, subscribeMyPremium, type Subscription } from './premiumService'
 import AdminPanel from './AdminPanel'
 import ChatInbox from './ChatInbox'
+import PremiumCenter from './PremiumCenter'
 import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
@@ -17,6 +19,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authReady, setAuthReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [subscription, setSubscription] = useState<Subscription | null>(null)
   const [adminChecked, setAdminChecked] = useState(false)
   const [showAdmin, setShowAdmin] = useState(false)
   const [mode, setMode] = useState<'login' | 'signup'>('login')
@@ -36,6 +39,8 @@ export default function App() {
   const qrCanvas = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true) }), [])
+  useEffect(() => { if (user) syncUserProfile(user.uid, user.email || '', user.displayName || '').catch(e => setError(e instanceof Error ? e.message : 'Could not sync account profile.')) }, [user])
+  useEffect(() => { if (!user) { setSubscription(null); return } return subscribeMyPremium(user.uid, setSubscription, e => setError(e.message)) }, [user])
   useEffect(() => {
     let active = true
     setIsAdmin(false)
@@ -107,6 +112,9 @@ export default function App() {
     try {
       const clean = { ...form, shareContact: !!(form.showCall || form.showSms || form.showWhatsApp), registration: form.registration.trim().toUpperCase(), makeModel: form.makeModel.trim(), displayName: form.displayName.trim() }
       if (!clean.registration || !clean.makeModel) throw new Error('Registration number and make/model are required.')
+      const premiumActive = !!subscription?.active && (subscription.expiresAt ?? 0) > Date.now()
+      const vehicleLimit = !premiumActive ? 1 : subscription?.plan === 'pro' ? 10 : subscription?.plan === 'plus' ? 3 : 1
+      if (!editing && vehicles.length >= vehicleLimit) throw new Error(premiumActive ? 'Your current plan vehicle limit has been reached.' : 'Free plan allows 1 vehicle. Upgrade to Plus or Pro to add more vehicles.')
       if (editing) await editVehicle(user.uid, editing, clean)
       else await addVehicle(user.uid, clean)
       setForm(empty); setEditing(null); setShowVehicleForm(false); setNotice(editing ? 'Vehicle updated.' : 'Vehicle added.')
@@ -331,6 +339,7 @@ export default function App() {
     <section className="hero"><div><p className="eyebrow">YOUR PARKMATE SPACE</p><h1>Parking made<br /><span>more thoughtful.</span></h1><p className="muted">Your vehicles, QR access and visitor alerts — all in one secure dashboard.</p><div className="hero-meta"><span><i /> PRIVATE BY DESIGN</span><span>•</span><span>SMART PARKING</span></div></div><div className="hero-art"><span>🚘</span><small>YOUR GARAGE</small></div></section>
     {error && <p className="error global-message">{error}</p>}{notice && <p className="success global-message">{notice}</p>}
     <ChatInbox uid={user.uid} vehicles={vehicles} />
+    <PremiumCenter uid={user.uid} email={user.email ?? ""} />
     <section className="dashboard-overview">
       <div className="dashboard-section-title"><div><p className="eyebrow">OVERVIEW</p><h2>Your garage at a glance</h2></div><span>LIVE ACCOUNT</span></div>
       <div className="dashboard-stats">
@@ -375,7 +384,7 @@ export default function App() {
           <section className="parking-location-panel">
             <div className="parking-location-heading"><div><b>Parking location</b><small>Private to your account · never shown on QR</small></div><span>📍</span></div>
             <button className="secondary compact parking-save-button" disabled={busy} onClick={() => captureParkingLocation(v)}>{busy ? 'Please wait…' : '◎ Save current location'}</button>
-            {(parkingHistory[v.id] ?? []).length === 0 ? <p className="parking-empty">No saved parking locations yet.</p> : <div className="parking-history-list">{(parkingHistory[v.id] ?? []).map((item, index) => <div className="parking-history-item" key={item.id}><div><strong>{index === 0 ? 'Latest location' : 'Saved location'}</strong><small>{new Date(item.createdAt).toLocaleString()} · GPS accuracy ±{item.accuracy} m</small><small>{item.latitude.toFixed(6)}, {item.longitude.toFixed(6)}</small></div><div className="parking-location-actions"><a href={`https://www.google.com/maps?q=${item.latitude},${item.longitude}`} target="_blank" rel="noreferrer">View map ↗</a><button type="button" className="danger compact" disabled={busy} onClick={() => deleteSavedParkingLocation(v, item)}>Delete</button></div></div>)}</div>}
+            {(parkingHistory[v.id] ?? []).length === 0 ? <p className="parking-empty">No saved parking locations yet.</p> : <div className="parking-history-list">{(parkingHistory[v.id] ?? []).slice(0, subscription?.active && (subscription.expiresAt ?? 0) > Date.now() ? 10 : 3).map((item, index) => <div className="parking-history-item" key={item.id}><div><strong>{index === 0 ? 'Latest location' : 'Saved location'}</strong><small>{new Date(item.createdAt).toLocaleString()} · GPS accuracy ±{item.accuracy} m</small><small>{item.latitude.toFixed(6)}, {item.longitude.toFixed(6)}</small></div><div className="parking-location-actions"><a href={`https://www.google.com/maps?q=${item.latitude},${item.longitude}`} target="_blank" rel="noreferrer">View map ↗</a><button type="button" className="danger compact" disabled={busy} onClick={() => deleteSavedParkingLocation(v, item)}>Delete</button></div></div>)}</div>}
           </section>
         </article>)}</div>}
         <div className="privacy-note"><span>🔒</span><p><b>Privacy first</b><br />The visitor QR page shows only your vehicle details. Your email, phone number, private notes and live location stay hidden.</p></div>
