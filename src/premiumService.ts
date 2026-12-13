@@ -19,8 +19,8 @@ export function subscribePaymentConfig(callback: (value: PaymentConfig) => void,
   return onSnapshot(doc(db, 'appConfig', 'payment'), snap => callback(snap.exists() ? snap.data() as PaymentConfig : {}), onError)
 }
 export function subscribeMyRequests(uid: string, callback: (items: PremiumRequest[]) => void, onError: (error: Error) => void) {
-  const q = query(collection(db, 'premiumRequests'), where('uid', '==', uid), orderBy('createdAt', 'desc'), limit(10))
-  return onSnapshot(q, snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }) as PremiumRequest)), onError)
+  const q = query(collection(db, 'premiumRequests'), where('uid', '==', uid), limit(10))
+  return onSnapshot(q, snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }) as PremiumRequest).sort((a, b) => b.createdAt - a.createdAt)), onError)
 }
 export function submitPremiumRequest(input: Omit<PremiumRequest, 'id' | 'status' | 'createdAt'>) {
   return addDoc(collection(db, 'premiumRequests'), { ...input, status: 'pending', createdAt: Date.now() })
@@ -52,4 +52,17 @@ export async function setUserPremium(uid: string, plan: PremiumPlan | 'free', ac
   const old = current.exists() ? current.data() as Subscription : null
   const start = old?.active && (old.expiresAt ?? 0) > now ? old.expiresAt! : now
   await setDoc(doc(db, 'subscriptions', uid), { uid, plan, active: true, startedAt: now, expiresAt: start + 30 * 86400000, updatedAt: now, manual: true })
+}
+
+export type UserProfile = { uid: string; email: string; displayName?: string; updatedAt?: number; createdAt?: number }
+export function subscribeAllUserProfiles(callback: (items: UserProfile[]) => void, onError: (error: Error) => void) {
+  const q = query(collection(db, 'userProfiles'), orderBy('updatedAt', 'desc'), limit(500))
+  return onSnapshot(q, snap => callback(snap.docs.map(d => d.data() as UserProfile)), onError)
+}
+export async function syncUserProfile(uid: string, email: string, displayName?: string) {
+  const ref = doc(db, 'userProfiles', uid)
+  const snap = await getDoc(ref)
+  const now = Date.now()
+  if (snap.exists()) await updateDoc(ref, { email, displayName: displayName || '', updatedAt: now })
+  else await setDoc(ref, { uid, email, displayName: displayName || '', createdAt: now, updatedAt: now })
 }
