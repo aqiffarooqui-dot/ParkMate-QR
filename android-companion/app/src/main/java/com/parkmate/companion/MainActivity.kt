@@ -103,12 +103,33 @@ import java.io.FileOutputStream
 
 private const val PARKMATE_ADMIN_UID = "TNgeP3B7iJf3NevBAGVBXyy8igg1"
 
-private val Ink = Color(0xFF09131F)
-private val Panel = Color(0xFF142235)
-private val PanelSoft = Color(0xFF1B2D42)
-private val Lime = Color(0xFFC7F36B)
-private val Mint = Color(0xFF70E1D1)
-private val Muted = Color(0xFF9BAABD)
+private var Ink by mutableStateOf(Color(0xFF09131F))
+private var Panel by mutableStateOf(Color(0xFF142235))
+private var PanelSoft by mutableStateOf(Color(0xFF1B2D42))
+private var Lime by mutableStateOf(Color(0xFFC7F36B))
+private var Mint by mutableStateOf(Color(0xFF70E1D1))
+private var Muted by mutableStateOf(Color(0xFF9BAABD))
+
+private fun applyParkMatePalette(name: String) {
+    when (name) {
+        "Ocean" -> {
+            Ink = Color(0xFF071B2B); Panel = Color(0xFF102D43); PanelSoft = Color(0xFF19415A)
+            Lime = Color(0xFF59C7FF); Mint = Color(0xFF8CE5FF); Muted = Color(0xFFA7C4D6)
+        }
+        "Emerald" -> {
+            Ink = Color(0xFF081D19); Panel = Color(0xFF12352B); PanelSoft = Color(0xFF1B493B)
+            Lime = Color(0xFF7DE2A8); Mint = Color(0xFF9AF0C2); Muted = Color(0xFFA8C8B8)
+        }
+        "Sunset" -> {
+            Ink = Color(0xFF24131A); Panel = Color(0xFF3A2029); PanelSoft = Color(0xFF512D37)
+            Lime = Color(0xFFFFB36B); Mint = Color(0xFFFFD0A3); Muted = Color(0xFFD5B5B4)
+        }
+        else -> {
+            Ink = Color(0xFF09131F); Panel = Color(0xFF142235); PanelSoft = Color(0xFF1B2D42)
+            Lime = Color(0xFFC7F36B); Mint = Color(0xFF70E1D1); Muted = Color(0xFF9BAABD)
+        }
+    }
+}
 
 class MainActivity : ComponentActivity() {
     var activityResumed by mutableStateOf(false)
@@ -280,7 +301,10 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ParkMateApp() {
-        val launchActivity = LocalContext.current as? MainActivity
+        val context = LocalContext.current
+        val launchActivity = context as? MainActivity
+        var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).getString("theme", "Midnight") ?: "Midnight") }
+        LaunchedEffect(selectedTheme) { applyParkMatePalette(selectedTheme) }
         var tab by remember { mutableStateOf(if (launchActivity?.intent?.getBooleanExtra("openChat", false) == true) 5 else 0) }
         LaunchedEffect(Unit) { launchActivity?.intent?.removeExtra("openChat") }
         val auth = remember { FirebaseAuth.getInstance() }
@@ -383,14 +407,14 @@ class MainActivity : ComponentActivity() {
                 containerColor = Ink,
                 bottomBar = {
                     if (signedInUser != null) Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
                         shape = RoundedCornerShape(50.dp),
                         color = Color(0xF0142235),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
                         shadowElevation = 12.dp
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 5.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 5.dp).heightIn(min = 58.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -399,6 +423,7 @@ class MainActivity : ComponentActivity() {
                                 add(Triple(1, "Garage", Icons.Default.DirectionsCar))
                                 add(Triple(4, "Alerts", Icons.Default.Notifications))
                                 add(Triple(5, "Chat", Icons.Default.Chat))
+                                add(Triple(7, "Themes", Icons.Default.Settings))
                                 if (isAdmin) add(Triple(6, "Admin", Icons.Default.Security))
                             }
                             destinations.forEach { (destination, label, icon) ->
@@ -411,7 +436,7 @@ class MainActivity : ComponentActivity() {
                                     contentColor = if (selected) Ink else Muted
                                 ) {
                                     Column(
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 1.dp, vertical = 8.dp),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 2.dp, vertical = 8.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
@@ -434,6 +459,12 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
                         AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
                         AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen() }
+                        AnimatedVisibility(visible = tab == 7, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
+                            NativeThemeScreen(selectedTheme = selectedTheme, onSelect = { theme ->
+                                selectedTheme = theme
+                                context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).edit().putString("theme", theme).apply()
+                            })
+                        }
                         if (isAdmin) AnimatedVisibility(visible = tab == 6, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen() }
                     }
                 }
@@ -444,6 +475,56 @@ class MainActivity : ComponentActivity() {
 
 
 
+
+
+
+    @Composable
+    private fun NativeThemeScreen(selectedTheme: String, onSelect: (String) -> Unit) {
+        val themes = listOf(
+            Triple("Midnight", Color(0xFFC7F36B), "Original dark premium"),
+            Triple("Ocean", Color(0xFF59C7FF), "Cool blue and deep navy"),
+            Triple("Emerald", Color(0xFF7DE2A8), "Fresh green and forest"),
+            Triple("Sunset", Color(0xFFFFB36B), "Warm amber and plum")
+        )
+        Column(
+            Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            SectionTitle("Appearance", "Choose a ParkMate look. Your selection stays saved on this device.")
+            themes.forEach { (name, accent, subtitle) ->
+                val active = selectedTheme == name
+                Surface(
+                    onClick = { onSelect(name) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = Panel,
+                    border = androidx.compose.foundation.BorderStroke(
+                        if (active) 2.dp else 1.dp,
+                        if (active) accent else Color.White.copy(alpha = 0.10f)
+                    )
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Ink), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(25.dp).clip(CircleShape).background(accent))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(name, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(subtitle, color = Muted, fontSize = 12.sp)
+                        }
+                        if (active) Text("SELECTED", color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+            CardBlock {
+                Text("Navigation style", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Rounded pill navigation with a clear active-tab highlight is enabled.", color = Muted, fontSize = 12.sp)
+            }
+        }
+    }
 
     @Composable
     private fun NativeAdminScreen() {
