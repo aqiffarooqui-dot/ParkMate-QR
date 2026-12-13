@@ -1,54 +1,51 @@
 import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
+import { doc, onSnapshot } from 'firebase/firestore'
+import { db } from './firebase'
 import { subscribeAbuseReports, updateAbuseReportStatus, type AbuseReport } from './vehicleService'
+import { PREMIUM_PLANS, reviewPremiumRequest, savePaymentConfig, setUserPremium, subscribeAllPremiumRequests, subscribePaymentConfig, type PaymentConfig, type PremiumPlan, type PremiumRequest } from './premiumService'
 
 export default function AdminPanel({ user, onClose }: { user: User; onClose: () => void }) {
   const [reports, setReports] = useState<AbuseReport[]>([])
+  const [requests, setRequests] = useState<PremiumRequest[]>([])
+  const [upiId, setUpiId] = useState('')
+  const [payeeName, setPayeeName] = useState('')
+  const [instructions, setInstructions] = useState('')
   const [filter, setFilter] = useState<'all' | 'pending' | 'reviewed' | 'dismissed'>('all')
+  const [tab, setTab] = useState<'payments' | 'users' | 'settings' | 'reports'>('payments')
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
-
+  const [notice, setNotice] = useState('')
   useEffect(() => subscribeAbuseReports(setReports, e => setError(e.message)), [])
-
-  async function setStatus(report: AbuseReport, status: 'reviewed' | 'dismissed') {
-    setBusyId(report.id)
-    setError('')
-    try {
-      await updateAbuseReportStatus(report.id, status)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update this report.')
-    } finally {
-      setBusyId('')
-    }
+  useEffect(() => subscribeAllPremiumRequests(setRequests, e => setError(e.message)), [])
+  useEffect(() => subscribePaymentConfig(value => { setUpiId(value.upiId || ''); setPayeeName(value.payeeName || ''); setInstructions(value.instructions || '') }, e => setError(e.message)), [])
+  async function run(id: string, task: () => Promise<unknown>, success: string) {
+    setBusyId(id); setError(''); setNotice('')
+    try { await task(); setNotice(success) } catch (e) { setError(e instanceof Error ? e.message : 'Action failed.') } finally { setBusyId('') }
   }
-
-  const pendingCount = reports.filter(report => !report.status).length
-  const reviewedCount = reports.filter(report => report.status === 'reviewed').length
-  const dismissedCount = reports.filter(report => report.status === 'dismissed').length
-  const visibleReports = reports.filter(report => filter === 'all' || (filter === 'pending' ? !report.status : report.status === filter))
-
+  async function approve(request: PremiumRequest) {
+    const selected = window.prompt('Plan to activate: basic, plus or pro', request.plan)
+    if (!selected || !['basic', 'plus', 'pro'].includes(selected)) return
+    await run(request.id, () => reviewPremiumRequest(request, true, selected as PremiumPlan), 'Payment approved and 30-day subscription activated.')
+  }
+  const pending = requests.filter(r => r.status === 'pending')
+  const users = Array.from(new Map(requests.map(r => [r.uid, r])).values())
+  const visibleReports = reports.filter(r => filter === 'all' || (filter === 'pending' ? !r.status : r.status === filter))
   return <section className="admin-inline">
-    <div className="admin-inline-heading">
-      <div><p className="admin-eyebrow">PARKMATE QR · PRIVATE ADMIN</p><h2>Abuse reports</h2><p>Signed in as {user.email}</p></div>
-      <button className="admin-link-button" onClick={onClose}>Close admin</button>
-    </div>
-    {error && <p className="admin-error">{error}</p>}
-    <section className="admin-stats">
-      <article><small>LOADED REPORTS · MAX 100</small><strong>{reports.length}</strong></article>
-      <article><small>PENDING</small><strong>{pendingCount}</strong></article>
-      <article><small>REVIEWED</small><strong>{reviewedCount}</strong></article>
-      <article><small>DISMISSED</small><strong>{dismissedCount}</strong></article>
-    </section>
-    <section className="admin-reports">
-      <div className="admin-report-heading"><div><p className="admin-eyebrow">INBOX</p><h2>Recent submitted reports</h2></div><select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}><option value="all">All reports</option><option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="dismissed">Dismissed</option></select></div>
-      {visibleReports.length === 0 ? <div className="admin-empty"><span>✓</span><h3>No reports here</h3><p>{filter === 'all' ? 'New abuse reports will appear here when visitors submit them.' : 'There are no reports in this status.'}</p></div> : visibleReports.map(report => <article className="admin-report-card" key={report.id}>
-        <div className="admin-report-top"><span className={`admin-status ${report.status ?? 'pending'}`}>{report.status ?? 'pending'}</span><time>{new Date(report.createdAt).toLocaleString()}</time></div>
-        <h3>{report.reason}</h3>
-        <p className="admin-report-details">{report.details || 'No additional details provided.'}</p>
-        <div className="admin-report-meta"><span>QR token: <code>{report.token}</code></span><a href={`/v/${report.token}`} target="_blank" rel="noreferrer">Open QR page ↗</a></div>
-        {!report.status && <div className="admin-report-actions"><button disabled={busyId === report.id} onClick={() => setStatus(report, 'reviewed')}>{busyId === report.id ? 'Saving…' : 'Mark reviewed'}</button><button className="admin-dismiss" disabled={busyId === report.id} onClick={() => setStatus(report, 'dismissed')}>Dismiss</button></div>}
-        {report.status && <p className="admin-reviewed-note">Updated {report.reviewedAt ? new Date(report.reviewedAt).toLocaleString() : ''}</p>}
-      </article>)}
-    </section>
+    <div className="admin-inline-heading"><div><p className="admin-eyebrow">PARKMATE QR · PRIVATE ADMIN</p><h2>Admin control centre</h2><p>Signed in as {user.email}</p></div><button className="admin-link-button" onClick={onClose}>Close admin</button></div>
+    <nav className="premium-admin-tabs"><button className={tab === 'payments' ? 'active' : ''} onClick={() => setTab('payments')}>Payments ({pending.length})</button><button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>Users & plans</button><button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>UPI settings</button><button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>Abuse reports</button></nav>
+    {error && <p className="admin-error">{error}</p>}{notice && <p className="success">{notice}</p>}
+    {tab === 'payments' && <section className="admin-reports"><div className="admin-report-heading"><div><p className="admin-eyebrow">PAYMENT VERIFICATION</p><h2>Pending UPI payments</h2></div><span>{pending.length} pending</span></div>
+      {pending.length === 0 ? <div className="admin-empty"><h3>No pending payments</h3><p>New user payment requests will appear here.</p></div> : pending.map(r => <article className="admin-report-card" key={r.id}><div className="admin-report-top"><span className="admin-status pending">pending</span><time>{new Date(r.createdAt).toLocaleString()}</time></div><h3>{PREMIUM_PLANS[r.plan].name} · ₹{r.amount} / 30 days</h3><p>{r.email}</p><p>UID: <code>{r.uid}</code></p><p>UPI reference / UTR: <b>{r.utr}</b></p>{r.note && <p>Note: {r.note}</p>}<div className="admin-report-actions"><button disabled={busyId === r.id} onClick={() => approve(r)}>Approve & activate</button><button className="admin-dismiss" disabled={busyId === r.id} onClick={() => run(r.id, () => reviewPremiumRequest(r, false), 'Payment request rejected.')}>Reject</button></div></article>)}</section>}
+    {tab === 'users' && <section className="admin-reports"><p className="admin-eyebrow">SUBSCRIBER CONTROL</p><h2>Users with payment activity</h2><p className="muted">Manage access individually. Deactivation immediately changes the subscription record.</p>{users.length === 0 ? <div className="admin-empty"><h3>No subscriber records yet</h3><p>Users appear after submitting a payment request.</p></div> : users.map(r => <UserSubscriptionRow key={r.uid} request={r} busyId={busyId} onRun={run}/>)}</section>}
+    {tab === 'settings' && <section className="admin-reports"><p className="admin-eyebrow">PAYMENT DESTINATION</p><h2>UPI configuration</h2><p className="muted">These details are shown to every user in the Premium section.</p><div className="premium-submit-grid"><label>UPI ID<input value={upiId} onChange={e => setUpiId(e.target.value)} placeholder="yourname@upi"/></label><label>Payee name<input value={payeeName} onChange={e => setPayeeName(e.target.value)} placeholder="ParkMate QR"/></label><label>Payment instructions<input value={instructions} onChange={e => setInstructions(e.target.value)} placeholder="Pay exact amount and submit UTR"/></label></div><button disabled={busyId === 'settings'} onClick={() => run('settings', () => savePaymentConfig({ upiId: upiId.trim(), payeeName: payeeName.trim(), instructions: instructions.trim() }), 'UPI payment settings saved.')}>Save UPI settings</button></section>}
+    {tab === 'reports' && <section className="admin-reports"><div className="admin-report-heading"><div><p className="admin-eyebrow">TRUST & SAFETY</p><h2>Abuse reports</h2></div><select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}><option value="all">All reports</option><option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="dismissed">Dismissed</option></select></div><section className="admin-stats"><article><small>LOADED</small><strong>{reports.length}</strong></article><article><small>PENDING</small><strong>{reports.filter(r => !r.status).length}</strong></article><article><small>REVIEWED</small><strong>{reports.filter(r => r.status === 'reviewed').length}</strong></article><article><small>DISMISSED</small><strong>{reports.filter(r => r.status === 'dismissed').length}</strong></article></section>{visibleReports.map(r => <article className="admin-report-card" key={r.id}><div className="admin-report-top"><span className={'admin-status ' + (r.status || 'pending')}>{r.status || 'pending'}</span><time>{new Date(r.createdAt).toLocaleString()}</time></div><h3>{r.reason}</h3><p>{r.details || 'No additional details provided.'}</p><div className="admin-report-meta"><span>QR token: <code>{r.token}</code></span><a href={'/v/' + r.token} target="_blank" rel="noreferrer">Open QR page ↗</a></div>{!r.status && <div className="admin-report-actions"><button disabled={busyId === r.id} onClick={() => run(r.id, () => updateAbuseReportStatus(r.id, 'reviewed'), 'Report marked reviewed.')}>Mark reviewed</button><button className="admin-dismiss" onClick={() => run(r.id, () => updateAbuseReportStatus(r.id, 'dismissed'), 'Report dismissed.')}>Dismiss</button></div>}</article>)}</section>}
   </section>
+}
+function UserSubscriptionRow({ request, busyId, onRun }: { request: PremiumRequest; busyId: string; onRun: (id: string, task: () => Promise<unknown>, success: string) => Promise<void> }) {
+  const [plan, setPlan] = useState<PremiumPlan>('basic')
+  const [active, setActive] = useState(true)
+  const [subscription, setSubscription] = useState<{plan?: string; active?: boolean; expiresAt?: number} | null>(null)
+  useEffect(() => onSnapshot(doc(db, 'subscriptions', request.uid), snap => setSubscription(snap.exists() ? snap.data() as {plan?: string; active?: boolean; expiresAt?: number} : null)), [request.uid])
+  return <article className="admin-report-card"><div className="admin-report-top"><b>{request.email}</b><span className={'admin-status ' + (subscription?.active ? 'reviewed' : 'dismissed')}>{subscription?.active ? 'active' : 'inactive'}</span></div><p>UID: <code>{request.uid}</code></p><p>Current: {subscription?.plan || 'free'} {subscription?.expiresAt ? '· expires ' + new Date(subscription.expiresAt).toLocaleDateString() : ''}</p><div className="premium-submit-grid"><label>Plan<select value={plan} onChange={e => setPlan(e.target.value as PremiumPlan)}><option value="basic">Basic · ₹10</option><option value="plus">Plus · ₹20</option><option value="pro">Pro · ₹30</option></select></label><label>Access<select value={active ? 'active' : 'inactive'} onChange={e => setActive(e.target.value === 'active')}><option value="active">Active</option><option value="inactive">Deactivate</option></select></label></div><button disabled={busyId === request.uid} onClick={() => onRun(request.uid, () => setUserPremium(request.uid, plan, active), active ? 'Subscription activated for 30 days.' : 'Premium deactivated.')}>{busyId === request.uid ? 'Saving…' : active ? 'Activate / extend 30 days' : 'Deactivate premium'}</button></article>
 }
