@@ -4,7 +4,7 @@ import { QRCodeCanvas } from 'qrcode.react'
 import './sticker.css'
 import { auth, db } from './firebase'
 import { doc, getDoc } from 'firebase/firestore'
-import { syncUserProfile } from './premiumService'
+import { syncUserProfile, subscribeMyPremium, type Subscription } from './premiumService'
 import AdminPanel from './AdminPanel'
 import ChatInbox from './ChatInbox'
 import PremiumCenter from './PremiumCenter'
@@ -19,6 +19,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authReady, setAuthReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [subscription, setSubscription] = useState<Subscription | null>(null)
   const [adminChecked, setAdminChecked] = useState(false)
   const [showAdmin, setShowAdmin] = useState(false)
   const [mode, setMode] = useState<'login' | 'signup'>('login')
@@ -39,6 +40,7 @@ export default function App() {
 
   useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true) }), [])
   useEffect(() => { if (user) syncUserProfile(user.uid, user.email || '', user.displayName || '').catch(e => setError(e instanceof Error ? e.message : 'Could not sync account profile.')) }, [user])
+  useEffect(() => { if (!user) { setSubscription(null); return } return subscribeMyPremium(user.uid, setSubscription, e => setError(e.message)) }, [user])
   useEffect(() => {
     let active = true
     setIsAdmin(false)
@@ -110,6 +112,9 @@ export default function App() {
     try {
       const clean = { ...form, shareContact: !!(form.showCall || form.showSms || form.showWhatsApp), registration: form.registration.trim().toUpperCase(), makeModel: form.makeModel.trim(), displayName: form.displayName.trim() }
       if (!clean.registration || !clean.makeModel) throw new Error('Registration number and make/model are required.')
+      const premiumActive = !!subscription?.active && (subscription.expiresAt ?? 0) > Date.now()
+      const vehicleLimit = !premiumActive ? 1 : subscription?.plan === 'pro' ? 10 : subscription?.plan === 'plus' ? 3 : 1
+      if (!editing && vehicles.length >= vehicleLimit) throw new Error(premiumActive ? 'Your current plan vehicle limit has been reached.' : 'Free plan allows 1 vehicle. Upgrade to Plus or Pro to add more vehicles.')
       if (editing) await editVehicle(user.uid, editing, clean)
       else await addVehicle(user.uid, clean)
       setForm(empty); setEditing(null); setShowVehicleForm(false); setNotice(editing ? 'Vehicle updated.' : 'Vehicle added.')
@@ -333,7 +338,7 @@ export default function App() {
     {isAdmin && adminChecked && showAdmin && <AdminPanel user={user} onClose={() => setShowAdmin(false)} />}
     <section className="hero"><div><p className="eyebrow">YOUR PARKMATE SPACE</p><h1>Parking made<br /><span>more thoughtful.</span></h1><p className="muted">Your vehicles, QR access and visitor alerts — all in one secure dashboard.</p><div className="hero-meta"><span><i /> PRIVATE BY DESIGN</span><span>•</span><span>SMART PARKING</span></div></div><div className="hero-art"><span>🚘</span><small>YOUR GARAGE</small></div></section>
     {error && <p className="error global-message">{error}</p>}{notice && <p className="success global-message">{notice}</p>}
-    <ChatInbox uid={user.uid} vehicles={vehicles} />
+    {subscription?.active && (subscription.expiresAt ?? 0) > Date.now() ? <ChatInbox uid={user.uid} vehicles={vehicles} /> : <section className="premium-locked-chat"><b>🔒 Owner chat is a Premium feature</b><span>Activate Basic, Plus or Pro to receive visitor messages in ParkMate.</span></section>}
     <PremiumCenter uid={user.uid} email={user.email ?? ""} />
     <section className="dashboard-overview">
       <div className="dashboard-section-title"><div><p className="eyebrow">OVERVIEW</p><h2>Your garage at a glance</h2></div><span>LIVE ACCOUNT</span></div>
