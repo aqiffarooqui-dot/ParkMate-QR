@@ -72,6 +72,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -322,6 +323,13 @@ class MainActivity : ComponentActivity() {
                 db.collection("users").document(uid).collection("devices").document(token)
                     .set(mapOf("fcmToken" to token, "updatedAt" to System.currentTimeMillis()))
             }
+            val profileRef = db.collection("userProfiles").document(uid)
+            profileRef.get().addOnSuccessListener { profile ->
+                val now = System.currentTimeMillis()
+                val values = mapOf("uid" to uid, "email" to (signedInUser?.email ?: ""), "displayName" to (signedInUser?.displayName ?: ""), "updatedAt" to now)
+                if (profile.exists()) profileRef.update(values)
+                else profileRef.set(values + ("createdAt" to now))
+            }
         }
         DisposableEffect(signedInUser?.uid) {
             val uid = signedInUser?.uid
@@ -395,7 +403,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
         }
-        LaunchedEffect(isAdmin) { if (!isAdmin && tab == 6) tab = 0 }
+        LaunchedEffect(isAdmin) { if (!isAdmin && (tab == 6 || tab == 9)) tab = 0 }
         MaterialTheme(
             colorScheme = darkColorScheme(
                 primary = Lime, onPrimary = Ink, secondary = Mint,
@@ -424,6 +432,7 @@ class MainActivity : ComponentActivity() {
                                 add(Triple(4, "Alerts", Icons.Default.Notifications))
                                 add(Triple(5, "Chat", Icons.Default.Chat))
                                 add(Triple(7, "Themes", Icons.Default.Settings))
+                                add(Triple(8, "Premium", Icons.Default.Star))
                                 if (isAdmin) add(Triple(6, "Admin", Icons.Default.Security))
                             }
                             destinations.forEach { (destination, label, icon) ->
@@ -459,13 +468,17 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
                         AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
                         AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen() }
+                        AnimatedVisibility(visible = tab == 8, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
+                            signedInUser?.let { NativePremiumCenter(db, it, Ink, Panel, Lime, Muted) }
+                        }
                         AnimatedVisibility(visible = tab == 7, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             NativeThemeScreen(selectedTheme = selectedTheme, onSelect = { theme ->
                                 selectedTheme = theme
                                 context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).edit().putString("theme", theme).apply()
                             })
                         }
-                        if (isAdmin) AnimatedVisibility(visible = tab == 6, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen() }
+                        if (isAdmin) AnimatedVisibility(visible = tab == 6, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen(onPremiumClick = { tab = 9 }) }
+                        if (isAdmin) AnimatedVisibility(visible = tab == 9, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativePremiumAdmin(db, Ink, Panel, Lime, Muted) }
                     }
                 }
             }
@@ -527,7 +540,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun NativeAdminScreen() {
+    private fun NativeAdminScreen(onPremiumClick: () -> Unit) {
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         var user by remember { mutableStateOf(auth.currentUser) }
@@ -602,6 +615,11 @@ class MainActivity : ComponentActivity() {
             if (!accessGranted) {
                 CardBlock { SectionTitle("Admin access unavailable", "This account must be authorised and active in the ParkMate adminUsers collection.") }
             } else {
+                Button(onClick = onPremiumClick, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                    Icon(Icons.Default.Star, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Premium payments & user access")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MetricCard(Modifier.weight(1f), "PENDING", pending.toString(), Icons.Default.Security)
                     MetricCard(Modifier.weight(1f), "REVIEWED", reviewed.toString(), Icons.Default.Refresh)
