@@ -156,7 +156,7 @@ service cloud.firestore {
     match /appConfig/{configId} {
       allow get: if configId == 'payment';
       allow list: if false;
-      allow create, update, delete: if isAdmin() && configId == 'payment'
+      allow create, update: if isAdmin() && configId == 'payment'
         && request.resource.data.keys().hasOnly(['upiId', 'payeeName', 'instructions', 'updatedAt'])
         && request.resource.data.upiId is string
         && request.resource.data.upiId.size() <= 120;
@@ -182,7 +182,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /subscriptions/{uid} {
+    match /userProfiles/{uid} {\n      allow read: if signedInAs(uid) || isAdmin();\n      allow create, update: if signedInAs(uid)\n        && request.resource.data.uid == uid\n        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])\n        && request.resource.data.email is string;\n      allow delete: if false;\n    }\n\n    match /subscriptions/{uid} {
       allow read: if signedInAs(uid) || isAdmin();
       allow create, update: if isAdmin()
         && request.resource.data.uid == uid
