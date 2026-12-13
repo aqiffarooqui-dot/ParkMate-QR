@@ -152,6 +152,45 @@ service cloud.firestore {
       }
     }
 
+
+    match /appConfig/{configId} {
+      allow get: if configId == 'payment';
+      allow list: if false;
+      allow create, update, delete: if isAdmin() && configId == 'payment'
+        && request.resource.data.keys().hasOnly(['upiId', 'payeeName', 'instructions', 'updatedAt'])
+        && request.resource.data.upiId is string
+        && request.resource.data.upiId.size() <= 120;
+    }
+
+    match /premiumRequests/{requestId} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'plan', 'amount', 'utr', 'note', 'status', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string
+        && request.resource.data.plan in ['basic', 'plus', 'pro']
+        && request.resource.data.amount in [10, 20, 30]
+        && request.resource.data.utr is string
+        && request.resource.data.utr.size() >= 6
+        && request.resource.data.utr.size() <= 40
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt is int;
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt', 'approvedPlan'])
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewedAt is int;
+      allow delete: if false;
+    }
+
+    match /subscriptions/{uid} {
+      allow read: if signedInAs(uid) || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.uid == uid
+        && request.resource.data.plan in ['free', 'basic', 'plus', 'pro']
+        && request.resource.data.active is bool;
+      allow delete: if false;
+    }
+
     match /publicAbuseReports/{reportId} {
       allow create: if request.resource.data.keys().hasOnly(['token', 'reason', 'details', 'createdAt'])
         && request.resource.data.token is string
