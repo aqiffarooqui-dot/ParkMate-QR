@@ -7,6 +7,11 @@ on:
       - "android-companion/**"
       - "firestore.rules"
       - ".github/workflows/android-companion.yml"
+  pull_request:
+    paths:
+      - "android-companion/**"
+      - "firestore.rules"
+      - ".github/workflows/android-companion.yml"
 
 jobs:
   build-debug-apk:
