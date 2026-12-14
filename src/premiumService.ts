@@ -7,9 +7,9 @@ export type Subscription = { uid: string; plan: PremiumPlan | 'free'; active: bo
 export type PaymentConfig = { upiId?: string; payeeName?: string; instructions?: string }
 
 export const PREMIUM_PLANS = {
-  basic: { name: 'Basic', amount: 10, features: ['Extended parking history (10 saved locations)', 'Enhanced parking alerts', 'Basic QR customisation'] },
-  plus: { name: 'Plus', amount: 20, features: ['Everything in Basic', 'Up to 3 vehicles', 'Priority alerts', 'Advanced parking history'] },
-  pro: { name: 'Pro', amount: 30, features: ['Everything in Plus', 'Up to 10 vehicles', 'Premium app themes', 'Advanced activity reports'] },
+  basic: { name: 'Basic', amount: 10, features: ['Smart parking intelligence', 'Premium QR Studio and printable stickers'] },
+  plus: { name: 'Plus', amount: 20, features: ['Everything in Basic', 'Up to 3 vehicles', 'Advanced emergency alerts'] },
+  pro: { name: 'Pro', amount: 30, features: ['Everything in Plus', 'Up to 10 vehicles', 'Vehicle care and security tools', 'QR analytics and premium personalization'] },
 } as const
 
 export function subscribeMyPremium(uid: string, callback: (value: Subscription | null) => void, onError: (error: Error) => void) {
