@@ -92,6 +92,7 @@ import androidx.core.app.NotificationCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import android.print.PrintAttributes
@@ -206,6 +207,27 @@ class MainActivity : ComponentActivity() {
             }
         }
         printManager.print("ParkMate 3.5 x 3.5 inch sticker", adapter, attributes)
+    }
+
+    private fun schedulePremiumAlertReminder(token: String, reportId: String, registration: String, message: String, createdAt: Long, uid: String) {
+        val db = FirebaseFirestore.getInstance()
+        val tasks = listOf(
+            db.collection("subscriptions").document(uid).get(),
+            db.collection("appConfig").document("featureFlags").get(),
+            db.collection("userFeatureAccess").document(uid).get()
+        )
+        Tasks.whenAllSuccess<com.google.firebase.firestore.DocumentSnapshot>(tasks)
+            .addOnSuccessListener { docs ->
+                @Suppress("UNCHECKED_CAST")
+                val flags = docs[1].get("flags") as? Map<String, Any> ?: emptyMap()
+                @Suppress("UNCHECKED_CAST")
+                val overrides = docs[2].get("overrides") as? Map<String, Any> ?: emptyMap()
+                if (nativeHasPremiumFeature("emergencyAlerts", docs[0], flags, overrides)) {
+                    PremiumAlertReminderReceiver.schedule(this, token, reportId, registration, message, createdAt)
+                } else {
+                    PremiumAlertReminderReceiver.cancel(this, token, reportId)
+                }
+            }
     }
 
     private fun showForegroundUrgentAlert(registration: String, message: String, reportId: String) {
@@ -367,10 +389,11 @@ class MainActivity : ComponentActivity() {
                                         .forEach { change ->
                                             val reportId = change.document.id
                                             val reportMessage = change.document.getString("message") ?: "A visitor needs your immediate attention."
-                                            showForegroundUrgentAlert(
-                                                vehicle.getString("registration") ?: "Your vehicle",
-                                                reportMessage,
-                                                reportId
+                                            val registration = vehicle.getString("registration") ?: "Your vehicle"
+                                            showForegroundUrgentAlert(registration, reportMessage, reportId)
+                                            schedulePremiumAlertReminder(
+                                                token, reportId, registration, reportMessage,
+                                                change.document.getLong("createdAt") ?: System.currentTimeMillis(), uid
                                             )
                                         }
                                 }
@@ -1251,7 +1274,12 @@ class MainActivity : ComponentActivity() {
                                             onClick = {
                                                 busy = true
                                                 report.reference.update(mapOf("acknowledgedByOwner" to true, "acknowledgedAt" to System.currentTimeMillis()))
-                                                    .addOnSuccessListener { message = "Urgent alert acknowledged." }
+                                                    .addOnSuccessListener {
+                                                        report.reference.parent.parent?.id?.let { token ->
+                                                            PremiumAlertReminderReceiver.cancel(context, token, report.id)
+                                                        }
+                                                        message = "Urgent alert acknowledged."
+                                                    }
                                                     .addOnFailureListener { message = it.localizedMessage ?: "Could not acknowledge alert." }
                                                     .addOnCompleteListener { busy = false }
                                             },
