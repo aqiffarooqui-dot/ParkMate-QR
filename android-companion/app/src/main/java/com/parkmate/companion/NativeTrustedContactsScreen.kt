@@ -38,6 +38,7 @@ internal fun NativeTrustedContactsScreen() {
     val accent = Color(0xFFC7F36B)
     val muted = Color(0xFF9BAABD)
     var contacts by remember { mutableStateOf<List<TrustedContactItem>>(emptyList()) }
+    var securityEnabled by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -53,6 +54,23 @@ internal fun NativeTrustedContactsScreen() {
             loading = false
             onDispose { }
         } else {
+            var subscription: com.google.firebase.firestore.DocumentSnapshot? = null
+            var flags: Map<String, Any> = emptyMap()
+            var overrides: Map<String, Any> = emptyMap()
+            fun refreshAccess() {
+                securityEnabled = nativeHasPremiumFeature("vehicleSecurity", subscription, flags, overrides)
+            }
+            val subListener = db.collection("subscriptions").document(uid).addSnapshotListener { snap, _ -> subscription = snap; refreshAccess() }
+            val flagListener = db.collection("appConfig").document("featureFlags").addSnapshotListener { snap, _ ->
+                @Suppress("UNCHECKED_CAST")
+                flags = snap?.get("flags") as? Map<String, Any> ?: emptyMap()
+                refreshAccess()
+            }
+            val overrideListener = db.collection("userFeatureAccess").document(uid).addSnapshotListener { snap, _ ->
+                @Suppress("UNCHECKED_CAST")
+                overrides = snap?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                refreshAccess()
+            }
             val registration = db.collection("users").document(uid).collection("trustedContacts")
                 .addSnapshotListener { snapshot, exception ->
                     if (exception != null) {
@@ -67,7 +85,7 @@ internal fun NativeTrustedContactsScreen() {
                         error = null
                     }
                 }
-            onDispose { registration.remove() }
+            onDispose { registration.remove(); subListener.remove(); flagListener.remove(); overrideListener.remove() }
         }
     }
 
@@ -99,9 +117,15 @@ internal fun NativeTrustedContactsScreen() {
                 Text("${contacts.size}/5", color = accent, fontWeight = FontWeight.Bold)
             }
         }
+        if (!securityEnabled) Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Vehicle Security · Pro", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Trusted contacts are a Pro feature. Activate Pro or ask the administrator to enable access.", color = muted, fontSize = 12.sp)
+            }
+        }
         Button(
             onClick = { openEditor() },
-            enabled = user != null && contacts.size < 5,
+            enabled = securityEnabled && user != null && contacts.size < 5,
             modifier = Modifier.fillMaxWidth().height(50.dp),
             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)
         ) {
@@ -109,14 +133,14 @@ internal fun NativeTrustedContactsScreen() {
             Spacer(Modifier.width(8.dp))
             Text("Add trusted contact")
         }
-        if (loading) CircularProgressIndicator(color = accent)
-        if (error != null) Text(error!!, color = Color(0xFFFFA5A5), fontSize = 12.sp)
-        if (!loading && contacts.isEmpty()) {
+        if (securityEnabled && loading) CircularProgressIndicator(color = accent)
+        if (securityEnabled && error != null) Text(error!!, color = Color(0xFFFFA5A5), fontSize = 12.sp)
+        if (securityEnabled && !loading && contacts.isEmpty()) {
             Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
                 Text("No trusted contacts added yet. Add someone you would want to contact in an emergency.", color = muted, modifier = Modifier.padding(16.dp), fontSize = 13.sp)
             }
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (securityEnabled) LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(contacts, key = { it.id }) { contact ->
                 Card(
                     onClick = { openEditor(contact) },
@@ -139,7 +163,7 @@ internal fun NativeTrustedContactsScreen() {
                 }
             }
         }
-        Text("Emergency calling/SOS automation is a separate step. Saving a contact here does not send alerts or call anyone.", color = muted, fontSize = 11.sp)
+        if (securityEnabled) Text("Emergency calling/SOS automation is a separate step. Saving a contact here does not send alerts or call anyone.", color = muted, fontSize = 11.sp)
     }
 
     if (showEditor) AlertDialog(
