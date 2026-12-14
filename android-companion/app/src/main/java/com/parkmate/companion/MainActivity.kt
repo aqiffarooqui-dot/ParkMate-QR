@@ -593,6 +593,7 @@ class MainActivity : ComponentActivity() {
         var showDevices by remember { mutableStateOf(false) }
         var monitoring by remember { mutableStateOf(context.getSharedPreferences("parkmate_monitor", Context.MODE_PRIVATE).getBoolean("monitoring", false)) }
         var status by remember { mutableStateOf("Choose a vehicle and your car's paired Bluetooth device.") }
+        var smartParkingEnabled by remember { mutableStateOf(false) }
         val permissions = remember {
             buildList {
                 if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
@@ -610,6 +611,32 @@ class MainActivity : ComponentActivity() {
                     status = if (devices.isEmpty()) "Pair your car Bluetooth in Android Settings first." else "Select your car Bluetooth device."
                 } catch (_: SecurityException) { status = "Bluetooth permission was denied." }
             } else status = "Allow Bluetooth, Location and Notifications permissions to continue."
+        }
+        DisposableEffect(user?.uid) {
+            val uid = user?.uid
+            if (uid == null) {
+                smartParkingEnabled = false
+                onDispose { }
+            } else {
+                var subscription: com.google.firebase.firestore.DocumentSnapshot? = null
+                var flags: Map<String, Any> = emptyMap()
+                var overrides: Map<String, Any> = emptyMap()
+                fun refreshAccess() {
+                    smartParkingEnabled = nativeHasPremiumFeature("smartParking", subscription, flags, overrides)
+                }
+                val subListener = db.collection("subscriptions").document(uid).addSnapshotListener { snap, _ -> subscription = snap; refreshAccess() }
+                val flagListener = db.collection("appConfig").document("featureFlags").addSnapshotListener { snap, _ ->
+                    @Suppress("UNCHECKED_CAST")
+                    flags = snap?.get("flags") as? Map<String, Any> ?: emptyMap()
+                    refreshAccess()
+                }
+                val overrideListener = db.collection("userFeatureAccess").document(uid).addSnapshotListener { snap, _ ->
+                    @Suppress("UNCHECKED_CAST")
+                    overrides = snap?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                    refreshAccess()
+                }
+                onDispose { subListener.remove(); flagListener.remove(); overrideListener.remove() }
+            }
         }
         LaunchedEffect(user?.uid) {
             val uid = user?.uid ?: return@LaunchedEffect
@@ -636,6 +663,12 @@ class MainActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SectionTitle("Automated parking setup", "Configure Bluetooth-based parking detection. When your car disconnects, ParkMate saves its parking location.")
+            if (!smartParkingEnabled) {
+                CardBlock {
+                    Text("Smart Parking · Basic / Plus / Pro", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Bluetooth auto-parking is a premium feature. Activate an eligible plan or ask the administrator to enable smartParking for your account.", color = Muted, fontSize = 12.sp)
+                }
+            }
             CardBlock {
                 Text("1 · Select your vehicle", color = Color.White, fontWeight = FontWeight.Bold)
                 ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { if (!monitoring) expanded = !expanded }) {
@@ -693,7 +726,7 @@ class MainActivity : ComponentActivity() {
                     Text(if (monitoring) "ACTIVE" else "READY", color = if (monitoring) Lime else Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
                 Button(
-                    enabled = !monitoring && selectedVehicle != null && selectedDevice != null && user != null,
+                    enabled = smartParkingEnabled && !monitoring && selectedVehicle != null && selectedDevice != null && user != null,
                     onClick = {
                         val intent = Intent(context, BluetoothMonitorService::class.java).apply {
                             putExtra(BluetoothMonitorService.EXTRA_UID, user!!.uid)
@@ -722,7 +755,7 @@ class MainActivity : ComponentActivity() {
                     }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFA5A5))
                 ) { Icon(Icons.Default.Stop, null); Spacer(Modifier.width(8.dp)); Text("Stop monitoring") }
             }
-            Text(status, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).padding(14.dp))
+            Text(if (smartParkingEnabled) status else "Automatic Bluetooth parking is locked until Smart Parking access is enabled.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).padding(14.dp))
             Text("After restarting your phone, open ParkMate and enable automatic parking again. Android may not automatically restart this location foreground service after reboot.", color = Muted, fontSize = 11.sp)
         }
     }
