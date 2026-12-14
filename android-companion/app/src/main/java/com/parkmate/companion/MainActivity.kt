@@ -872,7 +872,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            if (loadError.isNotBlank()) Text(loadError, color = Color(0xFFFFA5A5), fontSize = 12.sp)
+            if (loadError.isNotBlank() && allowed) Text(loadError, color = Color(0xFFFFA5A5), fontSize = 12.sp)
             Text("Counts include up to 500 events per vehicle in the last 30 days. Analytics may be unavailable if a QR is disabled.", color = Muted, fontSize = 10.sp)
         }
     }
@@ -963,7 +963,7 @@ class MainActivity : ComponentActivity() {
                 Text("QR Analytics", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("See QR page visits and Call, SMS and WhatsApp button clicks for the last 30 days.", color = Muted, fontSize = 12.sp)
                 Button(onClick = onAnalytics, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.QrCode, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("View QR analytics")
+                    Icon(Icons.Default.DirectionsCar, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("View QR analytics")
                 }
             }
             CardBlock {
