@@ -431,6 +431,8 @@ class BluetoothMonitorService : Service() {
         vehicleAlertListener = null
         reportAlertListeners.forEach { it.remove() }
         reportAlertListeners.clear()
+        entitlementListeners.forEach { it.remove() }
+        entitlementListeners.clear()
         if (receiverRegistered) {
             try { unregisterReceiver(disconnectReceiver) } catch (_: IllegalArgumentException) { }
             receiverRegistered = false
