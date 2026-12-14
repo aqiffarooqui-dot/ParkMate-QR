@@ -22,6 +22,21 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
+    function hasVehicleSecurityAccess(uid) {
+      let featureConfig = get(/databases/$(database)/documents/appConfig/featureFlags).data;
+      let userAccess = get(/databases/$(database)/documents/userFeatureAccess/$(uid)).data;
+      let subscription = get(/databases/$(database)/documents/subscriptions/$(uid)).data;
+      let flags = featureConfig.get('flags', {});
+      let overrides = userAccess.get('overrides', {});
+      return flags.get('vehicleSecurity', false) == true
+        && overrides.get('vehicleSecurity', false) != false
+        && (overrides.get('vehicleSecurity', false) == true
+          || (subscription.get('active', false) == true
+            && subscription.get('plan', 'free') == 'pro'
+            && subscription.get('expiresAt', 0) is int
+            && subscription.get('expiresAt', 0) > request.time.toMillis()));
+    }
+
     match /users/{uid}/devices/{deviceId} {
       allow read, delete: if signedInAs(uid);
       allow create, update: if signedInAs(uid)
@@ -33,8 +48,8 @@ service cloud.firestore {
 
     // Trusted contacts are private account data. They are never readable from public QR pages or by admins.
     match /users/{uid}/trustedContacts/{contactId} {
-      allow read: if signedInAs(uid);
-      allow create, update: if signedInAs(uid)
+      allow read: if signedInAs(uid) && hasVehicleSecurityAccess(uid);
+      allow create, update: if signedInAs(uid) && hasVehicleSecurityAccess(uid)
         && request.resource.data.keys().hasOnly(['name', 'phone', 'relation', 'createdAt', 'updatedAt'])
         && request.resource.data.keys().hasAll(['name', 'phone', 'relation', 'createdAt', 'updatedAt'])
         && request.resource.data.name is string
@@ -47,7 +62,7 @@ service cloud.firestore {
         && request.resource.data.relation.size() <= 40
         && request.resource.data.createdAt is int
         && request.resource.data.updatedAt is int;
-      allow delete: if signedInAs(uid);
+      allow delete: if signedInAs(uid) && hasVehicleSecurityAccess(uid);
     }
 
     match /users/{uid}/vehicles/{vehicleId} {
