@@ -853,6 +853,7 @@ class MainActivity : ComponentActivity() {
         var user by remember { mutableStateOf(auth.currentUser) }
         var reports by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
         var filter by remember { mutableStateOf("All") }
+        var adminSection by remember { mutableStateOf("Active users") }
         var busyId by remember { mutableStateOf("") }
         var message by remember { mutableStateOf("") }
         var accessGranted by remember { mutableStateOf(false) }
@@ -996,6 +997,12 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.width(8.dp))
                     Text("Premium payments & user access")
                 }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Active users", "Reported issues").forEach { section ->
+                        FilterChip(selected = adminSection == section, onClick = { adminSection = section }, label = { Text(section) }, modifier = Modifier.weight(1f))
+                    }
+                }
+                if (adminSection == "Reported issues") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MetricCard(Modifier.weight(1f), "PENDING", pending.toString(), Icons.Default.Security)
                     MetricCard(Modifier.weight(1f), "RESOLVED", resolved.toString(), Icons.Default.Refresh)
@@ -1007,14 +1014,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                    item {
-                        Text("GENERATED QR INVENTORY · $qrCount TOTAL", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                        Text("$activeQrCount active · $disabledQrCount disabled · All generated QR codes are retained here.", color = Muted, fontSize = 11.sp)
-                    }
-                    if (qrInventory.isEmpty()) item {
-                        CardBlock { SectionTitle("No generated QR codes found", "Vehicle QR records will appear here as users generate them.") }
-                    }
-                    items(qrInventory, key = { "qr-${it.reference.path}" }) { vehicle ->
+                    if (adminSection == "Active users") {
+                        item {
+                            Text("ACTIVE USERS & QR INVENTORY · $qrCount TOTAL QR", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                            Text("$activeQrCount active · $disabledQrCount disabled · Owner details and all generated QR codes", color = Muted, fontSize = 11.sp)
+                        }
+                        if (qrInventory.isEmpty()) item {
+                            CardBlock { SectionTitle("No active users found", "Users and their generated QR codes will appear here.") }
+                        }
+                        items(qrInventory, key = { "qr-${it.reference.path}" }) { vehicle ->
                         val token = vehicle.getString("qrToken") ?: ""
                         val ownerUid = vehicle.reference.parent.parent?.id ?: "Unknown"
                         val owner = qrOwnerProfiles[vehicle.reference.path]
@@ -1033,6 +1041,7 @@ class MainActivity : ComponentActivity() {
                             Text("Owner UID: $ownerUid", color = Muted, fontSize = 10.sp)
                             Text("QR ID: $token", color = Muted, fontSize = 10.sp)
                         }
+                    }
                     }
                     item { Text("ISSUE & ABUSE REPORTS", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp) }
                     if (visible.isEmpty()) item {
@@ -1093,6 +1102,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
+                }
                 }
             }
         }
