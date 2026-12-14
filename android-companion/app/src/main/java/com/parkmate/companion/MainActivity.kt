@@ -1418,6 +1418,12 @@ class MainActivity : ComponentActivity() {
         var qrUrl by remember { mutableStateOf<String?>(null) }
         var busy by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf("") }
+        var subscriptionDoc by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
+        var globalFeatureFlags by remember { mutableStateOf<Map<String, Any>?>(null) }
+        var userFeatureOverrides by remember { mutableStateOf<Map<String, Any>?>(null) }
+        var premiumStickerStyle by remember { mutableStateOf("Ocean") }
+        val canUsePremiumQrStudio = nativeHasPremiumFeature("qrStudio", subscriptionDoc, globalFeatureFlags, userFeatureOverrides)
+        val effectiveStickerStyle = if (premiumStickerStyle == "Aurora" && canUsePremiumQrStudio) "Aurora" else "Ocean"
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
             auth.addAuthStateListener(listener)
@@ -1432,7 +1438,19 @@ class MainActivity : ComponentActivity() {
                         if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
                         else vehicles = snapshot?.documents.orEmpty()
                     }
-                onDispose { listener.remove() }
+                val subscriptionListener = db.collection("subscriptions").document(current.uid)
+                    .addSnapshotListener { snapshot, _ -> subscriptionDoc = snapshot?.takeIf { it.exists() } }
+                val flagsListener = db.collection("appConfig").document("featureFlags")
+                    .addSnapshotListener { snapshot, _ ->
+                        @Suppress("UNCHECKED_CAST")
+                        globalFeatureFlags = snapshot?.get("flags") as? Map<String, Any> ?: emptyMap()
+                    }
+                val overridesListener = db.collection("userFeatureAccess").document(current.uid)
+                    .addSnapshotListener { snapshot, _ ->
+                        @Suppress("UNCHECKED_CAST")
+                        userFeatureOverrides = snapshot?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                    }
+                onDispose { listener.remove(); subscriptionListener.remove(); flagsListener.remove(); overridesListener.remove() }
             }
         }
         fun disableQr(vehicle: com.google.firebase.firestore.DocumentSnapshot) {
@@ -1500,7 +1518,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val stickerBitmap = remember(bitmap, selectedId, vehicles) {
+        val stickerBitmap = remember(bitmap, selectedId, vehicles, effectiveStickerStyle) {
             bitmap?.let { qr ->
                 runCatching {
                     // Premium 3.5-inch square windshield decal, matching the web sticker palette.
@@ -1511,7 +1529,11 @@ class MainActivity : ComponentActivity() {
                     val backgroundPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         shader = android.graphics.LinearGradient(
                             0f, 0f, 1000f, 1000f,
-                            intArrayOf(
+                            if (effectiveStickerStyle == "Aurora") intArrayOf(
+                                android.graphics.Color.rgb(28, 28, 64),
+                                android.graphics.Color.rgb(66, 42, 112),
+                                android.graphics.Color.rgb(18, 75, 91)
+                            ) else intArrayOf(
                                 android.graphics.Color.rgb(16, 42, 67),
                                 android.graphics.Color.rgb(23, 76, 101),
                                 android.graphics.Color.rgb(29, 53, 87)
@@ -1526,9 +1548,9 @@ class MainActivity : ComponentActivity() {
                         shader = android.graphics.LinearGradient(
                             8f, 0f, 992f, 0f,
                             intArrayOf(
-                                android.graphics.Color.rgb(255, 184, 107),
-                                android.graphics.Color.rgb(255, 127, 107),
-                                android.graphics.Color.rgb(112, 225, 209)
+                                if (effectiveStickerStyle == "Aurora") android.graphics.Color.rgb(170, 139, 255) else android.graphics.Color.rgb(255, 184, 107),
+                                if (effectiveStickerStyle == "Aurora") android.graphics.Color.rgb(100, 218, 255) else android.graphics.Color.rgb(255, 127, 107),
+                                if (effectiveStickerStyle == "Aurora") android.graphics.Color.rgb(112, 245, 204) else android.graphics.Color.rgb(112, 225, 209)
                             ),
                             null,
                             android.graphics.Shader.TileMode.CLAMP
@@ -1537,7 +1559,7 @@ class MainActivity : ComponentActivity() {
                     canvas.drawRoundRect(8f, 8f, 992f, 24f, 8f, 8f, accent)
 
                     val white = android.graphics.Color.rgb(247, 251, 255)
-                    val mint = android.graphics.Color.rgb(112, 225, 209)
+                    val mint = if (effectiveStickerStyle == "Aurora") android.graphics.Color.rgb(112, 245, 204) else android.graphics.Color.rgb(112, 225, 209)
                     val muted = android.graphics.Color.rgb(197, 216, 229)
                     val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         color = white
@@ -1547,7 +1569,8 @@ class MainActivity : ComponentActivity() {
                     val markPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         shader = android.graphics.LinearGradient(
                             54f, 55f, 126f, 130f,
-                            intArrayOf(android.graphics.Color.rgb(255, 207, 138), android.graphics.Color.rgb(255, 144, 111)),
+                            if (effectiveStickerStyle == "Aurora") intArrayOf(android.graphics.Color.rgb(170, 139, 255), android.graphics.Color.rgb(100, 218, 255))
+                            else intArrayOf(android.graphics.Color.rgb(255, 207, 138), android.graphics.Color.rgb(255, 144, 111)),
                             null,
                             android.graphics.Shader.TileMode.CLAMP
                         )
@@ -1664,6 +1687,22 @@ class MainActivity : ComponentActivity() {
                     if (selected != null && bitmap != null && stickerBitmap != null) item {
                         CardBlock {
                             SectionTitle("Printable QR sticker", selected.getString("registration") ?: "Vehicle QR")
+                            Text("STICKER STYLE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { premiumStickerStyle = "Ocean" }, modifier = Modifier.weight(1f)) {
+                                    Text(if (effectiveStickerStyle == "Ocean") "✓ Ocean · Free" else "Ocean · Free")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        if (canUsePremiumQrStudio) premiumStickerStyle = "Aurora"
+                                        else message = "Aurora sticker style is included with Basic, Plus and Pro plans."
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = canUsePremiumQrStudio
+                                ) {
+                                    Text(if (effectiveStickerStyle == "Aurora") "✓ Aurora · Premium" else "Aurora · Premium")
+                                }
+                            }
                             Image(bitmap = stickerBitmap.asImageBitmap(), contentDescription = "Printable ParkMate vehicle QR sticker", modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Color.White))
                             Button(onClick = { saveOrShareSticker(false) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
                                 Text("Save printable sticker to Gallery")
