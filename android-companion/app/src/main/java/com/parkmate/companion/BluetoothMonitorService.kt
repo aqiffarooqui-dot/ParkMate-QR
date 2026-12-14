@@ -164,8 +164,11 @@ class BluetoothMonitorService : Service() {
         var subscription: com.google.firebase.firestore.DocumentSnapshot? = null
         var flags: Map<String, Any> = emptyMap()
         var overrides: Map<String, Any> = emptyMap()
+        var subscriptionLoaded = false
+        var flagsLoaded = false
+        var overridesLoaded = false
         fun enforceAccess() {
-            if (!serviceActive) return
+            if (!serviceActive || !subscriptionLoaded || !flagsLoaded || !overridesLoaded) return
             if (!nativeHasPremiumFeature("smartParking", subscription, flags, overrides)) {
                 updateNotification("Smart Parking access is inactive. Automatic monitoring has stopped.")
                 getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean("monitoring", false).apply()
@@ -174,16 +177,19 @@ class BluetoothMonitorService : Service() {
         }
         entitlementListeners.add(db.collection("subscriptions").document(ownerUid).addSnapshotListener { snap, _ ->
             subscription = snap
+            subscriptionLoaded = true
             enforceAccess()
         })
         entitlementListeners.add(db.collection("appConfig").document("featureFlags").addSnapshotListener { snap, _ ->
             @Suppress("UNCHECKED_CAST")
             flags = snap?.get("flags") as? Map<String, Any> ?: emptyMap()
+            flagsLoaded = true
             enforceAccess()
         })
         entitlementListeners.add(db.collection("userFeatureAccess").document(ownerUid).addSnapshotListener { snap, _ ->
             @Suppress("UNCHECKED_CAST")
             overrides = snap?.get("overrides") as? Map<String, Any> ?: emptyMap()
+            overridesLoaded = true
             enforceAccess()
         })
     }
