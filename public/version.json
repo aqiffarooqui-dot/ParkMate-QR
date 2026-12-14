@@ -1,0 +1,10 @@
+{
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "minSupportedVersionCode": 1,
+  "mandatory": false,
+  "releaseNotes": "OTA service configured; no release is published yet.",
+  "apkUrl": "https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "publishedAt": null
+}
