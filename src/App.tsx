@@ -96,10 +96,10 @@ export default function App() {
     return () => stops.forEach(stop => stop())
   }, [user, vehicles])
   useEffect(() => {
-    if (!user) { setQrAnalytics({}); return }
+    if (!user || !hasPremiumFeature('qrAnalytics', subscription, featureFlags, featureOverrides)) { setQrAnalytics({}); return }
     const stops = vehicles.filter(v => v.qrToken && !v.qrDisabled).map(v => subscribeQrAnalytics(v.qrToken!, items => setQrAnalytics(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
     return () => stops.forEach(stop => stop())
-  }, [user, vehicles])
+  }, [user, vehicles, subscription, featureFlags, featureOverrides])
   useEffect(() => {
     if (!user) return
     const stops = vehicles.map(v => subscribeParkingHistory(user.uid, v.id, items => setParkingHistory(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
