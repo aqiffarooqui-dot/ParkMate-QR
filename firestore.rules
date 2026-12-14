@@ -154,7 +154,11 @@ service cloud.firestore {
           && request.resource.data.createdAt is int;
         allow read: if request.auth != null
           && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
-        allow update: if false;
+        allow update: if request.auth != null
+          && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acknowledgedByOwner', 'acknowledgedAt'])
+          && request.resource.data.acknowledgedByOwner == true
+          && request.resource.data.acknowledgedAt is int;
         allow delete: if request.auth != null && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
       }
     }
