@@ -1,5 +1,17 @@
 package com.parkmate.companion
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,6 +59,47 @@ internal fun NativeTrustedContactsScreen() {
     var phone by remember { mutableStateOf("") }
     var relation by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
+    var pendingSosContact by remember { mutableStateOf<TrustedContactItem?>(null) }
+    var sosStatus by remember { mutableStateOf<String?>(null) }
+
+    fun openSosComposer(contact: TrustedContactItem, location: android.location.Location?) {
+        val locationLine = if (location != null) {
+            "My current location: https://maps.google.com/?q=${location.latitude},${location.longitude}"
+        } else {
+            "My current location is unavailable. Please call me."
+        }
+        val message = "SOS ALERT: I need help. Please contact me as soon as possible. $locationLine"
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("smsto:${contact.phone}")
+            putExtra("sms_body", message)
+        }
+        try {
+            context.startActivity(intent)
+            sosStatus = "SMS draft opened for ${contact.name}. Review it and press Send in your messaging app."
+        } catch (_: ActivityNotFoundException) {
+            sosStatus = "No SMS app is available on this device."
+        }
+    }
+
+    fun fetchLocationAndOpenSos(contact: TrustedContactItem) {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) {
+            openSosComposer(contact, null)
+            return
+        }
+        val priority = if (fine) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
+        LocationServices.getFusedLocationProviderClient(context)
+            .getCurrentLocation(priority, CancellationTokenSource().token)
+            .addOnSuccessListener { location -> openSosComposer(contact, location) }
+            .addOnFailureListener { openSosComposer(contact, null) }
+    }
+
+    val sosLocationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        val contact = pendingSosContact
+        pendingSosContact = null
+        if (contact != null) fetchLocationAndOpenSos(contact)
+    }
 
     DisposableEffect(user?.uid) {
         val uid = user?.uid
@@ -152,6 +205,18 @@ internal fun NativeTrustedContactsScreen() {
                             Text(contact.name, color = Color.White, fontWeight = FontWeight.Bold)
                             Text(contact.phone, color = muted, fontSize = 12.sp)
                             if (contact.relation.isNotBlank()) Text(contact.relation, color = Color(0xFF70E1D1), fontSize = 11.sp)
+                            TextButton(
+                                onClick = {
+                                    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                    if (fine || coarse) fetchLocationAndOpenSos(contact)
+                                    else {
+                                        pendingSosContact = contact
+                                        sosLocationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                            ) { Text("Prepare SOS SMS", color = accent, fontSize = 12.sp) }
                         }
                         IconButton(onClick = {
                             user?.let { current ->
@@ -163,7 +228,10 @@ internal fun NativeTrustedContactsScreen() {
                 }
             }
         }
-        if (securityEnabled) Text("Emergency calling/SOS automation is a separate step. Saving a contact here does not send alerts or call anyone.", color = muted, fontSize = 11.sp)
+        if (securityEnabled) {
+            Text("SOS opens your SMS app with a message and location link. Nothing is sent automatically; review and press Send yourself.", color = muted, fontSize = 11.sp)
+            sosStatus?.let { Text(it, color = Color(0xFF70E1D1), fontSize = 11.sp) }
+        }
     }
 
     if (showEditor) AlertDialog(
