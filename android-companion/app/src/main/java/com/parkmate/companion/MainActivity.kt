@@ -415,15 +415,20 @@ class MainActivity : ComponentActivity() {
                 containerColor = Ink,
                 bottomBar = {
                     if (signedInUser != null) Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
-                        shape = RoundedCornerShape(50.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(30.dp),
                         color = Color(0xF0142235),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-                        shadowElevation = 12.dp
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                        shadowElevation = 16.dp
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 5.dp).heightIn(min = 58.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(68.dp)
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val destinations = buildList {
@@ -435,20 +440,39 @@ class MainActivity : ComponentActivity() {
                             }
                             destinations.forEach { (destination, label, icon) ->
                                 val selected = tab == destination
+                                val pillColor by androidx.compose.animation.animateColorAsState(
+                                    targetValue = if (selected) Lime else Color.Transparent,
+                                    animationSpec = androidx.compose.animation.core.tween(durationMillis = 220),
+                                    label = "navigation-pill-color"
+                                )
+                                val iconSize by androidx.compose.animation.core.animateDpAsState(
+                                    targetValue = if (selected) 21.dp else 19.dp,
+                                    animationSpec = androidx.compose.animation.core.tween(durationMillis = 220),
+                                    label = "navigation-icon-size"
+                                )
                                 Surface(
                                     onClick = { tab = destination },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(50.dp),
-                                    color = if (selected) Lime else Color.Transparent,
+                                    modifier = Modifier.weight(1f).height(56.dp),
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = pillColor,
                                     contentColor = if (selected) Ink else Muted
                                 ) {
                                     Column(
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 2.dp, vertical = 8.dp),
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = 1.dp, vertical = 7.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                        verticalArrangement = Arrangement.Center
                                     ) {
-                                        Icon(icon, contentDescription = label, modifier = Modifier.size(19.dp))
-                                        Text(label, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
+                                        Icon(icon, contentDescription = label, modifier = Modifier.size(iconSize))
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            label,
+                                            fontSize = 9.sp,
+                                            lineHeight = 11.sp,
+                                            letterSpacing = 0.1.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
                                     }
                                 }
                             }
