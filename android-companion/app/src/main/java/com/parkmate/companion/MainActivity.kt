@@ -7,6 +7,7 @@ import android.app.NotificationChannel
 import android.app.PendingIntent
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +71,8 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
@@ -417,7 +420,8 @@ class MainActivity : ComponentActivity() {
                     if (signedInUser != null) Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .navigationBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                         shape = RoundedCornerShape(30.dp),
                         color = Color(0xF0142235),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
@@ -436,7 +440,7 @@ class MainActivity : ComponentActivity() {
                                 add(Triple(1, "Garage", Icons.Default.DirectionsCar))
                                 add(Triple(4, "Alerts", Icons.Default.Notifications))
                                 add(Triple(5, "Chat", Icons.Default.Chat))
-                                add(Triple(7, "Settings", Icons.Default.Settings))
+                                add(Triple(7, "Account", Icons.Default.AccountCircle))
                             }
                             destinations.forEach { (destination, label, icon) ->
                                 val selected = tab == destination
@@ -532,6 +536,23 @@ class MainActivity : ComponentActivity() {
         onAdmin: () -> Unit,
         onSignOut: () -> Unit
     ) {
+        val context = LocalContext.current
+        val preferences = remember { context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE) }
+        var profilePhotoUri by remember { mutableStateOf(preferences.getString("profile_photo_uri", null)) }
+        val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) {
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                profilePhotoUri = uri.toString()
+                preferences.edit().putString("profile_photo_uri", profilePhotoUri).apply()
+            }
+        }
+        val profileBitmap = remember(profilePhotoUri) {
+            runCatching {
+                profilePhotoUri?.let { saved ->
+                    context.contentResolver.openInputStream(Uri.parse(saved))?.use { BitmapFactory.decodeStream(it) }
+                }
+            }.getOrNull()
+        }
         Column(
             Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
@@ -543,14 +564,29 @@ class MainActivity : ComponentActivity() {
             }
             CardBlock {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = CircleShape, color = Lime, modifier = Modifier.size(44.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Security, contentDescription = "Account", tint = Ink) }
+                    Surface(
+                        onClick = { photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        shape = CircleShape, color = PanelSoft, modifier = Modifier.size(76.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.65f))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (profileBitmap != null) Image(profileBitmap.asImageBitmap(), contentDescription = "Profile photo", modifier = Modifier.fillMaxSize().clip(CircleShape))
+                            else Icon(Icons.Default.AccountCircle, contentDescription = "Add profile photo", tint = Lime, modifier = Modifier.size(48.dp))
+                            Icon(Icons.Default.PhotoCamera, contentDescription = "Change photo", tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).size(17.dp))
+                        }
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Your account", color = Color.White, fontWeight = FontWeight.Bold)
                         Text(email.ifBlank { "Signed-in ParkMate account" }, color = Muted, fontSize = 11.sp)
+                        Text("Tap photo to update", color = Mint, fontSize = 10.sp)
                     }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(if (profilePhotoUri == null) "Add photo" else "Change photo")
+                    }
+                    if (profilePhotoUri != null) OutlinedButton(onClick = { profilePhotoUri = null; preferences.edit().remove("profile_photo_uri").apply() }) { Text("Remove") }
                 }
                 OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Logout, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Sign out")
@@ -1761,7 +1797,7 @@ class MainActivity : ComponentActivity() {
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
                     ) {
                         Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Settings, contentDescription = "Account settings", tint = Color.White)
+                            Icon(Icons.Default.AccountCircle, contentDescription = "Account profile", tint = Color.White)
                         }
                     }
                     Box(Modifier.clip(CircleShape).background(if (monitoring) Color(0xFF234B3C) else PanelSoft).padding(horizontal = 10.dp, vertical = 5.dp)) {
@@ -1915,8 +1951,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     item {
                         CardBlock {
-                            SectionTitle("Connected account", user?.email ?: "ParkMate user")
-                            Text("Select your vehicle and paired car Bluetooth once. Keep automatic parking armed; when the car connects, ParkMate starts watching and saves GPS only after that car disconnects.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                            SectionTitle("Automatic parking setup", "Choose your vehicle and car Bluetooth. Your account details are available under Account.")
                             Spacer(Modifier.height(14.dp))
                             ExposedDropdownMenuBox(expanded = vehicleMenu, onExpandedChange = { if (!monitoring) vehicleMenu = !vehicleMenu }) {
                                 OutlinedTextField(
