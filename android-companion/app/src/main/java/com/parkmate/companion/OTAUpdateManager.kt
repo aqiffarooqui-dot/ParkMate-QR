@@ -62,6 +62,7 @@ object OTAUpdateManager {
                     }
                     check(digest.digest().joinToString("") { "%02x".format(it) }.equals(expected, true)) { "APK checksum mismatch" }
                     if (Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {
+                        a.getSharedPreferences("parkmate_ota", 0).edit().remove("queued").apply()
                         AlertDialog.Builder(a).setMessage("Allow ParkMate to install updates in Android settings.")
                             .setPositiveButton("Settings") { _, _ -> a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${a.packageName}"))) }
                             .setNegativeButton("Later", null).show()
