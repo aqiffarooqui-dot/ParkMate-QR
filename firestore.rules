@@ -172,6 +172,19 @@ service cloud.firestore {
         }
       }
 
+      // Anonymous analytics contains only an event type and timestamp.
+      match /analytics/{eventId} {
+        allow create: if request.resource.data.keys().hasOnly(['eventType', 'createdAt'])
+          && request.resource.data.keys().hasAll(['eventType', 'createdAt'])
+          && request.resource.data.eventType in ['page_view', 'call_click', 'sms_click', 'whatsapp_click']
+          && request.resource.data.createdAt is int;
+        allow read: if request.auth != null
+          && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+        allow update: if false;
+        allow delete: if request.auth != null
+          && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+      }
+
       match /reports/{reportId} {
         allow create: if exists(/databases/$(database)/documents/publicVehicles/$(token))
           && request.resource.data.keys().hasOnly(['category', 'message', 'createdAt'])
