@@ -558,6 +558,7 @@ class MainActivity : ComponentActivity() {
                         }
                         AnimatedVisibility(visible = tab == 11, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAutomationSettingsScreen() }
                         AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
+                        AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrAnalyticsScreen() }
                         AnimatedVisibility(visible = tab == 10, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             NativeThemeScreen(selectedTheme = selectedTheme, onSelect = { theme ->
                                 selectedTheme = theme
@@ -761,6 +762,121 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun NativeQrAnalyticsScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        val uid = auth.currentUser?.uid
+        var allowed by remember { mutableStateOf(false) }
+        var entitlementLoaded by remember { mutableStateOf(false) }
+        var vehicles by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+        var eventCounts by remember { mutableStateOf<Map<String, Map<String, Int>>>(emptyMap()) }
+        var loadError by remember { mutableStateOf("") }
+        DisposableEffect(uid) {
+            if (uid.isNullOrBlank()) {
+                entitlementLoaded = true
+                onDispose { }
+            } else {
+                val listeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
+                val analyticsListeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
+                var subscription: com.google.firebase.firestore.DocumentSnapshot? = null
+                var flags: Map<String, Any> = emptyMap()
+                var overrides: Map<String, Any> = emptyMap()
+                var subscriptionLoaded = false
+                var flagsLoaded = false
+                var overridesLoaded = false
+                fun refreshAccess() {
+                    if (!subscriptionLoaded || !flagsLoaded || !overridesLoaded) return
+                    allowed = nativeHasPremiumFeature("qrAnalytics", subscription, flags, overrides)
+                    entitlementLoaded = true
+                }
+                listeners.add(db.collection("subscriptions").document(uid).addSnapshotListener { snap, error ->
+                    if (error != null) loadError = error.localizedMessage ?: "Could not load plan."
+                    subscription = snap
+                    subscriptionLoaded = true
+                    refreshAccess()
+                })
+                listeners.add(db.collection("appConfig").document("featureFlags").addSnapshotListener { snap, error ->
+                    if (error != null) loadError = error.localizedMessage ?: "Could not load feature settings."
+                    @Suppress("UNCHECKED_CAST")
+                    flags = snap?.get("flags") as? Map<String, Any> ?: emptyMap()
+                    flagsLoaded = true
+                    refreshAccess()
+                })
+                listeners.add(db.collection("userFeatureAccess").document(uid).addSnapshotListener { snap, error ->
+                    if (error != null) loadError = error.localizedMessage ?: "Could not load account access."
+                    @Suppress("UNCHECKED_CAST")
+                    overrides = snap?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                    overridesLoaded = true
+                    refreshAccess()
+                })
+                listeners.add(db.collection("users").document(uid).collection("vehicles").addSnapshotListener { snap, error ->
+                    if (error != null) { loadError = error.localizedMessage ?: "Could not load vehicles."; return@addSnapshotListener }
+                    analyticsListeners.forEach { it.remove() }
+                    analyticsListeners.clear()
+                    val docs = snap?.documents.orEmpty()
+                    vehicles = docs.mapNotNull { doc -> doc.getString("registration")?.let { doc.id to it } }
+                    val counts = mutableMapOf<String, Map<String, Int>>()
+                    docs.forEach { vehicle ->
+                        val token = vehicle.getString("qrToken") ?: return@forEach
+                        if (vehicle.getBoolean("qrDisabled") == true) return@forEach
+                        val since = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L
+                        val listener = db.collection("publicVehicles").document(token).collection("analytics")
+                            .whereGreaterThanOrEqualTo("createdAt", since)
+                            .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                            .limit(500)
+                            .addSnapshotListener { events, eventError ->
+                                if (eventError != null) { loadError = eventError.localizedMessage ?: "Could not load QR analytics."; return@addSnapshotListener }
+                                val grouped = mutableMapOf<String, Int>()
+                                events?.documents.orEmpty().forEach { event ->
+                                    val type = event.getString("eventType") ?: return@forEach
+                                    grouped[type] = (grouped[type] ?: 0) + 1
+                                }
+                                counts[vehicle.id] = grouped
+                                eventCounts = counts.toMap()
+                            }
+                        analyticsListeners.add(listener)
+                    }
+                })
+                onDispose {
+                    listeners.forEach { it.remove() }
+                    analyticsListeners.forEach { it.remove() }
+                }
+            }
+        }
+        Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Text("QR PERFORMANCE · LAST 30 DAYS", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
+            Text("QR Analytics", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Only page visits and contact-button clicks are counted. Visitor identity, phone numbers and location are not collected.", color = Muted, fontSize = 12.sp)
+            if (!entitlementLoaded) {
+                CardBlock { Text("Checking QR Analytics access…", color = Muted) }
+            } else if (!allowed) {
+                CardBlock {
+                    Text("QR Analytics · Pro", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Activate Pro or ask the administrator for an individual QR Analytics grant. Global feature controls still apply.", color = Muted, fontSize = 12.sp)
+                }
+            } else if (vehicles.isEmpty()) {
+                CardBlock { Text("Add a vehicle and generate its QR code to view analytics.", color = Muted) }
+            } else {
+                vehicles.forEach { vehicle ->
+                    val counts = eventCounts[vehicle.first].orEmpty()
+                    CardBlock {
+                        Text(vehicle.second, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("QR page visits", color = Muted, fontSize = 11.sp)
+                        Text((counts["page_view"] ?: 0).toString(), color = Lime, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Call  \${counts["call_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
+                            Text("SMS  \${counts["sms_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
+                            Text("WhatsApp  \${counts["whatsapp_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+            if (loadError.isNotBlank()) Text(loadError, color = Color(0xFFFFA5A5), fontSize = 12.sp)
+            Text("Counts include up to 500 events per vehicle in the last 30 days. Analytics may be unavailable if a QR is disabled.", color = Muted, fontSize = 10.sp)
+        }
+    }
+
+    @Composable
     private fun NativeSettingsHub(
         email: String,
         isAdmin: Boolean,
@@ -768,6 +884,7 @@ class MainActivity : ComponentActivity() {
         onPremium: () -> Unit,
         onAutomation: () -> Unit,
         onTrustedContacts: () -> Unit,
+        onAnalytics: () -> Unit,
         onAdmin: () -> Unit,
         onSignOut: () -> Unit
     ) {
@@ -839,6 +956,13 @@ class MainActivity : ComponentActivity() {
                 Text("Configure your vehicle, paired car Bluetooth and automatic parking monitor.", color = Muted, fontSize = 12.sp)
                 Button(onClick = onAutomation, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
                     Icon(Icons.Default.Bluetooth, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Automated parking setup")
+                }
+            }
+            CardBlock {
+                Text("QR Analytics", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("See QR page visits and Call, SMS and WhatsApp button clicks for the last 30 days.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onAnalytics, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
+                    Icon(Icons.Default.QueryStats, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("View QR analytics")
                 }
             }
             CardBlock {
