@@ -552,6 +552,7 @@ class MainActivity : ComponentActivity() {
 
 
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun NativeAutomationSettingsScreen() {
         val context = LocalContext.current
