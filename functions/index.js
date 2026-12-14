@@ -73,6 +73,38 @@ exports.sendParkMateHighLevelAlert = onDocumentCreated(
 );
 
 
+exports.sendParkMateAdminAlert = onDocumentCreated(
+  "adminAlerts/{alertId}",
+  async (event) => {
+    const alert = event.data && event.data.data();
+    if (!alert || typeof alert.uid !== "string" || typeof alert.body !== "string") return;
+    const devicesSnapshot = await db.collection("users").doc(alert.uid).collection("devices").get();
+    const devices = devicesSnapshot.docs
+      .map((device) => ({ ref: device.ref, token: device.get("fcmToken") }))
+      .filter((device) => typeof device.token === "string" && device.token.length > 0);
+    if (!devices.length) return;
+    const response = await getMessaging().sendEachForMulticast({
+      tokens: devices.map((device) => device.token),
+      data: {
+        kind: "ADMIN_ALERT",
+        title: String(alert.title || "ParkMate administrator alert"),
+        body: String(alert.body).slice(0, 300),
+        registration: String(alert.registration || "Your vehicle"),
+        reportId: String(alert.reportId || event.params.alertId),
+        token: String(alert.token || ""),
+      },
+      android: { priority: "high", ttl: 86400000 },
+    });
+    const invalid = [];
+    response.responses.forEach((result, index) => {
+      const code = result.error && result.error.code;
+      if (code === "messaging/registration-token-not-registered" ||
+          code === "messaging/invalid-registration-token") invalid.push(devices[index].ref);
+    });
+    await Promise.all(invalid.map((ref) => ref.delete()));
+  }
+);
+
 exports.sendParkMateChatMessage = onDocumentCreated(
   "publicVehicles/{token}/chats/{threadId}/messages/{messageId}",
   async (event) => {
