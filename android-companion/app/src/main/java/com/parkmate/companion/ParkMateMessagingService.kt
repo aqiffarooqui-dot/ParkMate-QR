@@ -35,6 +35,12 @@ class ParkMateMessagingService : FirebaseMessagingService() {
                 showHighAlert(title, "$registration · $body", reportId)
             }
             "CHAT_MESSAGE" -> showChatNotification(message.data)
+            "ADMIN_ALERT" -> {
+                val title = message.data["title"] ?: "ParkMate administrator alert"
+                val body = message.data["body"] ?: "Please review an important update about your vehicle QR."
+                val registration = message.data["registration"] ?: "Your vehicle"
+                showHighAlert(title, "$registration · $body", message.data["reportId"])
+            }
             else -> return
         }
     }
