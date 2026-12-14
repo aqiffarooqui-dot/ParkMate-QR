@@ -300,6 +300,7 @@ class MainActivity : ComponentActivity() {
                 }
                 .show()
         }
+        OTAUpdateManager.check(this)
         setContent { ParkMateApp() }
     }
 
