@@ -431,9 +431,7 @@ class MainActivity : ComponentActivity() {
                                 add(Triple(1, "Garage", Icons.Default.DirectionsCar))
                                 add(Triple(4, "Alerts", Icons.Default.Notifications))
                                 add(Triple(5, "Chat", Icons.Default.Chat))
-                                add(Triple(7, "Themes", Icons.Default.Settings))
-                                add(Triple(8, "Premium", Icons.Default.Star))
-                                if (isAdmin) add(Triple(6, "Admin", Icons.Default.Security))
+                                add(Triple(7, "Settings", Icons.Default.Settings))
                             }
                             destinations.forEach { (destination, label, icon) ->
                                 val selected = tab == destination
@@ -472,6 +470,16 @@ class MainActivity : ComponentActivity() {
                             signedInUser?.let { NativePremiumCenter(db, it, Ink, Panel, Lime, Muted) }
                         }
                         AnimatedVisibility(visible = tab == 7, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
+                            NativeSettingsHub(
+                                email = signedInUser?.email ?: "",
+                                isAdmin = isAdmin,
+                                onAppearance = { tab = 10 },
+                                onPremium = { tab = 8 },
+                                onAdmin = { if (isAdmin) tab = 6 },
+                                onSignOut = { auth.signOut(); tab = 0 }
+                            )
+                        }
+                        AnimatedVisibility(visible = tab == 10, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             NativeThemeScreen(selectedTheme = selectedTheme, onSelect = { theme ->
                                 selectedTheme = theme
                                 context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).edit().putString("theme", theme).apply()
@@ -490,6 +498,63 @@ class MainActivity : ComponentActivity() {
 
 
 
+
+    @Composable
+    private fun NativeSettingsHub(
+        email: String,
+        isAdmin: Boolean,
+        onAppearance: () -> Unit,
+        onPremium: () -> Unit,
+        onAdmin: () -> Unit,
+        onSignOut: () -> Unit
+    ) {
+        Column(
+            Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
+                Text("ACCOUNT & PREFERENCES", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Manage your ParkMate account, appearance and membership.", color = Muted, fontSize = 12.sp)
+            }
+            CardBlock {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = CircleShape, color = Lime, modifier = Modifier.size(44.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Security, contentDescription = "Account", tint = Ink) }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Your account", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(email.ifBlank { "Signed-in ParkMate account" }, color = Muted, fontSize = 11.sp)
+                    }
+                }
+                OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Logout, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Sign out")
+                }
+            }
+            CardBlock {
+                Text("Appearance", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Choose Midnight, Ocean, Emerald or Sunset theme.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onAppearance, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                    Icon(Icons.Default.Settings, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Theme settings")
+                }
+            }
+            CardBlock {
+                Text("Subscription & payments", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("View your current plan, pay using UPI and track payment requests.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onPremium, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                    Icon(Icons.Default.Star, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Subscription settings")
+                }
+            }
+            if (isAdmin) CardBlock {
+                Text("Administration", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Admin controls are available only to the authorized administrator account.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onAdmin, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
+                    Icon(Icons.Default.Security, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Admin panel")
+                }
+            }
+        }
+    }
 
     @Composable
     private fun NativeThemeScreen(selectedTheme: String, onSelect: (String) -> Unit) {
