@@ -51,6 +51,12 @@ service cloud.firestore {
       }
     }
 
+    // Collection-group reads need a recursive match so the admin inventory can
+    // resolve every generated QR to its owning user and vehicle.
+    match /{path=**}/vehicles/{vehicleId} {
+      allow read: if isAdmin();
+    }
+
     match /publicVehicles/{token} {
       allow get: if true;
       allow list: if false;

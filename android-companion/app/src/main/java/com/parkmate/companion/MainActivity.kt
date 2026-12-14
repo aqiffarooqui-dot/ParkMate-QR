@@ -500,7 +500,7 @@ class MainActivity : ComponentActivity() {
                         NativeLoginScreen(auth)
                     } else {
                         AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen(onNavigate = { destination -> tab = destination }) }
-                        AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen() }
+                        AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen(onNavigate = { destination -> tab = destination }) }
                         AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
                         AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
                         AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
@@ -857,6 +857,9 @@ class MainActivity : ComponentActivity() {
         var message by remember { mutableStateOf("") }
         var accessGranted by remember { mutableStateOf(false) }
         var ownerInfo by remember { mutableStateOf<Map<String, Triple<String, String, String>>>(emptyMap()) }
+        var qrInventory by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var qrOwnerProfiles by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
+        var pendingDeleteReport by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
 
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
@@ -892,6 +895,29 @@ class MainActivity : ComponentActivity() {
                 onDispose { listener.remove() }
             }
         }
+        DisposableEffect(user?.uid, accessGranted) {
+            if (user == null || !accessGranted) onDispose { }
+            else {
+                val inventoryListener = db.collectionGroup("vehicles").addSnapshotListener { snapshot, error ->
+                    if (error != null) message = "QR inventory could not load: ${error.localizedMessage ?: "Firestore access denied"}"
+                    else qrInventory = snapshot?.documents.orEmpty().filter { !it.getString("qrToken").isNullOrBlank() }
+                }
+                onDispose { inventoryListener.remove() }
+            }
+        }
+        LaunchedEffect(qrInventory, accessGranted) {
+            if (!accessGranted) return@LaunchedEffect
+            qrInventory.forEach { vehicle ->
+                val ownerUid = vehicle.reference.parent.parent?.id ?: return@forEach
+                val key = vehicle.reference.path
+                if (qrOwnerProfiles.containsKey(key)) return@forEach
+                db.collection("userProfiles").document(ownerUid).get().addOnSuccessListener { profile ->
+                    val display = profile.getString("displayName")?.takeIf { it.isNotBlank() } ?: "ParkMate user"
+                    val email = profile.getString("email")?.takeIf { it.isNotBlank() } ?: "Email unavailable"
+                    qrOwnerProfiles = qrOwnerProfiles + (key to (display to email))
+                }
+            }
+        }
         LaunchedEffect(reports, accessGranted) {
             if (!accessGranted) return@LaunchedEffect
             reports.forEach { report ->
@@ -911,6 +937,26 @@ class MainActivity : ComponentActivity() {
                     }
             }
         }
+        if (pendingDeleteReport != null) AlertDialog(
+            onDismissRequest = { pendingDeleteReport = null },
+            title = { Text("Delete resolved issue?") },
+            text = { Text("This issue record will be permanently deleted from the admin inbox.") },
+            confirmButton = { TextButton(onClick = {
+                val target = pendingDeleteReport ?: return@TextButton
+                busyId = target.id
+                db.collection("publicAbuseReports").document(target.id).delete()
+                    .addOnSuccessListener {
+                        busyId = ""
+                        pendingDeleteReport = null
+                        message = "Resolved issue deleted."
+                    }
+                    .addOnFailureListener {
+                        busyId = ""
+                        message = it.localizedMessage ?: "Could not delete issue."
+                    }
+            }, enabled = busyId.isBlank()) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { pendingDeleteReport = null }) { Text("Cancel") } }
+        )
         fun updateStatus(report: com.google.firebase.firestore.DocumentSnapshot, status: String) {
             busyId = report.id
             db.collection("publicAbuseReports").document(report.id)
@@ -919,13 +965,16 @@ class MainActivity : ComponentActivity() {
                 .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not update report." }
         }
         val pending = reports.count { it.getString("status").isNullOrBlank() }
-        val reviewed = reports.count { it.getString("status") == "reviewed" }
+        val resolved = reports.count { it.getString("status") in listOf("resolved", "reviewed") }
         val dismissed = reports.count { it.getString("status") == "dismissed" }
+        val qrCount = qrInventory.size
+        val activeQrCount = qrInventory.count { it.getBoolean("qrDisabled") != true }
+        val disabledQrCount = qrCount - activeQrCount
         val visible = reports.filter {
             val status = it.getString("status")
             when (filter) {
                 "Pending" -> status.isNullOrBlank()
-                "Reviewed" -> status == "reviewed"
+                "Resolved" -> status == "resolved" || status == "reviewed"
                 "Dismissed" -> status == "dismissed"
                 else -> true
             }
@@ -949,15 +998,43 @@ class MainActivity : ComponentActivity() {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MetricCard(Modifier.weight(1f), "PENDING", pending.toString(), Icons.Default.Security)
-                    MetricCard(Modifier.weight(1f), "REVIEWED", reviewed.toString(), Icons.Default.Refresh)
+                    MetricCard(Modifier.weight(1f), "RESOLVED", resolved.toString(), Icons.Default.Refresh)
                     MetricCard(Modifier.weight(1f), "DISMISSED", dismissed.toString(), Icons.Default.Stop)
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("All", "Pending", "Reviewed", "Dismissed").forEach { choice ->
+                    listOf("All", "Pending", "Resolved", "Dismissed").forEach { choice ->
                         FilterChip(selected = filter == choice, onClick = { filter = choice }, label = { Text(choice) })
                     }
                 }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    item {
+                        Text("GENERATED QR INVENTORY · $qrCount TOTAL", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text("$activeQrCount active · $disabledQrCount disabled · All generated QR codes are retained here.", color = Muted, fontSize = 11.sp)
+                    }
+                    if (qrInventory.isEmpty()) item {
+                        CardBlock { SectionTitle("No generated QR codes found", "Vehicle QR records will appear here as users generate them.") }
+                    }
+                    items(qrInventory, key = { "qr-${it.reference.path}" }) { vehicle ->
+                        val token = vehicle.getString("qrToken") ?: ""
+                        val ownerUid = vehicle.reference.parent.parent?.id ?: "Unknown"
+                        val owner = qrOwnerProfiles[vehicle.reference.path]
+                        val registration = vehicle.getString("registration") ?: "Registration unavailable"
+                        val statusLabel = if (vehicle.getBoolean("qrDisabled") == true) "DISABLED" else "ACTIVE"
+                        CardBlock {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(statusLabel, color = if (statusLabel == "ACTIVE") Lime else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text("Created: ${vehicle.getLong("createdAt")?.let { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(it)) } ?: "Date unavailable"}", color = Muted, fontSize = 10.sp)
+                            }
+                            Text(owner?.first ?: "Loading owner name…", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(owner?.second ?: "Loading owner email…", color = Mint, fontSize = 11.sp)
+                            Text("Vehicle: $registration · ${vehicle.getString("makeModel") ?: "Model unavailable"}", color = Color.White, fontSize = 12.sp)
+                            Text("Type: ${vehicle.getString("type") ?: "—"} · Colour: ${vehicle.getString("color") ?: "—"}", color = Muted, fontSize = 11.sp)
+                            Text("Contact: ${vehicle.getString("contactPhone")?.takeIf { it.isNotBlank() } ?: "Not provided"}", color = Muted, fontSize = 11.sp)
+                            Text("Owner UID: $ownerUid", color = Muted, fontSize = 10.sp)
+                            Text("QR ID: $token", color = Muted, fontSize = 10.sp)
+                        }
+                    }
+                    item { Text("ISSUE & ABUSE REPORTS", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp) }
                     if (visible.isEmpty()) item {
                         CardBlock { SectionTitle("No reports here", "New visitor abuse reports will appear in this inbox.") }
                     }
@@ -996,15 +1073,22 @@ class MainActivity : ComponentActivity() {
                             ) { Text(if (busyId == report.id) "Sending alert…" else "Send alert to QR owner") }
                             if (status == "pending") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { updateStatus(report, "reviewed") }, enabled = busyId != report.id, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
-                                        Text(if (busyId == report.id) "Saving…" else "Mark reviewed")
+                                    Button(onClick = { updateStatus(report, "resolved") }, enabled = busyId != report.id, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                                        Text(if (busyId == report.id) "Saving…" else "Mark as resolved")
                                     }
                                     OutlinedButton(onClick = { updateStatus(report, "dismissed") }, enabled = busyId != report.id, modifier = Modifier.weight(1f)) {
                                         Text("Dismiss")
                                     }
                                 }
                             } else {
-                                Text("Reviewed at: ${report.getLong("reviewedAt")?.let { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(it)) } ?: "—"}", color = Muted, fontSize = 10.sp)
+                                Text("Resolved/reviewed at: ${report.getLong("reviewedAt")?.let { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(it)) } ?: "—"}", color = Muted, fontSize = 10.sp)
+                                if (status == "resolved" || status == "reviewed") {
+                                    OutlinedButton(onClick = { pendingDeleteReport = report }, enabled = busyId != report.id, modifier = Modifier.fillMaxWidth()) {
+                                        Icon(Icons.Default.Delete, contentDescription = null)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Delete resolved issue")
+                                    }
+                                }
                             }
                         }
                     }
@@ -1600,7 +1684,7 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun NativeGarageScreen() {
+    private fun NativeGarageScreen(onNavigate: (Int) -> Unit) {
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         val context = LocalContext.current
@@ -1708,6 +1792,18 @@ class MainActivity : ComponentActivity() {
                     SectionTitle("Sign in required", "Sign in from the Home tab to manage your vehicles.")
                 }
             } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    OutlinedButton(onClick = { onNavigate(2) }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.QrCode2, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("QR Studio")
+                    }
+                    OutlinedButton(onClick = { onNavigate(3) }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.History, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Parking History")
+                    }
+                }
                 Button(onClick = { resetForm(); showForm = true }, modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
                     Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Add vehicle", fontWeight = FontWeight.Bold)
