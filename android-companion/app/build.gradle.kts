@@ -13,8 +13,8 @@ android {
         applicationId = "com.parkmate.companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = providers.gradleProperty("VERSION_CODE").orElse("2").get().toInt()
-        versionName = providers.gradleProperty("VERSION_NAME").orElse("1.0.1").get()
+        versionCode = providers.gradleProperty("VERSION_CODE").orElse("1").get().toInt()
+        versionName = providers.gradleProperty("VERSION_NAME").orElse("1.0.0").get()
     }
 
     signingConfigs {
