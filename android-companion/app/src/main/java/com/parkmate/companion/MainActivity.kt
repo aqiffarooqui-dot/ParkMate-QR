@@ -962,7 +962,7 @@ class MainActivity : ComponentActivity() {
                 Text("QR Analytics", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("See QR page visits and Call, SMS and WhatsApp button clicks for the last 30 days.", color = Muted, fontSize = 12.sp)
                 Button(onClick = onAnalytics, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.QueryStats, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("View QR analytics")
+                    Icon(Icons.Default.QrCode, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("View QR analytics")
                 }
             }
             CardBlock {
