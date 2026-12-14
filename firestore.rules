@@ -218,6 +218,27 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /userFeatureAccess/{uid} {
+      allow read: if signedInAs(uid) || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'overrides', 'updatedAt'])
+        && request.resource.data.overrides is map
+        && request.resource.data.overrides.keys().hasOnly([
+          'smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles',
+          'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'
+        ])
+        && request.resource.data.updatedAt is int
+        && (!('smartParking' in request.resource.data.overrides) || request.resource.data.overrides.smartParking is bool)
+        && (!('emergencyAlerts' in request.resource.data.overrides) || request.resource.data.overrides.emergencyAlerts is bool)
+        && (!('qrStudio' in request.resource.data.overrides) || request.resource.data.overrides.qrStudio is bool)
+        && (!('multipleVehicles' in request.resource.data.overrides) || request.resource.data.overrides.multipleVehicles is bool)
+        && (!('vehicleCare' in request.resource.data.overrides) || request.resource.data.overrides.vehicleCare is bool)
+        && (!('vehicleSecurity' in request.resource.data.overrides) || request.resource.data.overrides.vehicleSecurity is bool)
+        && (!('qrAnalytics' in request.resource.data.overrides) || request.resource.data.overrides.qrAnalytics is bool)
+        && (!('personalization' in request.resource.data.overrides) || request.resource.data.overrides.personalization is bool);
+      allow delete: if isAdmin();
+    }
     match /subscriptions/{uid} {
       allow read: if signedInAs(uid) || isAdmin();
       allow create, update: if isAdmin()
