@@ -4,7 +4,8 @@ import { QRCodeCanvas } from 'qrcode.react'
 import './sticker.css'
 import { auth, db } from './firebase'
 import { doc, getDoc } from 'firebase/firestore'
-import { syncUserProfile, subscribeMyPremium, type Subscription } from './premiumService'
+import { syncUserProfile, subscribeMyPremium, subscribeFeatureFlags, type FeatureFlags, type Subscription } from './premiumService'
+import { hasPremiumFeature, subscribeUserFeatureOverrides, type UserFeatureOverrides } from './premiumAccess'
 import AdminPanel from './AdminPanel'
 import ChatInbox from './ChatInbox'
 import PremiumCenter from './PremiumCenter'
@@ -20,6 +21,8 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [subscription, setSubscription] = useState<Subscription | null>(null)
+  const [featureFlags, setFeatureFlags] = useState<FeatureFlags | null>(null)
+  const [featureOverrides, setFeatureOverrides] = useState<UserFeatureOverrides>({})
   const [adminChecked, setAdminChecked] = useState(false)
   const [showAdmin, setShowAdmin] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -43,7 +46,9 @@ export default function App() {
 
   useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true) }), [])
   useEffect(() => { if (user) syncUserProfile(user.uid, user.email || '', user.displayName || '').catch(e => setError(e instanceof Error ? e.message : 'Could not sync account profile.')) }, [user])
-  useEffect(() => { if (!user) { setSubscription(null); return } return subscribeMyPremium(user.uid, setSubscription, e => setError(e.message)) }, [user])
+  useEffect(() => { if (!user) { setSubscription(null); setFeatureOverrides({}); return } return subscribeMyPremium(user.uid, setSubscription, e => setError(e.message)) }, [user])
+  useEffect(() => subscribeFeatureFlags(setFeatureFlags, e => setError(e.message)), [])
+  useEffect(() => { if (!user) { setFeatureOverrides({}); return } return subscribeUserFeatureOverrides(user.uid, setFeatureOverrides, e => setError(e.message)) }, [user])
   useEffect(() => {
     let active = true
     setIsAdmin(false)
@@ -121,7 +126,8 @@ export default function App() {
       const clean = { ...form, shareContact: !!(form.showCall || form.showSms || form.showWhatsApp), registration: form.registration.trim().toUpperCase(), makeModel: form.makeModel.trim(), displayName: form.displayName.trim() }
       if (!clean.registration || !clean.makeModel) throw new Error('Registration number and make/model are required.')
       const premiumActive = !!subscription?.active && (subscription.expiresAt ?? 0) > Date.now()
-      const vehicleLimit = !premiumActive ? 1 : subscription?.plan === 'pro' ? 10 : subscription?.plan === 'plus' ? 3 : 1
+      const canManageMultipleVehicles = hasPremiumFeature('multipleVehicles', subscription, featureFlags, featureOverrides)
+      const vehicleLimit = !premiumActive || !canManageMultipleVehicles ? 1 : subscription?.plan === 'pro' ? 10 : subscription?.plan === 'plus' ? 3 : 1
       if (!editing && vehicles.length >= vehicleLimit) throw new Error(premiumActive ? 'Your current plan vehicle limit has been reached.' : 'Free plan allows 1 vehicle. Upgrade to Plus or Pro to add more vehicles.')
       if (editing) await editVehicle(user.uid, editing, clean)
       else await addVehicle(user.uid, clean)
