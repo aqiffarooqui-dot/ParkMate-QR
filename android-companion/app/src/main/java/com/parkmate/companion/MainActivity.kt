@@ -1129,6 +1129,10 @@ class MainActivity : ComponentActivity() {
         var pendingDelete by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
         var confirmClearAll by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
+        var subscriptionDoc by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
+        var globalFeatureFlags by remember { mutableStateOf<Map<String, Any>?>(null) }
+        var userFeatureOverrides by remember { mutableStateOf<Map<String, Any>?>(null) }
+        val advancedAlertsEnabled = nativeHasPremiumFeature("emergencyAlerts", subscriptionDoc, globalFeatureFlags, userFeatureOverrides)
 
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
@@ -1143,7 +1147,19 @@ class MainActivity : ComponentActivity() {
                         if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
                         else vehicles = snapshot?.documents.orEmpty()
                     }
-                onDispose { listener.remove() }
+                val subscriptionListener = db.collection("subscriptions").document(current.uid)
+                    .addSnapshotListener { snapshot, _ -> subscriptionDoc = snapshot?.takeIf { it.exists() } }
+                val flagsListener = db.collection("appConfig").document("featureFlags")
+                    .addSnapshotListener { snapshot, _ ->
+                        @Suppress("UNCHECKED_CAST")
+                        globalFeatureFlags = snapshot?.get("flags") as? Map<String, Any> ?: emptyMap()
+                    }
+                val overridesListener = db.collection("userFeatureAccess").document(current.uid)
+                    .addSnapshotListener { snapshot, _ ->
+                        @Suppress("UNCHECKED_CAST")
+                        userFeatureOverrides = snapshot?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                    }
+                onDispose { listener.remove(); subscriptionListener.remove(); flagsListener.remove(); overridesListener.remove() }
             }
         }
         val qrKey = vehicles.mapNotNull { v -> v.getString("qrToken")?.takeIf { it.isNotBlank() && v.getBoolean("qrDisabled") != true }?.let { v.id + ":" + it } }.joinToString("|")
@@ -1227,6 +1243,24 @@ class MainActivity : ComponentActivity() {
                                     IconButton(onClick = { pendingDelete = report }, enabled = !busy) { Icon(Icons.Default.Delete, contentDescription = "Delete alert", tint = Color(0xFFFF9999)) }
                                 }
                                 Text(report.getString("message") ?: "", color = Color(0xFFEAF0F8), fontSize = 13.sp)
+                                val acknowledged = report.getBoolean("acknowledgedByOwner") == true
+                                if (urgent) {
+                                    Text(if (acknowledged) "Acknowledged" else "Awaiting acknowledgement", color = if (acknowledged) Mint else Color(0xFFFFB36B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    if (!acknowledged && advancedAlertsEnabled) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                busy = true
+                                                report.reference.update(mapOf("acknowledgedByOwner" to true, "acknowledgedAt" to System.currentTimeMillis()))
+                                                    .addOnSuccessListener { message = "Urgent alert acknowledged." }
+                                                    .addOnFailureListener { message = it.localizedMessage ?: "Could not acknowledge alert." }
+                                                    .addOnCompleteListener { busy = false }
+                                            },
+                                            enabled = !busy
+                                        ) { Text("Acknowledge alert") }
+                                    } else if (!acknowledged) {
+                                        Text("Advanced acknowledgement is included with Plus and Pro plans.", color = Muted, fontSize = 11.sp)
+                                    }
+                                }
                             }
                         }
                     }
