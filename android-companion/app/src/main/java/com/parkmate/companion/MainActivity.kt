@@ -540,6 +540,7 @@ class MainActivity : ComponentActivity() {
                                 onPremium = { tab = 8 },
                                 onAutomation = { tab = 11 },
                                 onTrustedContacts = { tab = 12 },
+                                 onAnalytics = { tab = 13 },
                                 onAdmin = { if (isAdmin) tab = 6 },
                                 onSignOut = {
                 val uid = auth.currentUser?.uid
