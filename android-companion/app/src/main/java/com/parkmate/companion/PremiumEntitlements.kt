@@ -12,7 +12,7 @@ internal fun nativeHasPremiumFeature(
     if (overrides?.get(feature) == false) return false
     if (overrides?.get(feature) == true) return true
     val active = subscription?.getBoolean("active") == true &&
-        (subscription.getLong("expiresAt") ?: 0L) > System.currentTimeMillis()
+        (subscription?.getLong("expiresAt") ?: 0L) > System.currentTimeMillis()
     if (!active) return false
     val plan = subscription?.getString("plan") ?: "free"
     val features = when (plan) {
