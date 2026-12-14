@@ -29,12 +29,9 @@ internal fun nativeVehicleLimit(
     globalFlags: Map<String, Any>?,
     overrides: Map<String, Any>?
 ): Int {
-    val active = subscription?.getBoolean("active") == true &&
-        (subscription.getLong("expiresAt") ?: 0L) > System.currentTimeMillis()
-    if (!active || !nativeHasPremiumFeature("multipleVehicles", subscription, globalFlags, overrides)) return 1
+    if (!nativeHasPremiumFeature("multipleVehicles", subscription, globalFlags, overrides)) return 1
     return when (subscription?.getString("plan")) {
         "pro" -> 10
-        "plus" -> 3
-        else -> 1
+        else -> 3
     }
 }
