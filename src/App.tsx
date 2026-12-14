@@ -9,8 +9,8 @@ import { hasPremiumFeature, subscribeUserFeatureOverrides, type UserFeatureOverr
 import AdminPanel from './AdminPanel'
 import ChatInbox from './ChatInbox'
 import PremiumCenter from './PremiumCenter'
-import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeQrAnalytics, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
-import type { ParkingLocation, ParkingReport, QrAnalyticsEvent, Vehicle, VehicleInput } from './types'
+import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeQrAnalytics, subscribeReports, subscribeVehicles, updateVehicleContactSettings, type QrAnalyticsEvent } from './vehicleService'
+import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const ADMIN_UID = 'TNgeP3B7iJf3NevBAGVBXyy8igg1'
 
