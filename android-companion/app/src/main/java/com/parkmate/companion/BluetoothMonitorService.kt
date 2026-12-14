@@ -40,6 +40,7 @@ class BluetoothMonitorService : Service() {
     private var carConnected = false
     private var vehicleAlertListener: com.google.firebase.firestore.ListenerRegistration? = null
     private val reportAlertListeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
+    private val entitlementListeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
 
     private val disconnectReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -151,7 +152,40 @@ class BluetoothMonitorService : Service() {
         checkAlreadyConnectedProfile(BluetoothProfile.A2DP)
         checkAlreadyConnectedProfile(BluetoothProfile.HEADSET)
         attachUrgentAlertListeners()
+        attachSmartParkingEntitlementListeners()
         return START_STICKY
+    }
+
+    private fun attachSmartParkingEntitlementListeners() {
+        val ownerUid = uid ?: return
+        entitlementListeners.forEach { it.remove() }
+        entitlementListeners.clear()
+        val db = FirebaseFirestore.getInstance()
+        var subscription: com.google.firebase.firestore.DocumentSnapshot? = null
+        var flags: Map<String, Any> = emptyMap()
+        var overrides: Map<String, Any> = emptyMap()
+        fun enforceAccess() {
+            if (!serviceActive) return
+            if (!nativeHasPremiumFeature("smartParking", subscription, flags, overrides)) {
+                updateNotification("Smart Parking access is inactive. Automatic monitoring has stopped.")
+                getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean("monitoring", false).apply()
+                stopSelf()
+            }
+        }
+        entitlementListeners.add(db.collection("subscriptions").document(ownerUid).addSnapshotListener { snap, _ ->
+            subscription = snap
+            enforceAccess()
+        })
+        entitlementListeners.add(db.collection("appConfig").document("featureFlags").addSnapshotListener { snap, _ ->
+            @Suppress("UNCHECKED_CAST")
+            flags = snap?.get("flags") as? Map<String, Any> ?: emptyMap()
+            enforceAccess()
+        })
+        entitlementListeners.add(db.collection("userFeatureAccess").document(ownerUid).addSnapshotListener { snap, _ ->
+            @Suppress("UNCHECKED_CAST")
+            overrides = snap?.get("overrides") as? Map<String, Any> ?: emptyMap()
+            enforceAccess()
+        })
     }
 
     private fun attachUrgentAlertListeners() {
@@ -160,6 +194,8 @@ class BluetoothMonitorService : Service() {
         vehicleAlertListener?.remove()
         reportAlertListeners.forEach { it.remove() }
         reportAlertListeners.clear()
+        entitlementListeners.forEach { it.remove() }
+        entitlementListeners.clear()
         vehicleAlertListener = db.collection("users").document(ownerUid).collection("vehicles")
             .addSnapshotListener { vehiclesSnapshot, vehicleError ->
                 if (!serviceActive || vehicleError != null || vehiclesSnapshot == null) return@addSnapshotListener
