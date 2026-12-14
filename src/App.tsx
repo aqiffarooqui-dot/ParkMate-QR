@@ -22,6 +22,9 @@ export default function App() {
   const [subscription, setSubscription] = useState<Subscription | null>(null)
   const [adminChecked, setAdminChecked] = useState(false)
   const [showAdmin, setShowAdmin] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [selectedVehicleId, setSelectedVehicleId] = useState('')
+  const [theme, setTheme] = useState(() => localStorage.getItem('parkmate-theme') || 'midnight')
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -58,9 +61,14 @@ export default function App() {
     return () => { active = false }
   }, [user])
   useEffect(() => {
-    if (!user) { setVehicles([]); setReports({}); setParkingHistory({}); return }
+    if (!user) { setVehicles([]); setReports({}); setParkingHistory({}); setSelectedVehicleId(''); return }
     return subscribeVehicles(user.uid, setVehicles, e => setError(e.message))
   }, [user])
+  useEffect(() => {
+    if (!vehicles.length) { setSelectedVehicleId(''); return }
+    if (!selectedVehicleId || !vehicles.some(vehicle => vehicle.id === selectedVehicleId)) setSelectedVehicleId(vehicles[0].id)
+  }, [vehicles, selectedVehicleId])
+  useEffect(() => { localStorage.setItem('parkmate-theme', theme) }, [theme])
   useEffect(() => {
     setContactDrafts(old => {
       const next = { ...old }
@@ -332,14 +340,18 @@ export default function App() {
   </main>
 
   const qrUrl = selectedQR?.qrToken ? `${window.location.origin}/v/${selectedQR.qrToken}` : ''
+  const selectedVehicle = vehicles.find(vehicle => vehicle.id === selectedVehicleId) ?? null
+  const activeSubscription = !!subscription?.active && (subscription.expiresAt ?? 0) > Date.now()
+  const planName = activeSubscription ? (subscription?.plan ?? 'premium').toUpperCase() : 'FREE'
 
-  return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small">P</span> ParkMate <b>QR</b></a><div className="user-menu">{isAdmin && adminChecked && <button className="secondary compact admin-toggle" aria-expanded={showAdmin} onClick={() => setShowAdmin(value => !value)}>{showAdmin ? 'Close admin' : 'Admin'}</button>}<span>{user.email}</span><button className="secondary compact" onClick={() => signOut(auth)}>Sign out</button></div></header>
+  return <main className={`app-shell theme-${theme}`}>
+    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small">P</span> ParkMate <b>QR</b></a><div className="user-menu"><button className="account-avatar" aria-label="Account settings" onClick={() => setShowSettings(true)}>●</button></div></header>
+    <section className="vehicle-switcher"><div className="vehicle-switcher-copy"><p className="eyebrow">CONNECTED VEHICLES</p><strong>{selectedVehicle ? selectedVehicle.makeModel : 'Your garage'}</strong><small>{selectedVehicle ? selectedVehicle.registration : 'Add your first vehicle to get started'}</small></div><div className="vehicle-switcher-actions"><select aria-label="Select vehicle" value={selectedVehicleId} onChange={e => setSelectedVehicleId(e.target.value)} disabled={!vehicles.length}><option value="" disabled>Select vehicle</option>{vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.registration} · {vehicle.makeModel}</option>)}</select><button className="secondary compact" onClick={() => { setEditing(null); setForm(empty); setShowVehicleForm(true); setShowSettings(false) }}>＋ Add</button></div><span className="plan-chip">{planName} PLAN</span></section>
     {isAdmin && adminChecked && showAdmin && <AdminPanel user={user} onClose={() => setShowAdmin(false)} />}
+    {showSettings && <section className="settings-panel"><div className="settings-heading"><div><p className="eyebrow">PREFERENCES & ACCOUNT</p><h2>Settings</h2></div><button className="secondary compact" onClick={() => setShowSettings(false)}>Close</button></div><div className="settings-account"><strong>{user.displayName || 'ParkMate account'}</strong><span>{user.email}</span><button className="secondary compact" onClick={() => signOut(auth)}>Sign out</button></div><div className="settings-group"><h3>Appearance</h3><div className="theme-options">{[['midnight','Midnight'],['ocean','Ocean'],['emerald','Emerald'],['sunset','Sunset']].map(([id,label]) => <button key={id} className={theme === id ? 'theme-option active' : 'theme-option'} onClick={() => setTheme(id)}>{label}</button>)}</div></div><div className="settings-group"><h3>Subscription & payments</h3><PremiumCenter uid={user.uid} email={user.email ?? ''} /></div>{isAdmin && adminChecked && <div className="settings-group"><h3>Administration</h3><button className="admin-settings-pill" onClick={() => setShowAdmin(value => !value)}>{showAdmin ? 'Close Admin Panel' : '⚙ Admin Panel'}</button></div>}</section>}
     <section className="hero"><div><p className="eyebrow">YOUR PARKMATE SPACE</p><h1>Parking made<br /><span>more thoughtful.</span></h1><p className="muted">Your vehicles, QR access and visitor alerts — all in one secure dashboard.</p><div className="hero-meta"><span><i /> PRIVATE BY DESIGN</span><span>•</span><span>SMART PARKING</span></div></div><div className="hero-art"><span>🚘</span><small>YOUR GARAGE</small></div></section>
     {error && <p className="error global-message">{error}</p>}{notice && <p className="success global-message">{notice}</p>}
-    <ChatInbox uid={user.uid} vehicles={vehicles} />
-    <PremiumCenter uid={user.uid} email={user.email ?? ""} />
+    <ChatInbox uid={user.uid} vehicles={selectedVehicle ? [selectedVehicle] : []} />
     <section className="dashboard-overview">
       <div className="dashboard-section-title"><div><p className="eyebrow">OVERVIEW</p><h2>Your garage at a glance</h2></div><span>LIVE ACCOUNT</span></div>
       <div className="dashboard-stats">
@@ -367,7 +379,7 @@ export default function App() {
         </form>
       </div>}
       <div className="vehicle-section"><div className="section-heading"><div><p className="eyebrow">YOUR GARAGE</p><h2>Saved vehicles <span className="count">{vehicles.length}</span></h2></div><button className="add-vehicle-trigger" onClick={() => { setEditing(null); setForm(empty); setError(''); setShowVehicleForm(value => !value) }}><span>＋</span>{showVehicleForm ? 'Close form' : 'Add vehicle'}</button></div>
-        {vehicles.length === 0 ? <div className="empty-state"><div className="empty-icon">＋</div><h3>Your garage is waiting</h3><p>Your vehicle list will appear here once you add one.</p><button className="add-vehicle-trigger empty-add" onClick={() => { setEditing(null); setForm(empty); setShowVehicleForm(true) }}>＋ Add your first vehicle</button></div> : <div className="vehicle-list">{vehicles.map(v => <article className="vehicle-card" key={v.id}><div className="vehicle-icon">{v.type === 'Car' ? '🚘' : v.type === 'Bike' ? '🏍️' : v.type === 'Scooter' ? '🛵' : '🚗'}</div><div className="vehicle-info"><span className="plate">{v.registration}</span><h3>{v.makeModel}</h3><p>{v.type}{v.color ? ' · ' + v.color : ''}</p></div><div className="card-actions"><button className="secondary compact" onClick={() => startEdit(v)}>Edit</button><button className="secondary compact" disabled={busy} onClick={() => generateQR(v)}>{v.qrToken ? (v.qrDisabled ? 'Enable QR' : 'View QR') : 'Generate QR'}</button><button className="danger compact" onClick={() => deleteVehicle(v)}>Delete</button></div><details className="contact-manager">
+        {vehicles.length === 0 ? <div className="empty-state"><div className="empty-icon">＋</div><h3>Your garage is waiting</h3><p>Your vehicle list will appear here once you add one.</p><button className="add-vehicle-trigger empty-add" onClick={() => { setEditing(null); setForm(empty); setShowVehicleForm(true) }}>＋ Add your first vehicle</button></div> : <div className="vehicle-list">{(selectedVehicle ? [selectedVehicle] : []).map(v => <article className="vehicle-card" key={v.id}><div className="vehicle-icon">{v.type === 'Car' ? '🚘' : v.type === 'Bike' ? '🏍️' : v.type === 'Scooter' ? '🛵' : '🚗'}</div><div className="vehicle-info"><span className="plate">{v.registration}</span><h3>{v.makeModel}</h3><p>{v.type}{v.color ? ' · ' + v.color : ''}</p></div><div className="card-actions"><button className="secondary compact" onClick={() => startEdit(v)}>Edit</button><button className="secondary compact" disabled={busy} onClick={() => generateQR(v)}>{v.qrToken ? (v.qrDisabled ? 'Enable QR' : 'View QR') : 'Generate QR'}</button><button className="danger compact" onClick={() => deleteVehicle(v)}>Delete</button></div><details className="contact-manager">
             <summary className="contact-manager-summary"><span><b>Contact sharing</b><small>Manage phone number and visitor actions</small></span><span className={(contactDrafts[v.id]?.call || contactDrafts[v.id]?.sms || contactDrafts[v.id]?.whatsapp) ? 'sharing-status active' : 'sharing-status'}>{(contactDrafts[v.id]?.call || contactDrafts[v.id]?.sms || contactDrafts[v.id]?.whatsapp) ? 'Sharing on' : 'Private'}</span></summary>
             <div className="contact-manager-content">
               <input aria-label="Contact phone number" type="tel" value={contactDrafts[v.id]?.phone ?? v.contactPhone ?? ''} onChange={e => setContactDrafts(old => ({...old, [v.id]: {...(old[v.id] ?? {phone: v.contactPhone ?? '', phoneVisible: false, call: false, sms: false, whatsapp: false}), phone:e.target.value}}))} placeholder="Contact number (e.g. +91 98765 43210)" />
@@ -397,6 +409,7 @@ export default function App() {
         <div className="poster-scan"><b>SCAN FOR PARKING HELP</b><span>Contact the vehicle owner</span></div>
         <div className="poster-footer"><span>PRIVATE BY DESIGN</span><span>PARKMATE QR</span></div>
       </div><p className="muted qr-hint">Compact 3.5 × 3.5 inch square decal — similar to a windshield PUC sticker. Print on adhesive sticker paper at 100% scale.</p><div className="qr-modal-actions"><button onClick={printSticker}>Print sticker</button><button className="secondary" onClick={sharePoster}>Share sticker</button><button className="secondary" onClick={downloadPoster}>Download sticker</button></div><button className="qr-link-copy" onClick={() => { navigator.clipboard.writeText(qrUrl).then(() => setNotice('QR page link copied.')); }}>Copy QR page link</button><p className="privacy-foot">Only public vehicle details appear on this sticker. Private notes and parking history are never printed.</p></section></div>}
+    <nav className="dashboard-nav" aria-label="Main navigation"><button className="active" onClick={() => setShowSettings(false)}>⌂ <span>Home</span></button><button onClick={() => { setShowSettings(false); document.querySelector('.vehicle-section')?.scrollIntoView({behavior:'smooth'}) }}>🚘 <span>Vehicle</span></button><button onClick={() => setShowSettings(true)}>⚙ <span>Settings</span></button></nav>
     <footer>ParkMate QR <span>Phase 3 · Private parking locations</span></footer>
   </main>
 }
