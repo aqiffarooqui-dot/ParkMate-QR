@@ -865,9 +865,9 @@ class MainActivity : ComponentActivity() {
                         Text("QR page visits", color = Muted, fontSize = 11.sp)
                         Text((counts["page_view"] ?: 0).toString(), color = Lime, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Call  \${counts["call_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
-                            Text("SMS  \${counts["sms_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
-                            Text("WhatsApp  \${counts["whatsapp_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
+                            Text("Call  ${counts["call_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
+                            Text("SMS  ${counts["sms_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
+                            Text("WhatsApp  ${counts["whatsapp_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
                         }
                     }
                 }
