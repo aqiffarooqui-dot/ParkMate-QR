@@ -31,6 +31,25 @@ service cloud.firestore {
         && request.resource.data.updatedAt is int;
     }
 
+    // Trusted contacts are private account data. They are never readable from public QR pages or by admins.
+    match /users/{uid}/trustedContacts/{contactId} {
+      allow read: if signedInAs(uid);
+      allow create, update: if signedInAs(uid)
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'relation', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['name', 'phone', 'relation', 'createdAt', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() >= 7
+        && request.resource.data.phone.size() <= 20
+        && request.resource.data.relation is string
+        && request.resource.data.relation.size() <= 40
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int;
+      allow delete: if signedInAs(uid);
+    }
+
     match /users/{uid}/vehicles/{vehicleId} {
       allow read: if signedInAs(uid) || isAdmin();
       allow create, update, delete: if signedInAs(uid);
