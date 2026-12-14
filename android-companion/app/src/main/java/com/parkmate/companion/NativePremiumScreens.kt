@@ -41,9 +41,9 @@ import java.util.EnumMap
 
 private data class NativePlan(val id: String, val title: String, val price: Int, val details: List<String>)
 private val nativePlans = listOf(
-    NativePlan("basic", "Basic", 10, listOf("10 saved parking locations", "Enhanced parking alerts", "Basic QR customisation")),
-    NativePlan("plus", "Plus", 20, listOf("Everything in Basic", "Up to 3 vehicles", "Priority alerts and advanced history")),
-    NativePlan("pro", "Pro", 30, listOf("Everything in Plus", "Up to 10 vehicles", "Premium themes and activity reports"))
+    NativePlan("basic", "Basic", 10, listOf("Smart parking intelligence", "Premium QR Studio and printable stickers")),
+    NativePlan("plus", "Plus", 20, listOf("Everything in Basic", "Up to 3 vehicles", "Advanced emergency alerts")),
+    NativePlan("pro", "Pro", 30, listOf("Everything in Plus", "Up to 10 vehicles", "Vehicle care and security tools", "QR analytics and premium personalization"))
 )
 
 private fun nativePaymentQr(value: String): Bitmap? = try {
