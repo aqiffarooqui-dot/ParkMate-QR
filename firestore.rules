@@ -23,9 +23,9 @@ service cloud.firestore {
     }
 
     function hasVehicleSecurityAccess(uid) {
-      let featureConfig = get(/databases/$(database)/documents/appConfig/featureFlags).data;
-      let userAccess = get(/databases/$(database)/documents/userFeatureAccess/$(uid)).data;
-      let subscription = get(/databases/$(database)/documents/subscriptions/$(uid)).data;
+      let featureConfig = exists(/databases/$(database)/documents/appConfig/featureFlags) ? get(/databases/$(database)/documents/appConfig/featureFlags).data : {};
+      let userAccess = exists(/databases/$(database)/documents/userFeatureAccess/$(uid)) ? get(/databases/$(database)/documents/userFeatureAccess/$(uid)).data : {};
+      let subscription = exists(/databases/$(database)/documents/subscriptions/$(uid)) ? get(/databases/$(database)/documents/subscriptions/$(uid)).data : {};
       let flags = featureConfig.get('flags', {});
       let overrides = userAccess.get('overrides', {});
       return flags.get('vehicleSecurity', false) == true
