@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { getPublicVehicle, submitParkingReport, submitAbuseReport } from './vehicleService'
+import { getPublicVehicle, submitParkingReport, submitAbuseReport, trackQrAnalytics } from './vehicleService'
 import { ensureChatIdentity, sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
 
 type PublicVehicleData = {
@@ -48,6 +48,10 @@ export default function PublicVehicle({ token }: { token: string }) {
   useEffect(() => {
     getPublicVehicle(token).then(data => setVehicle(data)).catch(() => setError('Could not load this vehicle. Please try again.')).finally(() => setLoading(false))
   }, [token])
+
+  useEffect(() => {
+    if (vehicle) void trackQrAnalytics(token, 'page_view')
+  }, [token, vehicle])
 
   useEffect(() => {
     if (!chatThread) return
@@ -167,13 +171,13 @@ export default function PublicVehicle({ token }: { token: string }) {
           </div>
           <div className="visitor-contact-grid">
             {(vehicle.showPhone ?? false) && <div className="visitor-contact-card phone"><span className="visitor-action-icon">☎</span><span><b>Contact number</b><small>{vehicle.contactPhone}</small></span></div>}
-            {(vehicle.showCall ?? false) && <a className="visitor-contact-card call" href={`tel:${vehicle.contactPhone}`}>
+            {(vehicle.showCall ?? false) && <a className="visitor-contact-card call" href={`tel:${vehicle.contactPhone}`} onClick={() => void trackQrAnalytics(token, "call_click")}>
               <span className="visitor-action-icon">☎</span><span><b>Call owner</b><small>Speak directly</small></span><span className="visitor-action-arrow">↗</span>
             </a>}
-            {(vehicle.showSms ?? false) && <a className="visitor-contact-card text" href={`sms:${vehicle.contactPhone}`}>
+            {(vehicle.showSms ?? false) && <a className="visitor-contact-card text" href={`sms:${vehicle.contactPhone}`} onClick={() => void trackQrAnalytics(token, "sms_click")}>
               <span className="visitor-action-icon">✉</span><span><b>Send a text</b><small>Message by SMS</small></span><span className="visitor-action-arrow">↗</span>
             </a>}
-            {(vehicle.showWhatsApp ?? false) && <a className="visitor-contact-card whatsapp" href={`https://wa.me/${vehicle.contactPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
+            {(vehicle.showWhatsApp ?? false) && <a className="visitor-contact-card whatsapp" href={`https://wa.me/${vehicle.contactPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" onClick={() => void trackQrAnalytics(token, "whatsapp_click")}>
               <span className="visitor-action-icon">◉</span><span><b>WhatsApp</b><small>Chat with the owner</small></span><span className="visitor-action-arrow">↗</span>
             </a>}
           </div>
