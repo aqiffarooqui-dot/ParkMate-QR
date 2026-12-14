@@ -1013,6 +1013,7 @@ class MainActivity : ComponentActivity() {
                         FilterChip(selected = filter == choice, onClick = { filter = choice }, label = { Text(choice) })
                     }
                 }
+                }
                 if (adminSection == "Active users") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MetricCard(Modifier.weight(1f), "QR CODES", qrCount.toString(), Icons.Default.QrCode2)
@@ -1020,10 +1021,6 @@ class MainActivity : ComponentActivity() {
                         MetricCard(Modifier.weight(1f), "DISABLED", disabledQrCount.toString(), Icons.Default.Stop)
                     }
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                        item {
-                            Text("ACTIVE USERS & QR INVENTORY", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                            Text("Owner details, vehicle information and every generated QR code", color = Muted, fontSize = 11.sp)
-                        }
                         item {
                             Text("ACTIVE USERS & QR INVENTORY · $qrCount TOTAL QR", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                             Text("$activeQrCount active · $disabledQrCount disabled · Owner details and all generated QR codes", color = Muted, fontSize = 11.sp)
@@ -1114,7 +1111,6 @@ class MainActivity : ComponentActivity() {
                     }
                     if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
                     }
-                }
                 }
             }
         }
