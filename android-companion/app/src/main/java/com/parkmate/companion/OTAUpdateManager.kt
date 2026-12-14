@@ -35,10 +35,9 @@ object OTAUpdateManager {
                     if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                     val prefs = activity.getSharedPreferences("parkmate_ota", 0)
                     if (prefs.getInt("queued", 0) >= latest) return@runOnUiThread
-                    AlertDialog.Builder(activity).setTitle("ParkMate update available")
-                        .setMessage("Version ${j.optString("versionName")} is ready. Download the update, then approve installation in Android.")
-                        .setNegativeButton("Later", null)
-                        .setPositiveButton("Download") { _, _ -> prefs.edit().putInt("queued", latest).apply(); download(activity, latest, apk, hash) }.show()
+                    prefs.edit().putInt("queued", latest).apply()
+                    Toast.makeText(activity, "ParkMate update found. Download starting.", Toast.LENGTH_LONG).show()
+                    download(activity, latest, apk, hash)
                 }
             } catch (_: Exception) { }
         }
