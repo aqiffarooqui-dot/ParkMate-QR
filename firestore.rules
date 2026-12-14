@@ -161,12 +161,32 @@ service cloud.firestore {
 
 
     match /appConfig/{configId} {
-      allow get: if configId == 'payment';
+      allow get: if configId == 'payment' || configId == 'featureFlags';
       allow list: if false;
       allow create, update: if isAdmin() && configId == 'payment'
         && request.resource.data.keys().hasOnly(['upiId', 'payeeName', 'instructions', 'updatedAt'])
         && request.resource.data.upiId is string
         && request.resource.data.upiId.size() <= 120;
+      allow create, update: if isAdmin() && configId == 'featureFlags'
+        && request.resource.data.keys().hasOnly(['flags', 'updatedAt'])
+        && request.resource.data.flags is map
+        && request.resource.data.flags.keys().hasOnly([
+          'smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles',
+          'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'
+        ])
+        && request.resource.data.flags.keys().hasAll([
+          'smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles',
+          'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'
+        ])
+        && request.resource.data.flags.smartParking is bool
+        && request.resource.data.flags.emergencyAlerts is bool
+        && request.resource.data.flags.qrStudio is bool
+        && request.resource.data.flags.multipleVehicles is bool
+        && request.resource.data.flags.vehicleCare is bool
+        && request.resource.data.flags.vehicleSecurity is bool
+        && request.resource.data.flags.qrAnalytics is bool
+        && request.resource.data.flags.personalization is bool
+        && request.resource.data.updatedAt is int;
     }
 
     match /premiumRequests/{requestId} {
