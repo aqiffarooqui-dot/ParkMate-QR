@@ -965,7 +965,7 @@ class MainActivity : ComponentActivity() {
                 .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not update report." }
         }
         val pending = reports.count { it.getString("status").isNullOrBlank() }
-        val resolved = reports.count { it.getString("status") in listOf("resolved", "reviewed") }
+        val resolved = reports.count { it.getString("status") == "resolved" || it.getString("status") == "reviewed" }
         val dismissed = reports.count { it.getString("status") == "dismissed" }
         val qrCount = qrInventory.size
         val activeQrCount = qrInventory.count { it.getBoolean("qrDisabled") != true }
