@@ -504,7 +504,19 @@ class MainActivity : ComponentActivity() {
                                 onAppearance = { tab = 10 },
                                 onPremium = { tab = 8 },
                                 onAdmin = { if (isAdmin) tab = 6 },
-                                onSignOut = { auth.signOut(); tab = 0 }
+                                onSignOut = {
+                val uid = auth.currentUser?.uid
+                startService(Intent(this@MainActivity, BluetoothMonitorService::class.java).putExtra(BluetoothMonitorService.EXTRA_STOP, true))
+                getSharedPreferences("parkmate_monitor", Context.MODE_PRIVATE).edit().putBoolean("monitoring", false).apply()
+                fun finishSignOut() { auth.signOut(); tab = 0 }
+                if (uid.isNullOrBlank()) finishSignOut()
+                else FirebaseMessaging.getInstance().token
+                    .addOnSuccessListener { token ->
+                        db.collection("users").document(uid).collection("devices").document(token).delete()
+                            .addOnCompleteListener { finishSignOut() }
+                    }
+                    .addOnFailureListener { finishSignOut() }
+            }
                             )
                         }
                         AnimatedVisibility(visible = tab == 10, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
