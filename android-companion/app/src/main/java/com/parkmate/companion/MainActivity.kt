@@ -539,6 +539,7 @@ class MainActivity : ComponentActivity() {
                                 onAppearance = { tab = 10 },
                                 onPremium = { tab = 8 },
                                 onAutomation = { tab = 11 },
+                                onTrustedContacts = { tab = 12 },
                                 onAdmin = { if (isAdmin) tab = 6 },
                                 onSignOut = {
                 val uid = auth.currentUser?.uid
@@ -556,6 +557,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         AnimatedVisibility(visible = tab == 11, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAutomationSettingsScreen() }
+                        AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
                         AnimatedVisibility(visible = tab == 10, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             NativeThemeScreen(selectedTheme = selectedTheme, onSelect = { theme ->
                                 selectedTheme = theme
@@ -732,6 +734,7 @@ class MainActivity : ComponentActivity() {
         onAppearance: () -> Unit,
         onPremium: () -> Unit,
         onAutomation: () -> Unit,
+        onTrustedContacts: () -> Unit,
         onAdmin: () -> Unit,
         onSignOut: () -> Unit
     ) {
@@ -803,6 +806,13 @@ class MainActivity : ComponentActivity() {
                 Text("Configure your vehicle, paired car Bluetooth and automatic parking monitor.", color = Muted, fontSize = 12.sp)
                 Button(onClick = onAutomation, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
                     Icon(Icons.Default.Bluetooth, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Automated parking setup")
+                }
+            }
+            CardBlock {
+                Text("Trusted contacts & vehicle security", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Save up to five private emergency contacts. Only your signed-in account can access this list.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onTrustedContacts, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
+                    Icon(Icons.Default.Security, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Manage trusted contacts")
                 }
             }
             CardBlock {
