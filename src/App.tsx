@@ -9,8 +9,8 @@ import { hasPremiumFeature, subscribeUserFeatureOverrides, type UserFeatureOverr
 import AdminPanel from './AdminPanel'
 import ChatInbox from './ChatInbox'
 import PremiumCenter from './PremiumCenter'
-import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
-import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
+import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeQrAnalytics, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
+import type { ParkingLocation, ParkingReport, QrAnalyticsEvent, Vehicle, VehicleInput } from './types'
 
 const ADMIN_UID = 'TNgeP3B7iJf3NevBAGVBXyy8igg1'
 
@@ -34,6 +34,7 @@ export default function App() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [reports, setReports] = useState<Record<string, ParkingReport[]>>({})
   const [parkingHistory, setParkingHistory] = useState<Record<string, ParkingLocation[]>>({})
+  const [qrAnalytics, setQrAnalytics] = useState<Record<string, QrAnalyticsEvent[]>>({})
   const [contactDrafts, setContactDrafts] = useState<Record<string, { phone: string; phoneVisible: boolean; call: boolean; sms: boolean; whatsapp: boolean }>>({})
   const [form, setForm] = useState<VehicleInput>(empty)
   const [showVehicleForm, setShowVehicleForm] = useState(false)
@@ -92,6 +93,11 @@ export default function App() {
   useEffect(() => {
     if (!user) return
     const stops = vehicles.filter(v => v.qrToken).map(v => subscribeReports(v.qrToken!, items => setReports(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
+    return () => stops.forEach(stop => stop())
+  }, [user, vehicles])
+  useEffect(() => {
+    if (!user) { setQrAnalytics({}); return }
+    const stops = vehicles.filter(v => v.qrToken && !v.qrDisabled).map(v => subscribeQrAnalytics(v.qrToken!, items => setQrAnalytics(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
     return () => stops.forEach(stop => stop())
   }, [user, vehicles])
   useEffect(() => {
@@ -365,6 +371,19 @@ export default function App() {
         <article className="stat-card"><span className="stat-icon">⌗</span><div><small>ACTIVE QR CODES</small><strong>{vehicles.filter(v => v.qrToken && !v.qrDisabled).length}</strong></div><span className="stat-caption">Ready to scan</span></article>
         <article className="stat-card"><span className="stat-icon">↗</span><div><small>PARKING ALERTS</small><strong>{Object.values(reports).reduce((sum, items) => sum + items.length, 0)}</strong></div><span className="stat-caption">Visitor messages</span></article>
       </div>
+    </section>
+    <section className="dashboard-overview">
+      <div className="dashboard-section-title"><div><p className="eyebrow">QR PERFORMANCE · LAST 30 DAYS</p><h2>QR Analytics</h2></div><span>{hasPremiumFeature('qrAnalytics', subscription, featureFlags, featureOverrides) ? 'PREMIUM' : 'LOCKED'}</span></div>
+      {hasPremiumFeature('qrAnalytics', subscription, featureFlags, featureOverrides) ? (() => {
+        const events = selectedVehicle ? (qrAnalytics[selectedVehicle.id] ?? []) : []
+        const count = (type: QrAnalyticsEvent['eventType']) => events.filter(event => event.eventType === type).length
+        return <div className="dashboard-stats">
+          <article className="stat-card"><span className="stat-icon">⌗</span><div><small>QR PAGE VISITS</small><strong>{count('page_view')}</strong></div><span className="stat-caption">Last 30 days · {selectedVehicle?.registration ?? 'Select a vehicle'}</span></article>
+          <article className="stat-card"><span className="stat-icon">☎</span><div><small>CALL CLICKS</small><strong>{count('call_click')}</strong></div><span className="stat-caption">Contact actions</span></article>
+          <article className="stat-card"><span className="stat-icon">✉</span><div><small>SMS CLICKS</small><strong>{count('sms_click')}</strong></div><span className="stat-caption">Contact actions</span></article>
+          <article className="stat-card"><span className="stat-icon">◉</span><div><small>WHATSAPP CLICKS</small><strong>{count('whatsapp_click')}</strong></div><span className="stat-caption">Contact actions</span></article>
+        </div>
+      })() : <p className="muted">Unlock QR Analytics with the Pro plan or an administrator feature grant. Visitor identity and phone details are not collected.</p>}
     </section>
     <section className={`content-grid ${showVehicleForm ? 'form-open' : 'garage-only'}`}>
       {showVehicleForm && <div className="panel form-panel"><div className="panel-heading"><div><p className="eyebrow">VEHICLE PROFILE</p><h2>{editing ? 'Edit vehicle' : 'Add a vehicle'}</h2></div><button type="button" className="form-close" aria-label="Close vehicle form" onClick={() => { setShowVehicleForm(false); setEditing(null); setForm(empty); setError('') }}>×</button></div>
