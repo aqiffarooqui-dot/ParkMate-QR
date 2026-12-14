@@ -37,6 +37,21 @@ service cloud.firestore {
             && subscription.get('expiresAt', 0) > request.time.toMillis()));
     }
 
+    function hasQrAnalyticsAccess(uid) {
+      let featureConfig = exists(/databases/$(database)/documents/appConfig/featureFlags) ? get(/databases/$(database)/documents/appConfig/featureFlags).data : {};
+      let userAccess = exists(/databases/$(database)/documents/userFeatureAccess/$(uid)) ? get(/databases/$(database)/documents/userFeatureAccess/$(uid)).data : {};
+      let subscription = exists(/databases/$(database)/documents/subscriptions/$(uid)) ? get(/databases/$(database)/documents/subscriptions/$(uid)).data : {};
+      let flags = featureConfig.get('flags', {});
+      let overrides = userAccess.get('overrides', {});
+      return flags.get('qrAnalytics', false) == true
+        && overrides.get('qrAnalytics', false) != false
+        && (overrides.get('qrAnalytics', false) == true
+          || (subscription.get('active', false) == true
+            && subscription.get('plan', 'free') == 'pro'
+            && subscription.get('expiresAt', 0) is int
+            && subscription.get('expiresAt', 0) > request.time.toMillis()));
+    }
+
     match /users/{uid}/devices/{deviceId} {
       allow read, delete: if signedInAs(uid);
       allow create, update: if signedInAs(uid)
@@ -174,12 +189,14 @@ service cloud.firestore {
 
       // Anonymous analytics contains only an event type and timestamp.
       match /analytics/{eventId} {
-        allow create: if request.resource.data.keys().hasOnly(['eventType', 'createdAt'])
+        allow create: if exists(/databases/$(database)/documents/publicVehicles/$(token))
+          && request.resource.data.keys().hasOnly(['eventType', 'createdAt'])
           && request.resource.data.keys().hasAll(['eventType', 'createdAt'])
           && request.resource.data.eventType in ['page_view', 'call_click', 'sms_click', 'whatsapp_click']
           && request.resource.data.createdAt is int;
         allow read: if request.auth != null
-          && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+          && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token)
+          && hasQrAnalyticsAccess(request.auth.uid);
         allow update: if false;
         allow delete: if request.auth != null
           && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
