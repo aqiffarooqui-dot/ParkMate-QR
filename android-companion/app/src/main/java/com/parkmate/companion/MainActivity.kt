@@ -1663,6 +1663,7 @@ class MainActivity : ComponentActivity() {
             onDispose { monitorPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
         }
         var vehicleMenu by remember { mutableStateOf(false) }
+        var dashboardVehicleMenu by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
 
         DisposableEffect(auth) {
@@ -1728,8 +1729,20 @@ class MainActivity : ComponentActivity() {
                     Text("ParkMate", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                     Text("SMART PARKING COMPANION", fontSize = 10.sp, letterSpacing = 1.8.sp, color = Mint, fontWeight = FontWeight.Bold)
                 }
-                Box(Modifier.clip(CircleShape).background(if (monitoring) Color(0xFF234B3C) else PanelSoft).padding(horizontal = 11.dp, vertical = 7.dp)) {
-                    Text(if (monitoring) "● ARMED" else "● READY", color = if (monitoring) Lime else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        onClick = { onNavigate(7) },
+                        shape = CircleShape,
+                        color = PanelSoft,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+                    ) {
+                        Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Settings, contentDescription = "Account settings", tint = Color.White)
+                        }
+                    }
+                    Box(Modifier.clip(CircleShape).background(if (monitoring) Color(0xFF234B3C) else PanelSoft).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                        Text(if (monitoring) "● ARMED" else "● READY", color = if (monitoring) Lime else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
@@ -1738,6 +1751,57 @@ class MainActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(bottom = 18.dp)
             ) {
+                item {
+                    CardBlock {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("SELECT VEHICLE", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    selectedVehicle?.second ?: if (vehicles.isEmpty()) "No vehicle added yet" else "Choose your vehicle",
+                                    color = Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2
+                                )
+                            }
+                            TextButton(onClick = { onNavigate(1) }) {
+                                Icon(Icons.Default.Add, contentDescription = null, tint = Lime)
+                                Text("Add", color = Lime, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (vehicles.isNotEmpty()) {
+                            ExposedDropdownMenuBox(
+                                expanded = dashboardVehicleMenu,
+                                onExpandedChange = { dashboardVehicleMenu = !dashboardVehicleMenu }
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedVehicle?.second ?: "Select vehicle",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Active vehicle") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dashboardVehicleMenu) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                                    colors = fieldColors()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = dashboardVehicleMenu,
+                                    onDismissRequest = { dashboardVehicleMenu = false }
+                                ) {
+                                    vehicles.forEach { vehicle ->
+                                        DropdownMenuItem(
+                                            text = { Text(vehicle.second) },
+                                            onClick = { selectedVehicle = vehicle; dashboardVehicleMenu = false }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 item {
                     Column(
                         Modifier.fillMaxWidth()
