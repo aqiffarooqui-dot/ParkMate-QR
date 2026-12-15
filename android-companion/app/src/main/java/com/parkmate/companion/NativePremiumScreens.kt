@@ -489,8 +489,16 @@ fun NativeVehicleCareScreen() {
                 NativeCareCard {
                     Text("SERVICE HISTORY", color = Color(0xFF70E1D1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     services.forEach { item ->
-                        Text((item.getString("date") ?: "") + " · " + (item.getString("details") ?: "Service"), color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text((item.getLong("odometer") ?: 0L).toString() + " km", color = Color(0xFF9BAABD), fontSize = 11.sp)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text((item.getString("date") ?: "") + " · " + (item.getString("details") ?: "Service"), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text((item.getLong("odometer") ?: 0L).toString() + " km", color = Color(0xFF9BAABD), fontSize = 11.sp)
+                            }
+                            TextButton(onClick = {
+                                db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("serviceRecords").document(item.id).delete()
+                                    .addOnFailureListener { error = it.localizedMessage ?: "Could not delete service record." }
+                            }) { Text("Delete", color = Color(0xFFFF8888)) }
+                        }
                     }
                     if (services.isEmpty()) Text("No service records yet.", color = Color(0xFF9BAABD), fontSize = 12.sp)
                 }
