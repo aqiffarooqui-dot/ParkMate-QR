@@ -376,7 +376,16 @@ fun NativeVehicleCareScreen() {
     }
     LaunchedEffect(uid, selectedId, allowed) {
         if (uid != null && selectedId.isNotBlank() && allowed) {
-            db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("careDocuments").orderBy("expiryDate").addSnapshotListener { snap, _ -> docs = snap?.documents ?: emptyList() }
+            db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("careDocuments").orderBy("expiryDate").addSnapshotListener { snap, _ ->
+                val currentDocs = snap?.documents ?: emptyList()
+                docs = currentDocs
+                val vehicleName = vehicles.firstOrNull { it.id == selectedId }?.getString("registration") ?: "Your vehicle"
+                currentDocs.forEach { item ->
+                    val type = item.getString("type") ?: "Vehicle document"
+                    val date = item.getString("expiryDate") ?: return@forEach
+                    VehicleCareReminderReceiver.schedule(context, item.id, vehicleName, type, date)
+                }
+            }
             db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("serviceRecords").orderBy("date", com.google.firebase.firestore.Query.Direction.DESCENDING).addSnapshotListener { snap, _ -> services = snap?.documents ?: emptyList() }
         } else { docs = emptyList(); services = emptyList() }
     }
@@ -467,7 +476,7 @@ fun NativeVehicleCareScreen() {
                     }
                     if (services.isEmpty()) Text("No service records yet.", color = Color(0xFF9BAABD), fontSize = 12.sp)
                 }
-                Text("Private account records only. File uploads and background expiry notifications are not enabled in this no-billing build.", color = Color(0xFF9BAABD), fontSize = 10.sp)
+                Text("Private account records only. Local reminders are scheduled for 30, 15, 7 and 1 day before expiry, plus the expiry date. Keep notifications enabled for alerts. Document file uploads are not enabled in this no-billing build.", color = Color(0xFF9BAABD), fontSize = 10.sp)
             }
         }
     }
