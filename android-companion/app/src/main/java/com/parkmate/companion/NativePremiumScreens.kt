@@ -380,7 +380,7 @@ fun NativeVehicleCareScreen() {
             db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("serviceRecords").orderBy("date", com.google.firebase.firestore.Query.Direction.DESCENDING).addSnapshotListener { snap, _ -> services = snap?.documents ?: emptyList() }
         } else { docs = emptyList(); services = emptyList() }
     }
-    Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF09131F)).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("PRO VEHICLE CARE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("Keep your vehicle road-ready.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         if (uid == null) Text("Please sign in to continue.", color = Muted)
@@ -398,8 +398,8 @@ fun NativeVehicleCareScreen() {
                     FilterChip(selected = selectedId == vehicle.id, onClick = { selectedId = vehicle.id }, label = { Text(title) })
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NativeCareMetric("DOCUMENTS", docs.size.toString(), Panel, Lime, Muted, Modifier.weight(1f))
-                    NativeCareMetric("SERVICE LOG", services.size.toString(), Panel, Lime, Muted, Modifier.weight(1f))
+                    NativeCareMetric("DOCUMENTS", docs.size.toString(), Color(0xFF142235), Color(0xFFC7F36B), Color(0xFF9BAABD), Modifier.weight(1f))
+                    NativeCareMetric("SERVICE LOG", services.size.toString(), Color(0xFF142235), Color(0xFFC7F36B), Color(0xFF9BAABD), Modifier.weight(1f))
                 }
                 CardBlock {
                     Text("DOCUMENT VAULT", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
