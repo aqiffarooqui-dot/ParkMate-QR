@@ -541,6 +541,7 @@ class MainActivity : ComponentActivity() {
                                 onAutomation = { tab = 11 },
                                 onTrustedContacts = { tab = 12 },
                                  onAnalytics = { tab = 13 },
+                                 onVehicleCare = { tab = 14 },
                                 onAdmin = { if (isAdmin) tab = 6 },
                                 onSignOut = {
                 val uid = auth.currentUser?.uid
@@ -559,7 +560,8 @@ class MainActivity : ComponentActivity() {
                         }
                         AnimatedVisibility(visible = tab == 11, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAutomationSettingsScreen() }
                         AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
-                        AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrAnalyticsScreen() }
+                        AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideInVertically { it / 12 }) { NativeQrAnalyticsScreen() }
+                         AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + fadeIn()) { NativeVehicleCareScreen() }
                         AnimatedVisibility(visible = tab == 10, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             NativeThemeScreen(selectedTheme = selectedTheme, onSelect = { theme ->
                                 selectedTheme = theme
@@ -886,6 +888,7 @@ class MainActivity : ComponentActivity() {
         onAutomation: () -> Unit,
         onTrustedContacts: () -> Unit,
         onAnalytics: () -> Unit,
+        onVehicleCare: () -> Unit,
         onAdmin: () -> Unit,
         onSignOut: () -> Unit
     ) {
@@ -971,6 +974,13 @@ class MainActivity : ComponentActivity() {
                 Text("Save up to five private emergency contacts. Only your signed-in account can access this list.", color = Muted, fontSize = 12.sp)
                 Button(onClick = onTrustedContacts, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
                     Icon(Icons.Default.Security, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Manage trusted contacts")
+                }
+            }
+            CardBlock {
+                Text("Vehicle Care & Reminders", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Track RC, Insurance, PUC expiry dates and service history for your vehicles.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onVehicleCare, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
+                    Icon(Icons.Default.DirectionsCar, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Open Vehicle Care")
                 }
             }
             CardBlock {
