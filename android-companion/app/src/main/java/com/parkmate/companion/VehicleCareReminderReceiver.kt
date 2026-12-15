@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -57,20 +58,32 @@ class VehicleCareReminderReceiver : BroadcastReceiver() {
 
     companion object {
         private const val CHANNEL_ID = "parkmate_vehicle_care_v1"
+        private const val PREFS = "parkmate_vehicle_care_alarms"
+        private const val ENTRY_PREFIX = "doc:"
         private const val EXTRA_TITLE = "care_title"
         private const val EXTRA_VEHICLE = "care_vehicle"
         private const val EXTRA_DETAIL = "care_detail"
         private const val EXTRA_DAYS = "care_days"
         private const val EXTRA_NOTIFICATION_ID = "care_notification_id"
+        private val OFFSETS = listOf(30, 15, 7, 1, 0)
 
         fun schedule(context: Context, docId: String, vehicle: String, type: String, expiryDate: String) {
+            if (runCatching { LocalDate.parse(expiryDate) }.isFailure) return
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val key = ENTRY_PREFIX + docId
+            prefs.edit().putString(key, JSONObject().apply {
+                put("vehicle", vehicle)
+                put("type", type)
+                put("expiryDate", expiryDate)
+            }.toString()).apply()
+            scheduleAlarms(context, docId, vehicle, type, expiryDate)
+        }
+
+        private fun scheduleAlarms(context: Context, docId: String, vehicle: String, type: String, expiryDate: String) {
             val expiry = runCatching { LocalDate.parse(expiryDate) }.getOrNull() ?: return
             val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val offsets = listOf(30, 15, 7, 1, 0)
-            offsets.forEach { days ->
-                val triggerDate = expiry.minusDays(days.toLong())
-                val triggerAt = triggerDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                val requestCode = 8200 + (docId.hashCode() * 31 + days).and(0x3fffffff)
+            OFFSETS.forEach { days ->
+                val requestCode = requestCode(docId, days)
                 val intent = Intent(context, VehicleCareReminderReceiver::class.java).apply {
                     putExtra(EXTRA_TITLE, if (days == 0) "$type expiry today" else "$type expiry approaching")
                     putExtra(EXTRA_VEHICLE, vehicle)
@@ -82,12 +95,68 @@ class VehicleCareReminderReceiver : BroadcastReceiver() {
                     context, requestCode, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
+                alarm.cancel(pending)
+                val triggerAt = expiry.minusDays(days.toLong())
+                    .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 if (triggerAt > System.currentTimeMillis()) {
                     alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-                } else {
-                    alarm.cancel(pending)
                 }
             }
+        }
+
+        private fun requestCode(docId: String, days: Int): Int =
+            8200 + (docId.hashCode() * 31 + days).and(0x3fffffff)
+
+        fun reconcileVehicle(context: Context, vehicleId: String, activeDocIds: Set<String>) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val prefix = ENTRY_PREFIX + vehicleId + ":"
+            val editor = prefs.edit()
+            prefs.all.keys.filter { it.startsWith(prefix) }.forEach { key ->
+                val docId = key.removePrefix(ENTRY_PREFIX)
+                if (docId !in activeDocIds) {
+                    cancelAlarms(context, docId)
+                    editor.remove(key)
+                }
+            }
+            editor.apply()
+        }
+
+        private fun cancelAlarms(context: Context, docId: String) {
+            val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            OFFSETS.forEach { days ->
+                val pending = PendingIntent.getBroadcast(
+                    context, requestCode(docId, days),
+                    Intent(context, VehicleCareReminderReceiver::class.java),
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                )
+                if (pending != null) {
+                    alarm.cancel(pending)
+                    pending.cancel()
+                }
+            }
+        }
+
+        fun restoreAll(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            prefs.all.forEach { (key, value) ->
+                if (!key.startsWith(ENTRY_PREFIX) || value !is String) return@forEach
+                val entry = runCatching { JSONObject(value) }.getOrNull() ?: return@forEach
+                val docId = key.removePrefix(ENTRY_PREFIX)
+                val vehicle = entry.optString("vehicle", "Your vehicle")
+                val type = entry.optString("type", "Vehicle document")
+                val expiryDate = entry.optString("expiryDate")
+                scheduleAlarms(context, docId, vehicle, type, expiryDate)
+            }
+        }
+    }
+}
+
+class VehicleCareBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        ) {
+            VehicleCareReminderReceiver.restoreAll(context)
         }
     }
 }
