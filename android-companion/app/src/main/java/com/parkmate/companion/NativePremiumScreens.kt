@@ -386,7 +386,7 @@ fun NativeVehicleCareScreen() {
                     currentDocs.forEach { item ->
                         val type = item.getString("type") ?: "Vehicle document"
                         val date = item.getString("expiryDate") ?: return@forEach
-                        VehicleCareReminderReceiver.schedule(context, "$selectedId:${item.id}", vehicleName, type, date)
+                        VehicleCareReminderReceiver.schedule(context, "$selectedId:${item.id}", vehicleName, type, date, (item.getLong("reminderDays") ?: 30L).toInt())
                     }
                 }
             }
