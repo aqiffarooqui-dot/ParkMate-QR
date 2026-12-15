@@ -38,7 +38,7 @@ service cloud.firestore {
     }
 
     function hasVehicleCareAccess(uid) {
-      let featureConfig = exists(/databases/$(database)/documents/appConfig/featureFlags) ? get(/databases/$(database)/documents/appConfig/$("featureFlags")).data : {};
+      let featureConfig = exists(/databases/$(database)/documents/appConfig/featureFlags) ? get(/databases/$(database)/documents/appConfig/featureFlags).data : {};
       let userAccess = exists(/databases/$(database)/documents/userFeatureAccess/$(uid)) ? get(/databases/$(database)/documents/userFeatureAccess/$(uid)).data : {};
       let subscription = exists(/databases/$(database)/documents/subscriptions/$(uid)) ? get(/databases/$(database)/documents/subscriptions/$(uid)).data : {};
       let flags = featureConfig.get('flags', {});
