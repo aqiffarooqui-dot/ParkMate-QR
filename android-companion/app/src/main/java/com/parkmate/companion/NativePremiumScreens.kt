@@ -336,3 +336,149 @@ private fun NativePremiumCard(panel: Color, content: @Composable ColumnScope.() 
         content = content
     )
 }
+
+
+@Composable
+fun NativeVehicleCareScreen() {
+    val context = LocalContext.current
+    val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+    val db = FirebaseFirestore.getInstance()
+    val uid = user?.uid
+    var vehicles by remember { mutableStateOf(emptyList<com.google.firebase.firestore.DocumentSnapshot>()) }
+    var selectedId by remember { mutableStateOf("") }
+    var docs by remember { mutableStateOf(emptyList<com.google.firebase.firestore.DocumentSnapshot>()) }
+    var services by remember { mutableStateOf(emptyList<com.google.firebase.firestore.DocumentSnapshot>()) }
+    var subscription by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
+    var flags by remember { mutableStateOf<Map<String, Any>?>(null) }
+    var overrides by remember { mutableStateOf<Map<String, Any>?>(null) }
+    var docType by remember { mutableStateOf("Insurance") }
+    var reference by remember { mutableStateOf("") }
+    var expiry by remember { mutableStateOf("") }
+    var reminder by remember { mutableStateOf("30") }
+    var serviceDate by remember { mutableStateOf(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())) }
+    var odometer by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf("") }
+    var nextDate by remember { mutableStateOf("") }
+    var nextOdometer by remember { mutableStateOf("") }
+    var showService by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val allowed = nativeHasPremiumFeature("vehicleCare", subscription, flags, overrides)
+    LaunchedEffect(uid) {
+        if (uid != null) {
+            db.collection("users").document(uid).collection("vehicles").addSnapshotListener { snap, _ ->
+                vehicles = snap?.documents ?: emptyList()
+                if (selectedId.isBlank() && vehicles.isNotEmpty()) selectedId = vehicles.first().id
+            }
+            db.collection("subscriptions").document(uid).addSnapshotListener { snap, _ -> subscription = snap }
+            db.collection("appConfig").document("featureFlags").addSnapshotListener { snap, _ -> flags = snap?.get("flags") as? Map<String, Any> }
+            db.collection("userFeatureAccess").document(uid).addSnapshotListener { snap, _ -> overrides = snap?.get("overrides") as? Map<String, Any> }
+        }
+    }
+    LaunchedEffect(uid, selectedId, allowed) {
+        if (uid != null && selectedId.isNotBlank() && allowed) {
+            db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("careDocuments").orderBy("expiryDate").addSnapshotListener { snap, _ -> docs = snap?.documents ?: emptyList() }
+            db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("serviceRecords").orderBy("date", com.google.firebase.firestore.Query.Direction.DESCENDING).addSnapshotListener { snap, _ -> services = snap?.documents ?: emptyList() }
+        } else { docs = emptyList(); services = emptyList() }
+    }
+    Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("PRO VEHICLE CARE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("Keep your vehicle road-ready.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        if (uid == null) Text("Please sign in to continue.", color = Muted)
+        else if (!allowed) {
+            CardBlock {
+                Text("Vehicle Care is a Pro feature", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Track RC, Insurance, PUC expiry dates and service history.", color = Muted)
+            }
+        } else {
+            if (vehicles.isEmpty()) Text("Add a vehicle to your garage first.", color = Muted)
+            else {
+                Text("SELECT VEHICLE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                vehicles.forEach { vehicle ->
+                    val title = (vehicle.getString("registration") ?: "Vehicle") + " · " + (vehicle.getString("makeModel") ?: "")
+                    FilterChip(selected = selectedId == vehicle.id, onClick = { selectedId = vehicle.id }, label = { Text(title) })
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NativeCareMetric("DOCUMENTS", docs.size.toString(), Panel, Lime, Muted, Modifier.weight(1f))
+                    NativeCareMetric("SERVICE LOG", services.size.toString(), Panel, Lime, Muted, Modifier.weight(1f))
+                }
+                CardBlock {
+                    Text("DOCUMENT VAULT", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    listOf("RC", "Insurance", "PUC").forEach { kind ->
+                        val entry = docs.filter { it.getString("type") == kind }.maxByOrNull { it.getLong("createdAt") ?: 0L }
+                        val expiryValue = entry?.getString("expiryDate")
+                        val status = if (expiryValue.isNullOrBlank()) "Not added" else {
+                            val left = runCatching { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), java.time.LocalDate.parse(expiryValue)) }.getOrDefault(0L)
+                            if (left < 0) "Expired" else if (left <= 30) "Expiring soon" else "Valid"
+                        }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) { Text(kind, color = Color.White, fontWeight = FontWeight.Bold); Text(expiryValue ?: "Add expiry details", color = Muted, fontSize = 11.sp) }
+                            Text(status, color = if (status == "Expired") Color(0xFFFF8888) else Lime, fontSize = 11.sp)
+                        }
+                    }
+                }
+                CardBlock {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { showService = false }, modifier = Modifier.weight(1f)) { Text("Add document") }
+                        OutlinedButton(onClick = { showService = true }, modifier = Modifier.weight(1f)) { Text("Add service") }
+                    }
+                    if (!showService) {
+                        Text("DOCUMENT DETAILS", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("RC", "Insurance", "PUC").forEach { FilterChip(selected = docType == it, onClick = { docType = it }, label = { Text(it) }) } }
+                        OutlinedTextField(reference, { reference = it }, label = { Text("Reference number (optional)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(expiry, { expiry = it }, label = { Text("Expiry date · YYYY-MM-DD") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(reminder, { reminder = it.filter(Char::isDigit).take(2) }, label = { Text("Reminder days: 7 / 15 / 30 / 60") }, modifier = Modifier.fillMaxWidth())
+                        Button(onClick = {
+                            val validDate = runCatching { java.time.LocalDate.parse(expiry); true }.getOrDefault(false)
+                            if (!validDate || reminder.toIntOrNull() !in listOf(7, 15, 30, 60)) error = "Enter a valid date and reminder interval."
+                            else {
+                                val data = hashMapOf<String, Any>("type" to docType, "reference" to reference.trim(), "expiryDate" to expiry, "reminderDays" to reminder.toInt(), "createdAt" to System.currentTimeMillis())
+                                db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("careDocuments").add(data)
+                                    .addOnSuccessListener { reference = ""; expiry = ""; error = "Document details saved." }
+                                    .addOnFailureListener { error = it.localizedMessage ?: "Could not save document." }
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Save document") }
+                    } else {
+                        Text("SERVICE RECORD", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(serviceDate, { serviceDate = it }, label = { Text("Service date · YYYY-MM-DD") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(odometer, { odometer = it.filter(Char::isDigit) }, label = { Text("Odometer (km)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(details, { details = it }, label = { Text("Work performed") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(nextDate, { nextDate = it }, label = { Text("Next service date (optional)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(nextOdometer, { nextOdometer = it.filter(Char::isDigit) }, label = { Text("Next service odometer (optional)") }, modifier = Modifier.fillMaxWidth())
+                        Button(onClick = {
+                            val validDate = runCatching { java.time.LocalDate.parse(serviceDate); true }.getOrDefault(false)
+                            if (!validDate || odometer.toLongOrNull() == null || details.isBlank()) error = "Enter service date, odometer and work details."
+                            else {
+                                val data = hashMapOf<String, Any>("date" to serviceDate, "odometer" to odometer.toLong(), "details" to details.trim(), "createdAt" to System.currentTimeMillis())
+                                if (nextDate.isNotBlank()) data["nextDate"] = nextDate
+                                if (nextOdometer.isNotBlank()) data["nextOdometer"] = nextOdometer.toLongOrNull() ?: 0L
+                                db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("serviceRecords").add(data)
+                                    .addOnSuccessListener { odometer = ""; details = ""; nextDate = ""; nextOdometer = ""; error = "Service record saved." }
+                                    .addOnFailureListener { error = it.localizedMessage ?: "Could not save service record." }
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Save service record") }
+                    }
+                    if (error.isNotBlank()) Text(error, color = Mint, fontSize = 11.sp)
+                }
+                CardBlock {
+                    Text("SERVICE HISTORY", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    services.forEach { item ->
+                        Text((item.getString("date") ?: "") + " · " + (item.getString("details") ?: "Service"), color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text((item.getLong("odometer") ?: 0L).toString() + " km", color = Muted, fontSize = 11.sp)
+                    }
+                    if (services.isEmpty()) Text("No service records yet.", color = Muted, fontSize = 12.sp)
+                }
+                Text("Private account records only. File uploads and background expiry notifications are not enabled in this no-billing build.", color = Muted, fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeCareMetric(label: String, value: String, panel: Color, lime: Color, muted: Color, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = panel)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(label, color = muted, fontSize = 9.sp)
+            Text(value, color = lime, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        }
+    }
+}
