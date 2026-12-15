@@ -439,6 +439,10 @@ fun NativeVehicleCareScreen() {
                                 Text(item.getString("expiryDate") ?: "", color = Color(0xFF9BAABD), fontSize = 10.sp)
                             }
                             NativeCareAttachment(uid, selectedId, item.id)
+                            TextButton(onClick = {
+                                db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("careDocuments").document(item.id).delete()
+                                    .addOnFailureListener { error = it.localizedMessage ?: "Could not delete document record." }
+                            }) { Text("Delete", color = Color(0xFFFF8888)) }
                         }
                     }
                     if (docs.isEmpty()) Text("Save an RC, Insurance or PUC entry first.", color = Color(0xFF9BAABD), fontSize = 11.sp)
