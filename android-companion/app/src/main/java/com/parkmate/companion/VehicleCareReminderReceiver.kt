@@ -74,7 +74,8 @@ class VehicleCareReminderReceiver : BroadcastReceiver() {
             prefs.edit().putString(key, JSONObject().apply {
                 put("vehicle", vehicle)
                 put("type", type)
-                put("expiryDate", expiryDate)\n                put("reminderDays", reminderDays)
+                put("expiryDate", expiryDate)
+                put("reminderDays", reminderDays)
             }.toString()).apply()
             scheduleAlarms(context, docId, vehicle, type, expiryDate, reminderDays)
         }
@@ -114,7 +115,8 @@ class VehicleCareReminderReceiver : BroadcastReceiver() {
             prefs.all.keys.filter { it.startsWith(prefix) }.forEach { key ->
                 val docId = key.removePrefix(ENTRY_PREFIX)
                 if (docId !in activeDocIds) {
-                    val entry = runCatching { JSONObject(prefs.getString(key, null) ?: "{}") }.getOrNull()\n                    cancelAlarms(context, docId, entry?.optInt("reminderDays", 30) ?: 30)
+                    val entry = runCatching { JSONObject(prefs.getString(key, null) ?: "{}") }.getOrNull()
+                    cancelAlarms(context, docId, entry?.optInt("reminderDays", 30) ?: 30)
                     editor.remove(key)
                 }
             }
