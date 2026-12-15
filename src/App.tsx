@@ -9,6 +9,7 @@ import { hasPremiumFeature, subscribeUserFeatureOverrides, type UserFeatureOverr
 import AdminPanel from './AdminPanel'
 import ChatInbox from './ChatInbox'
 import PremiumCenter from './PremiumCenter'
+import VehicleCare from './VehicleCare'
 import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeQrAnalytics, subscribeReports, subscribeVehicles, updateVehicleContactSettings, type QrAnalyticsEvent } from './vehicleService'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
@@ -427,6 +428,8 @@ export default function App() {
         <div className="privacy-note"><span>🔒</span><p><b>Privacy first</b><br />The visitor QR page shows only your vehicle details. Your email, phone number, private notes and live location stay hidden.</p></div>
       </div>
     </section>
+    {selectedVehicle && hasPremiumFeature('vehicleCare', subscription, featureFlags, featureOverrides) && <VehicleCare uid={user.uid} vehicle={selectedVehicle} />}
+    {selectedVehicle && !hasPremiumFeature('vehicleCare', subscription, featureFlags, featureOverrides) && <section className="care-locked"><p className="eyebrow">PRO FEATURE</p><h2>Vehicle Care & Reminders</h2><p>Track RC, Insurance, PUC expiry dates and service history in one private dashboard.</p><span>Included with Pro · ₹30 / month</span></section>}
     {selectedQR && <div className="modal-backdrop" role="presentation" onClick={() => setSelectedQR(null)}><section className="qr-modal qr-modal-premium" role="dialog" aria-modal="true" aria-label="Windshield QR sticker" onClick={e => e.stopPropagation()}><button className="modal-close secondary compact" onClick={() => setSelectedQR(null)}>Close</button><p className="eyebrow">WINDSHIELD QR DECAL</p><h2>{selectedQR.registration}</h2><div className="qr-poster-print">
         <div className="poster-brand"><span className="poster-mark">P</span><div><b>ParkMate</b><small>WINDSHIELD PARKING QR</small></div></div>
         <div className="poster-vehicle"><strong>{selectedQR.registration}</strong><span>{selectedQR.makeModel || selectedQR.type}</span></div>
