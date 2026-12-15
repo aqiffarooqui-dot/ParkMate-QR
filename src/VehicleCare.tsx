@@ -7,7 +7,7 @@ export default function VehicleCare({uid,vehicle}:{uid:string;vehicle:Vehicle}) 
  const [reference,setReference]=useState(''),[expiryDate,setExpiryDate]=useState(''),[reminderDays,setReminderDays]=useState(30)
  const [date,setDate]=useState(new Date().toISOString().slice(0,10)),[odometer,setOdometer]=useState(''),[details,setDetails]=useState(''),[nextDate,setNextDate]=useState(''),[nextOdometer,setNextOdometer]=useState('')
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
- useEffect(()=>{setDocs([]);setServices([]);const a=watchCareDocs(uid,vehicle.id,setDocs,setError);const b=watchServiceEntries(uid,vehicle.id,setServices,setError);return()=>{a();b()}},[uid,vehicle.id])
+ useEffect(()=>{setDocs([]);setServices([]);const a=watchCareDocs(uid,vehicle.id,setDocs,e=>setError(e.message));const b=watchServiceEntries(uid,vehicle.id,setServices,e=>setError(e.message));return()=>{a();b()}},[uid,vehicle.id])
  const today=new Date().toISOString().slice(0,10)
  const days=(d:string)=>Math.ceil((new Date(d+'T00:00:00').getTime()-new Date(today+'T00:00:00').getTime())/86400000)
  const state=(d:string)=>days(d)<0?'Expired':days(d)<=30?'Expiring soon':'Valid'
