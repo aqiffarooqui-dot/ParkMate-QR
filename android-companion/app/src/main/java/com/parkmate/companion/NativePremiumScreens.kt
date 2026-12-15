@@ -383,14 +383,14 @@ fun NativeVehicleCareScreen() {
     Column(Modifier.fillMaxSize().background(Color(0xFF09131F)).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("PRO VEHICLE CARE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("Keep your vehicle road-ready.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-        if (uid == null) Text("Please sign in to continue.", color = Muted)
+        if (uid == null) Text("Please sign in to continue.", color = Color(0xFF9BAABD))
         else if (!allowed) {
             CardBlock {
                 Text("Vehicle Care is a Pro feature", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Track RC, Insurance, PUC expiry dates and service history.", color = Muted)
+                Text("Track RC, Insurance, PUC expiry dates and service history.", color = Color(0xFF9BAABD))
             }
         } else {
-            if (vehicles.isEmpty()) Text("Add a vehicle to your garage first.", color = Muted)
+            if (vehicles.isEmpty()) Text("Add a vehicle to your garage first.", color = Color(0xFF9BAABD))
             else {
                 Text("SELECT VEHICLE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 vehicles.forEach { vehicle ->
@@ -411,8 +411,8 @@ fun NativeVehicleCareScreen() {
                             if (left < 0) "Expired" else if (left <= 30) "Expiring soon" else "Valid"
                         }
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f)) { Text(kind, color = Color.White, fontWeight = FontWeight.Bold); Text(expiryValue ?: "Add expiry details", color = Muted, fontSize = 11.sp) }
-                            Text(status, color = if (status == "Expired") Color(0xFFFF8888) else Lime, fontSize = 11.sp)
+                            Column(Modifier.weight(1f)) { Text(kind, color = Color.White, fontWeight = FontWeight.Bold); Text(expiryValue ?: "Add expiry details", color = Color(0xFF9BAABD), fontSize = 11.sp) }
+                            Text(status, color = if (status == "Expired") Color(0xFFFF8888) else Color(0xFFC7F36B), fontSize = 11.sp)
                         }
                     }
                 }
@@ -429,7 +429,7 @@ fun NativeVehicleCareScreen() {
                         OutlinedTextField(reminder, { reminder = it.filter(Char::isDigit).take(2) }, label = { Text("Reminder days: 7 / 15 / 30 / 60") }, modifier = Modifier.fillMaxWidth())
                         Button(onClick = {
                             val validDate = runCatching { java.time.LocalDate.parse(expiry); true }.getOrDefault(false)
-                            if (!validDate || reminder.toIntOrNull() !in listOf(7, 15, 30, 60)) error = "Enter a valid date and reminder interval."
+                            if (!validDate || (reminder.toIntOrNull() ?: -1) !in listOf(7, 15, 30, 60)) error = "Enter a valid date and reminder interval."
                             else {
                                 val data = hashMapOf<String, Any>("type" to docType, "reference" to reference.trim(), "expiryDate" to expiry, "reminderDays" to reminder.toInt(), "createdAt" to System.currentTimeMillis())
                                 db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("careDocuments").add(data)
@@ -463,11 +463,11 @@ fun NativeVehicleCareScreen() {
                     Text("SERVICE HISTORY", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     services.forEach { item ->
                         Text((item.getString("date") ?: "") + " · " + (item.getString("details") ?: "Service"), color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text((item.getLong("odometer") ?: 0L).toString() + " km", color = Muted, fontSize = 11.sp)
+                        Text((item.getLong("odometer") ?: 0L).toString() + " km", color = Color(0xFF9BAABD), fontSize = 11.sp)
                     }
-                    if (services.isEmpty()) Text("No service records yet.", color = Muted, fontSize = 12.sp)
+                    if (services.isEmpty()) Text("No service records yet.", color = Color(0xFF9BAABD), fontSize = 12.sp)
                 }
-                Text("Private account records only. File uploads and background expiry notifications are not enabled in this no-billing build.", color = Muted, fontSize = 10.sp)
+                Text("Private account records only. File uploads and background expiry notifications are not enabled in this no-billing build.", color = Color(0xFF9BAABD), fontSize = 10.sp)
             }
         }
     }
