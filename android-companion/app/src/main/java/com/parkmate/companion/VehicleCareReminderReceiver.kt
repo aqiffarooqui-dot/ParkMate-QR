@@ -71,6 +71,8 @@ class VehicleCareReminderReceiver : BroadcastReceiver() {
             if (runCatching { LocalDate.parse(expiryDate) }.isFailure) return
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val key = ENTRY_PREFIX + docId
+            val previous = runCatching { JSONObject(prefs.getString(key, null) ?: "{}") }.getOrNull()
+            if (previous != null) cancelAlarms(context, docId, previous.optInt("reminderDays", 30))
             prefs.edit().putString(key, JSONObject().apply {
                 put("vehicle", vehicle)
                 put("type", type)
