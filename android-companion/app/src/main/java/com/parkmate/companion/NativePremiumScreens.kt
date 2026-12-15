@@ -430,6 +430,20 @@ fun NativeVehicleCareScreen() {
                     }
                 }
                 NativeCareCard {
+                    Text("SAVED DOCUMENT FILES", color = Color(0xFF70E1D1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Attach a PDF or photo to each saved document. Files stay privately on this phone and are not cloud-synced.", color = Color(0xFF9BAABD), fontSize = 11.sp)
+                    docs.forEach { item ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.getString("type") ?: "Vehicle document", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(item.getString("expiryDate") ?: "", color = Color(0xFF9BAABD), fontSize = 10.sp)
+                            }
+                            NativeCareAttachment(uid, selectedId, item.id)
+                        }
+                    }
+                    if (docs.isEmpty()) Text("Save an RC, Insurance or PUC entry first.", color = Color(0xFF9BAABD), fontSize = 11.sp)
+                }
+                NativeCareCard {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { showService = false }, modifier = Modifier.weight(1f)) { Text("Add document") }
                         OutlinedButton(onClick = { showService = true }, modifier = Modifier.weight(1f)) { Text("Add service") }
