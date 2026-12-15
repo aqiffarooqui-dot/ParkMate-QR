@@ -494,7 +494,7 @@ fun NativeVehicleCareScreen() {
                     }
                     if (services.isEmpty()) Text("No service records yet.", color = Color(0xFF9BAABD), fontSize = 12.sp)
                 }
-                Text("Private account records only. Local reminders are scheduled for 30, 15, 7 and 1 day before expiry, plus the expiry date. Keep notifications enabled for alerts. Document file uploads are not enabled in this no-billing build.", color = Color(0xFF9BAABD), fontSize = 10.sp)
+                Text("Private account records only. Local reminders are scheduled for 30, 15, 7 and 1 day before expiry, plus the expiry date. Keep notifications enabled for alerts. PDF/photo attachments are stored privately on this device only; they are not cloud-synced.", color = Color(0xFF9BAABD), fontSize = 10.sp)
             }
         }
     }
