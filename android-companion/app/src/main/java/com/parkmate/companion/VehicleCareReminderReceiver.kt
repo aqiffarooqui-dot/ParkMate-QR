@@ -65,24 +65,24 @@ class VehicleCareReminderReceiver : BroadcastReceiver() {
         private const val EXTRA_DETAIL = "care_detail"
         private const val EXTRA_DAYS = "care_days"
         private const val EXTRA_NOTIFICATION_ID = "care_notification_id"
-        private val OFFSETS = listOf(30, 15, 7, 1, 0)
+        private fun offsets(reminderDays: Int) = listOf(reminderDays, 1, 0).distinct().filter { it >= 0 }
 
-        fun schedule(context: Context, docId: String, vehicle: String, type: String, expiryDate: String) {
+        fun schedule(context: Context, docId: String, vehicle: String, type: String, expiryDate: String, reminderDays: Int = 30) {
             if (runCatching { LocalDate.parse(expiryDate) }.isFailure) return
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val key = ENTRY_PREFIX + docId
             prefs.edit().putString(key, JSONObject().apply {
                 put("vehicle", vehicle)
                 put("type", type)
-                put("expiryDate", expiryDate)
+                put("expiryDate", expiryDate)\n                put("reminderDays", reminderDays)
             }.toString()).apply()
-            scheduleAlarms(context, docId, vehicle, type, expiryDate)
+            scheduleAlarms(context, docId, vehicle, type, expiryDate, reminderDays)
         }
 
-        private fun scheduleAlarms(context: Context, docId: String, vehicle: String, type: String, expiryDate: String) {
+        private fun scheduleAlarms(context: Context, docId: String, vehicle: String, type: String, expiryDate: String, reminderDays: Int) {
             val expiry = runCatching { LocalDate.parse(expiryDate) }.getOrNull() ?: return
             val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            OFFSETS.forEach { days ->
+            offsets(reminderDays).forEach { days ->
                 val requestCode = requestCode(docId, days)
                 val intent = Intent(context, VehicleCareReminderReceiver::class.java).apply {
                     putExtra(EXTRA_TITLE, if (days == 0) "$type expiry today" else "$type expiry approaching")
@@ -114,16 +114,16 @@ class VehicleCareReminderReceiver : BroadcastReceiver() {
             prefs.all.keys.filter { it.startsWith(prefix) }.forEach { key ->
                 val docId = key.removePrefix(ENTRY_PREFIX)
                 if (docId !in activeDocIds) {
-                    cancelAlarms(context, docId)
+                    val entry = runCatching { JSONObject(prefs.getString(key, null) ?: "{}") }.getOrNull()\n                    cancelAlarms(context, docId, entry?.optInt("reminderDays", 30) ?: 30)
                     editor.remove(key)
                 }
             }
             editor.apply()
         }
 
-        private fun cancelAlarms(context: Context, docId: String) {
+        private fun cancelAlarms(context: Context, docId: String, reminderDays: Int) {
             val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            OFFSETS.forEach { days ->
+            offsets(reminderDays).forEach { days ->
                 val pending = PendingIntent.getBroadcast(
                     context, requestCode(docId, days),
                     Intent(context, VehicleCareReminderReceiver::class.java),
@@ -145,7 +145,7 @@ class VehicleCareReminderReceiver : BroadcastReceiver() {
                 val vehicle = entry.optString("vehicle", "Your vehicle")
                 val type = entry.optString("type", "Vehicle document")
                 val expiryDate = entry.optString("expiryDate")
-                scheduleAlarms(context, docId, vehicle, type, expiryDate)
+                scheduleAlarms(context, docId, vehicle, type, expiryDate, entry.optInt("reminderDays", 30))
             }
         }
     }
