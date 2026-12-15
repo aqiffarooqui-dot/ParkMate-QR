@@ -37,6 +37,21 @@ service cloud.firestore {
             && subscription.get('expiresAt', 0) > request.time.toMillis()));
     }
 
+    function hasVehicleCareAccess(uid) {
+      let featureConfig = exists(/databases/$(database)/documents/appConfig/featureFlags) ? get(/databases/$(database)/documents/appConfig/$("featureFlags")).data : {};
+      let userAccess = exists(/databases/$(database)/documents/userFeatureAccess/$(uid)) ? get(/databases/$(database)/documents/userFeatureAccess/$(uid)).data : {};
+      let subscription = exists(/databases/$(database)/documents/subscriptions/$(uid)) ? get(/databases/$(database)/documents/subscriptions/$(uid)).data : {};
+      let flags = featureConfig.get('flags', {});
+      let overrides = userAccess.get('overrides', {});
+      return flags.get('vehicleCare', false) == true
+        && overrides.get('vehicleCare', false) != false
+        && (overrides.get('vehicleCare', false) == true
+          || (subscription.get('active', false) == true
+            && subscription.get('plan', 'free') == 'pro'
+            && subscription.get('expiresAt', 0) is int
+            && subscription.get('expiresAt', 0) > request.time.toMillis()));
+    }
+
     function hasQrAnalyticsAccess(uid) {
       let featureConfig = exists(/databases/$(database)/documents/appConfig/featureFlags) ? get(/databases/$(database)/documents/appConfig/featureFlags).data : {};
       let userAccess = exists(/databases/$(database)/documents/userFeatureAccess/$(uid)) ? get(/databases/$(database)/documents/userFeatureAccess/$(uid)).data : {};
@@ -81,6 +96,316 @@ service cloud.firestore {
     }
 
     match /users/{uid}/vehicles/{vehicleId} {
+      // Vehicle care records are owner-only and never exposed through public QR documents.
+      match /careDocuments/{documentId} {
+        allow read: if signedInAs(uid) && hasVehicleCareAccess(uid);
+        allow create: if signedInAs(uid) && hasVehicleCareAccess(uid)
+          && request.resource.data.keys().hasOnly(['type', 'reference', 'expiryDate', 'reminderDays', 'createdAt'])
+          && request.resource.data.type in ['RC', 'Insurance', 'PUC']
+          && request.resource.data.reference is string
+          && request.resource.data.reference.size() <= 80
+          && request.resource.data.expiryDate is string
+          && request.resource.data.expiryDate.matches('^\\\\d{4}-\\\\d{2}-\\\\d{2}
+      allow read: if signedInAs(uid) || isAdmin();
+      allow create, update, delete: if signedInAs(uid);
+
+      match /parkingHistory/{locationId} {
+        allow read: if signedInAs(uid);
+        allow create: if signedInAs(uid)
+          && request.resource.data.keys().hasOnly(['latitude', 'longitude', 'accuracy', 'createdAt'])
+          && request.resource.data.latitude is number
+          && request.resource.data.latitude >= -90 && request.resource.data.latitude <= 90
+          && request.resource.data.longitude is number
+          && request.resource.data.longitude >= -180 && request.resource.data.longitude <= 180
+          && request.resource.data.accuracy is number
+          && request.resource.data.accuracy >= 0 && request.resource.data.accuracy <= 100000
+          && request.resource.data.createdAt is int;
+        allow update: if false;
+        allow delete: if signedInAs(uid);
+      }
+    }
+
+    // Collection-group reads need a recursive match so the admin inventory can
+    // resolve every generated QR to its owning user and vehicle.
+    match /{path=**}/vehicles/{vehicleId} {
+      allow read: if isAdmin();
+    }
+
+    match /publicVehicles/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if request.resource.data.keys().hasOnly([
+        'vehicleId', 'registration', 'type', 'makeModel', 'color', 'contactPhone', 'showPhone', 'showCall', 'showSms', 'showWhatsApp', 'updatedAt'
+      ])
+        && request.resource.data.keys().hasAll(['vehicleId', 'registration', 'type', 'makeModel', 'color', 'updatedAt'])
+        && request.resource.data.vehicleId is string
+        && request.resource.data.registration is string
+        && request.resource.data.registration.size() > 0
+        && request.resource.data.registration.size() <= 30
+        && request.resource.data.type in ['Car', 'Bike', 'Scooter', 'Other']
+        && request.resource.data.makeModel is string
+        && request.resource.data.makeModel.size() > 0
+        && request.resource.data.makeModel.size() <= 100
+        && request.resource.data.color is string
+        && request.resource.data.color.size() <= 40
+        && request.resource.data.updatedAt is int
+        && (!('contactPhone' in request.resource.data) || (request.resource.data.contactPhone is string && request.resource.data.contactPhone.size() <= 20))
+        && (!('showPhone' in request.resource.data) || request.resource.data.showPhone is bool)
+        && (!('showCall' in request.resource.data) || request.resource.data.showCall is bool)
+        && (!('showSms' in request.resource.data) || request.resource.data.showSms is bool)
+        && (!('showWhatsApp' in request.resource.data) || request.resource.data.showWhatsApp is bool)
+        && ownsVehicle(request.resource.data.vehicleId, token);
+      allow delete: if ownsVehicle(resource.data.vehicleId, token);
+
+
+      match /chats/{threadId} {
+        function chatOwner() {
+          return request.auth != null && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+        }
+        function chatVisitor() {
+          return request.auth != null && resource.data.visitorUid == request.auth.uid;
+        }
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['vehicleId', 'registration', 'visitorUid', 'lastMessage', 'lastSenderRole', 'updatedAt', 'createdAt'])
+          && request.resource.data.vehicleId == get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId
+          && request.resource.data.registration is string
+          && request.resource.data.visitorUid == request.auth.uid
+          && request.resource.data.lastMessage is string
+          && request.resource.data.lastMessage.size() > 0 && request.resource.data.lastMessage.size() <= 1000
+          && request.resource.data.lastSenderRole == 'visitor'
+          && request.resource.data.updatedAt is int && request.resource.data.createdAt is int;
+        // Owners must be able to list every conversation for their QR. Visitors may only read their own thread by document ID.
+        allow get: if chatOwner() || chatVisitor();
+        allow list: if chatOwner();
+        allow update: if (chatOwner() || chatVisitor())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'updatedAt'])
+          && request.resource.data.lastMessage is string
+          && request.resource.data.lastMessage.size() > 0 && request.resource.data.lastMessage.size() <= 1000
+          && request.resource.data.lastSenderRole in ['visitor', 'owner']
+          && ((chatOwner() && request.resource.data.lastSenderRole == 'owner') || (chatVisitor() && request.resource.data.lastSenderRole == 'visitor'))
+          && request.resource.data.updatedAt is int;
+        allow delete: if chatOwner();
+
+        match /messages/{messageId} {
+          function parentThread() {
+            return get(/databases/$(database)/documents/publicVehicles/$(token)/chats/$(threadId)).data;
+          }
+          function ownerCanChat() {
+            return request.auth != null && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+          }
+          function visitorCanChat() {
+            return request.auth != null && parentThread().visitorUid == request.auth.uid;
+          }
+          // Both the vehicle owner and the visitor belonging to this thread may load its messages.
+          allow get, list: if ownerCanChat() || visitorCanChat();
+          allow create: if (ownerCanChat() || visitorCanChat())
+            && request.resource.data.keys().hasOnly(['text', 'senderUid', 'senderRole', 'createdAt'])
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+            && request.resource.data.senderUid == request.auth.uid
+            && request.resource.data.senderRole in ['visitor', 'owner']
+            && ((request.resource.data.senderRole == 'owner' && ownerCanChat())
+              || (request.resource.data.senderRole == 'visitor' && visitorCanChat()))
+            && request.resource.data.createdAt is int;
+          allow update: if false;
+          allow delete: if ownerCanChat();
+        }
+      }
+
+      // Anonymous analytics contains only an event type and timestamp.
+      match /analytics/{eventId} {
+        allow create: if exists(/databases/$(database)/documents/publicVehicles/$(token))
+          && request.resource.data.keys().hasOnly(['eventType', 'createdAt'])
+          && request.resource.data.keys().hasAll(['eventType', 'createdAt'])
+          && request.resource.data.eventType in ['page_view', 'call_click', 'sms_click', 'whatsapp_click']
+          && request.resource.data.createdAt is int;
+        allow read: if request.auth != null
+          && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token)
+          && hasQrAnalyticsAccess(request.auth.uid);
+        allow update: if false;
+        allow delete: if request.auth != null
+          && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+      }
+
+      match /reports/{reportId} {
+        allow create: if exists(/databases/$(database)/documents/publicVehicles/$(token))
+          && request.resource.data.keys().hasOnly(['category', 'message', 'createdAt'])
+          && request.resource.data.category in [
+            'Please move your vehicle',
+            'Vehicle lights are on',
+            'Vehicle may be damaged',
+            'Other parking issue',
+            'HIGH_LEVEL_ALERT'
+          ]
+          && request.resource.data.message is string
+          && request.resource.data.message.size() > 0
+          && request.resource.data.message.size() <= 500
+          && request.resource.data.createdAt is int;
+        allow read: if request.auth != null
+          && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+        allow update: if request.auth != null
+          && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acknowledgedByOwner', 'acknowledgedAt'])
+          && request.resource.data.acknowledgedByOwner == true
+          && request.resource.data.acknowledgedAt is int;
+        allow delete: if request.auth != null && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+      }
+    }
+
+
+    match /appConfig/{configId} {
+      allow get: if configId == 'payment' || configId == 'featureFlags';
+      allow list: if false;
+      allow create, update: if isAdmin() && configId == 'payment'
+        && request.resource.data.keys().hasOnly(['upiId', 'payeeName', 'instructions', 'updatedAt'])
+        && request.resource.data.upiId is string
+        && request.resource.data.upiId.size() <= 120;
+      allow create, update: if isAdmin() && configId == 'featureFlags'
+        && request.resource.data.keys().hasOnly(['flags', 'updatedAt'])
+        && request.resource.data.flags is map
+        && request.resource.data.flags.keys().hasOnly([
+          'smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles',
+          'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'
+        ])
+        && request.resource.data.flags.keys().hasAll([
+          'smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles',
+          'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'
+        ])
+        && request.resource.data.flags.smartParking is bool
+        && request.resource.data.flags.emergencyAlerts is bool
+        && request.resource.data.flags.qrStudio is bool
+        && request.resource.data.flags.multipleVehicles is bool
+        && request.resource.data.flags.vehicleCare is bool
+        && request.resource.data.flags.vehicleSecurity is bool
+        && request.resource.data.flags.qrAnalytics is bool
+        && request.resource.data.flags.personalization is bool
+        && request.resource.data.updatedAt is int;
+    }
+
+    match /premiumRequests/{requestId} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'plan', 'amount', 'utr', 'note', 'status', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string
+        && request.resource.data.plan in ['basic', 'plus', 'pro']
+        && request.resource.data.amount in [10, 20, 30]
+        && request.resource.data.utr is string
+        && request.resource.data.utr.size() >= 6
+        && request.resource.data.utr.size() <= 40
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt is int;
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt', 'approvedPlan'])
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewedAt is int;
+      allow delete: if false;
+    }
+
+    match /userProfiles/{uid} {
+      allow read: if signedInAs(uid) || isAdmin();
+      allow create, update: if signedInAs(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && request.resource.data.email is string;
+      allow delete: if false;
+    }
+
+    match /userFeatureAccess/{uid} {
+      allow read: if signedInAs(uid) || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'overrides', 'updatedAt'])
+        && request.resource.data.overrides is map
+        && request.resource.data.overrides.keys().hasOnly([
+          'smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles',
+          'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'
+        ])
+        && request.resource.data.updatedAt is int
+        && (!('smartParking' in request.resource.data.overrides) || request.resource.data.overrides.smartParking is bool)
+        && (!('emergencyAlerts' in request.resource.data.overrides) || request.resource.data.overrides.emergencyAlerts is bool)
+        && (!('qrStudio' in request.resource.data.overrides) || request.resource.data.overrides.qrStudio is bool)
+        && (!('multipleVehicles' in request.resource.data.overrides) || request.resource.data.overrides.multipleVehicles is bool)
+        && (!('vehicleCare' in request.resource.data.overrides) || request.resource.data.overrides.vehicleCare is bool)
+        && (!('vehicleSecurity' in request.resource.data.overrides) || request.resource.data.overrides.vehicleSecurity is bool)
+        && (!('qrAnalytics' in request.resource.data.overrides) || request.resource.data.overrides.qrAnalytics is bool)
+        && (!('personalization' in request.resource.data.overrides) || request.resource.data.overrides.personalization is bool);
+      allow delete: if isAdmin();
+    }
+    match /subscriptions/{uid} {
+      allow read: if signedInAs(uid) || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.uid == uid
+        && request.resource.data.plan in ['free', 'basic', 'plus', 'pro']
+        && request.resource.data.active is bool;
+      allow delete: if false;
+    }
+
+    match /adminAlerts/{alertId} {
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['uid', 'token', 'registration', 'title', 'body', 'reportId', 'createdAt'])
+        && request.resource.data.uid is string
+        && request.resource.data.token is string
+        && request.resource.data.registration is string
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 300
+        && request.resource.data.reportId is string
+        && request.resource.data.createdAt is int;
+      allow read, update, delete: if false;
+    }
+
+    match /publicAbuseReports/{reportId} {
+      allow create: if request.resource.data.keys().hasOnly(['token', 'reason', 'details', 'createdAt'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() == 32
+        && exists(/databases/$(database)/documents/publicVehicles/$(request.resource.data.token))
+        && request.resource.data.reason in [
+          'Inappropriate or misleading content',
+          'Privacy or personal information concern',
+          'Spam or suspicious activity',
+          'QR code misuse',
+          'Other concern'
+        ]
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 500
+        && request.resource.data.createdAt is int;
+      allow read: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
+        && request.resource.data.status in ['reviewed', 'dismissed']
+        && request.resource.data.reviewedAt is int;
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+})
+          && request.resource.data.reminderDays in [7, 15, 30, 60]
+          && request.resource.data.createdAt is int;
+        allow update: if false;
+        allow delete: if signedInAs(uid) && hasVehicleCareAccess(uid);
+      }
+      match /serviceRecords/{recordId} {
+        allow read: if signedInAs(uid) && hasVehicleCareAccess(uid);
+        allow create: if signedInAs(uid) && hasVehicleCareAccess(uid)
+          && request.resource.data.keys().hasOnly(['date', 'odometer', 'details', 'nextDate', 'nextOdometer', 'createdAt'])
+          && request.resource.data.date is string
+          && request.resource.data.odometer is number
+          && request.resource.data.odometer >= 0
+          && request.resource.data.details is string
+          && request.resource.data.details.size() > 0
+          && request.resource.data.details.size() <= 300
+          && (!('nextDate' in request.resource.data) || request.resource.data.nextDate is string)
+          && (!('nextOdometer' in request.resource.data) || (request.resource.data.nextOdometer is number && request.resource.data.nextOdometer >= 0))
+          && request.resource.data.createdAt is int;
+        allow update: if false;
+        allow delete: if signedInAs(uid) && hasVehicleCareAccess(uid);
+      }
+
       allow read: if signedInAs(uid) || isAdmin();
       allow create, update, delete: if signedInAs(uid);
 
