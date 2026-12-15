@@ -37,8 +37,15 @@ jobs:
       - name: Validate Firebase Android project and package
         if: steps.firebase-config.outputs.configured == 'true'
         run: |
-          jq -e '.project_info.project_id == "parkmate-qr" and any(.client[]; .client_info.android_client_info.package_name == "com.parkmate.companion")' android-companion/app/google-services.json > /dev/null
-          echo "Firebase Android configuration matches ParkMate QR."
+          jq -e '
+            .project_info.project_id == "parkmate-qr"
+            and any(.client[];
+              .client_info.android_client_info.package_name == "com.parkmate.companion"
+              and (.client_info.mobilesdk_app_id | type == "string" and startswith("1:"))
+              and (.api_key | type == "array" and length > 0 and any(.[]; (.current_key | type == "string" and length > 20)))
+            )
+          ' android-companion/app/google-services.json > /dev/null
+          echo "Firebase Android project, package, app ID and API key fields are present."
 
       - name: Set up Java
         if: steps.firebase-config.outputs.configured == 'true'
@@ -53,6 +60,12 @@ jobs:
         if: steps.firebase-config.outputs.configured == 'true'
         working-directory: android-companion
         run: gradle assembleDebug
+      - name: Report debug APK signing fingerprints
+        if: steps.firebase-config.outputs.configured == 'true'
+        working-directory: android-companion
+        run: |
+          echo "Register these fingerprints in Firebase Console only if the Android API key is restricted to Android apps:"
+          keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk | grep -E 'SHA1:|SHA256:'
       - name: Upload APK
         if: steps.firebase-config.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
