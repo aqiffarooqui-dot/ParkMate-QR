@@ -381,18 +381,18 @@ fun NativeVehicleCareScreen() {
         } else { docs = emptyList(); services = emptyList() }
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF09131F)).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("PRO VEHICLE CARE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("PRO VEHICLE CARE", color = Color(0xFF70E1D1), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("Keep your vehicle road-ready.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         if (uid == null) Text("Please sign in to continue.", color = Color(0xFF9BAABD))
         else if (!allowed) {
-            CardBlock {
+            NativeCareCard {
                 Text("Vehicle Care is a Pro feature", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Track RC, Insurance, PUC expiry dates and service history.", color = Color(0xFF9BAABD))
             }
         } else {
             if (vehicles.isEmpty()) Text("Add a vehicle to your garage first.", color = Color(0xFF9BAABD))
             else {
-                Text("SELECT VEHICLE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("SELECT VEHICLE", color = Color(0xFF70E1D1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 vehicles.forEach { vehicle ->
                     val title = (vehicle.getString("registration") ?: "Vehicle") + " · " + (vehicle.getString("makeModel") ?: "")
                     FilterChip(selected = selectedId == vehicle.id, onClick = { selectedId = vehicle.id }, label = { Text(title) })
@@ -401,8 +401,8 @@ fun NativeVehicleCareScreen() {
                     NativeCareMetric("DOCUMENTS", docs.size.toString(), Color(0xFF142235), Color(0xFFC7F36B), Color(0xFF9BAABD), Modifier.weight(1f))
                     NativeCareMetric("SERVICE LOG", services.size.toString(), Color(0xFF142235), Color(0xFFC7F36B), Color(0xFF9BAABD), Modifier.weight(1f))
                 }
-                CardBlock {
-                    Text("DOCUMENT VAULT", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                NativeCareCard {
+                    Text("DOCUMENT VAULT", color = Color(0xFF70E1D1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     listOf("RC", "Insurance", "PUC").forEach { kind ->
                         val entry = docs.filter { it.getString("type") == kind }.maxByOrNull { it.getLong("createdAt") ?: 0L }
                         val expiryValue = entry?.getString("expiryDate")
@@ -416,13 +416,13 @@ fun NativeVehicleCareScreen() {
                         }
                     }
                 }
-                CardBlock {
+                NativeCareCard {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { showService = false }, modifier = Modifier.weight(1f)) { Text("Add document") }
                         OutlinedButton(onClick = { showService = true }, modifier = Modifier.weight(1f)) { Text("Add service") }
                     }
                     if (!showService) {
-                        Text("DOCUMENT DETAILS", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("DOCUMENT DETAILS", color = Color(0xFF70E1D1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("RC", "Insurance", "PUC").forEach { FilterChip(selected = docType == it, onClick = { docType = it }, label = { Text(it) }) } }
                         OutlinedTextField(reference, { reference = it }, label = { Text("Reference number (optional)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(expiry, { expiry = it }, label = { Text("Expiry date · YYYY-MM-DD") }, modifier = Modifier.fillMaxWidth())
@@ -438,7 +438,7 @@ fun NativeVehicleCareScreen() {
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text("Save document") }
                     } else {
-                        Text("SERVICE RECORD", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("SERVICE RECORD", color = Color(0xFF70E1D1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         OutlinedTextField(serviceDate, { serviceDate = it }, label = { Text("Service date · YYYY-MM-DD") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(odometer, { odometer = it.filter(Char::isDigit) }, label = { Text("Odometer (km)") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(details, { details = it }, label = { Text("Work performed") }, modifier = Modifier.fillMaxWidth())
@@ -457,10 +457,10 @@ fun NativeVehicleCareScreen() {
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text("Save service record") }
                     }
-                    if (error.isNotBlank()) Text(error, color = Mint, fontSize = 11.sp)
+                    if (error.isNotBlank()) Text(error, color = Color(0xFF70E1D1), fontSize = 11.sp)
                 }
-                CardBlock {
-                    Text("SERVICE HISTORY", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                NativeCareCard {
+                    Text("SERVICE HISTORY", color = Color(0xFF70E1D1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     services.forEach { item ->
                         Text((item.getString("date") ?: "") + " · " + (item.getString("details") ?: "Service"), color = Color.White, fontWeight = FontWeight.SemiBold)
                         Text((item.getLong("odometer") ?: 0L).toString() + " km", color = Color(0xFF9BAABD), fontSize = 11.sp)
@@ -480,5 +480,12 @@ private fun NativeCareMetric(label: String, value: String, panel: Color, lime: C
             Text(label, color = muted, fontSize = 9.sp)
             Text(value, color = lime, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         }
+    }
+}
+
+@Composable
+private fun NativeCareCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142235)), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
     }
 }
