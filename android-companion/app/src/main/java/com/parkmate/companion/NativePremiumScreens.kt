@@ -380,10 +380,12 @@ fun NativeVehicleCareScreen() {
                 val currentDocs = snap?.documents ?: emptyList()
                 docs = currentDocs
                 val vehicleName = vehicles.firstOrNull { it.id == selectedId }?.getString("registration") ?: "Your vehicle"
+                val activeReminderIds = currentDocs.map { "$selectedId:${it.id}" }.toSet()
+                VehicleCareReminderReceiver.reconcileVehicle(context, selectedId, activeReminderIds)
                 currentDocs.forEach { item ->
                     val type = item.getString("type") ?: "Vehicle document"
                     val date = item.getString("expiryDate") ?: return@forEach
-                    VehicleCareReminderReceiver.schedule(context, item.id, vehicleName, type, date)
+                    VehicleCareReminderReceiver.schedule(context, "$selectedId:${item.id}", vehicleName, type, date)
                 }
             }
             db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("serviceRecords").orderBy("date", com.google.firebase.firestore.Query.Direction.DESCENDING).addSnapshotListener { snap, _ -> services = snap?.documents ?: emptyList() }
