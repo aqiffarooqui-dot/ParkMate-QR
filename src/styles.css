@@ -539,3 +539,22 @@ body { overflow-y: auto; overscroll-behavior-y: contain; }
 .membership-badge { display:inline-flex; align-items:center; border:1px solid #c7f36b65; border-radius:999px; padding:8px 12px; background:#c7f36b18; color:#d9ff91; font-size:10px; font-weight:900; letter-spacing:.7px; white-space:nowrap; }
 .membership-pro .membership-badge { background:#c7f36b28; border-color:#c7f36b; }
 @media(max-width:760px) { .app-shell .form-panel { position:relative; top:auto; } .membership-highlight { align-items:flex-start; flex-direction:column; padding:17px; } .membership-actions { width:100%; justify-content:space-between; } }
+
+/* In-app notifications */
+.notification-center{margin:22px 0;padding:22px;border:1px solid #34485d;border-radius:22px;background:linear-gradient(145deg,#17283a,#101c2b)}
+.notification-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px}
+.notification-heading h2{margin:0;color:#fff;font:800 24px Manrope}
+.notification-heading p:not(.eyebrow){margin:6px 0 0;color:#9baabd;font-size:12px}
+.notification-heading>span{padding:7px 11px;border-radius:999px;background:#c7f36b18;color:#d9ff91;font-size:10px;font-weight:800}
+.notification-list{display:grid;gap:10px}
+.notification-item{display:flex;gap:13px;padding:15px;border:1px solid #ffffff14;border-radius:15px;background:#0c1725}
+.notification-type{flex:none;align-self:flex-start;padding:6px 8px;border-radius:8px;font-size:9px;font-weight:900;letter-spacing:.5px}
+.notification-type.admin{background:#ffb36b20;color:#ffd0a3}
+.notification-type.update{background:#70e1d120;color:#9ff1e6}
+.notification-copy{min-width:0}.notification-copy h3{margin:0 0 5px;color:#f2f6fa;font:700 14px Manrope}
+.notification-copy small,.notification-copy time{color:#8fa1b5;font-size:10px}
+.notification-copy p{margin:7px 0;color:#c0ccda;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.notification-empty{padding:24px;border:1px dashed #ffffff22;border-radius:15px;color:#dbe5ef}
+.notification-empty p{margin:6px 0 0;color:#91a1b4;font-size:12px}
+.admin-owner-details{flex-wrap:wrap}
+@media(max-width:560px){.notification-center{padding:16px}.notification-item{flex-direction:column;gap:8px}.notification-type{align-self:flex-start}}
