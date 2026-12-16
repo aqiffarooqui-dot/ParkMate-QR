@@ -292,16 +292,43 @@ class MainActivity : ComponentActivity() {
         if (activityResumed) return
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = getSystemService(NotificationManager::class.java)
-        val channelId = "parkmate_chat_messages_v2"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(channelId, "ParkMate chat messages", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "New messages from people contacting your vehicle through its QR code"
-            enableVibration(true)
-            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-        })
-        val intent = Intent(this, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP; putExtra("openChat", true); putExtra("chatToken", token); putExtra("chatThreadId", threadId) }
+        val channelId = "parkmate_chat_messages_v3"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(
+            NotificationChannel(channelId, "ParkMate message notifications", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Heads-up alerts for new messages sent from your vehicle QR page"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 250, 150, 250)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                )
+            }
+        )
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("openChat", true)
+            putExtra("chatToken", token)
+            putExtra("chatThreadId", threadId)
+        }
         val pending = PendingIntent.getActivity(this, threadId.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val body = "$registration · $message"
-        val notification = NotificationCompat.Builder(this, channelId).setSmallIcon(android.R.drawable.sym_action_chat).setContentTitle("New ParkMate message").setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body)).setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pending).apply { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)) }.build()
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.sym_action_chat)
+            .setContentTitle("New ParkMate message")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setVibrate(longArrayOf(0, 250, 150, 250))
+            .setTicker("New ParkMate message")
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(false)
+            .setContentIntent(pending)
+            .apply { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)) }
+            .build()
         manager.notify(threadId.hashCode(), notification)
     }
 
