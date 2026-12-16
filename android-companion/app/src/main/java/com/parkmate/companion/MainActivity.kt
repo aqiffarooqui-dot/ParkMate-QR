@@ -1466,12 +1466,19 @@ class MainActivity : ComponentActivity() {
             val oldToken = vehicle.getString("qrToken")
             val token = oldToken ?: UUID.randomUUID().toString().replace("-", "")
             busy = true
+            val registration = vehicle.getString("registration")?.trim()
+                ?.takeIf { it.isNotBlank() } ?: "Vehicle ${vehicle.id.take(6)}"
+            val vehicleType = vehicle.getString("type")?.takeIf {
+                it in listOf("Car", "Bike", "Scooter", "Other")
+            } ?: "Other"
+            val makeModel = vehicle.getString("makeModel")?.trim()
+                ?.takeIf { it.isNotBlank() } ?: vehicleType
             val publicData = hashMapOf<String, Any>(
                 "vehicleId" to vehicle.id,
-                "registration" to (vehicle.getString("registration") ?: ""),
-                "type" to (vehicle.getString("type") ?: "Car"),
-                "makeModel" to (vehicle.getString("makeModel") ?: ""),
-                "color" to (vehicle.getString("color") ?: ""),
+                "registration" to registration,
+                "type" to vehicleType,
+                "makeModel" to makeModel,
+                "color" to (vehicle.getString("color")?.trim() ?: ""),
                 "showPhone" to (vehicle.getBoolean("showPhone") ?: false),
                 "showCall" to (vehicle.getBoolean("showCall") ?: vehicle.getBoolean("shareContact") ?: false),
                 "showSms" to (vehicle.getBoolean("showSms") ?: vehicle.getBoolean("shareContact") ?: false),
