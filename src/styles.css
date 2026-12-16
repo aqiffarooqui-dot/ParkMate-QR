@@ -558,3 +558,7 @@ body { overflow-y: auto; overscroll-behavior-y: contain; }
 .notification-empty p{margin:6px 0 0;color:#91a1b4;font-size:12px}
 .admin-owner-details{flex-wrap:wrap}
 @media(max-width:560px){.notification-center{padding:16px}.notification-item{flex-direction:column;gap:8px}.notification-type{align-self:flex-start}}
+
+/* Header notification bell beside account profile */
+.app-shell .user-menu .notification-bell{width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:50%;font-size:23px;line-height:1;color:#dce8f3;background:#17283a;border:1px solid #ffffff20;position:relative}
+.app-shell .user-menu .notification-bell.active{color:#14200a;background:#c7f36b;border-color:#c7f36b}
