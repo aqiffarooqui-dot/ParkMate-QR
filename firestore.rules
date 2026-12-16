@@ -30,8 +30,8 @@ service cloud.firestore {
       let flags = featureConfig.get('flags', {});
       let overrides = userAccess.get('overrides', {});
       return flags.get(feature, false) == true
-        && overrides.get(feature, false) != false
-        && hasActivePlan(uid, allowedPlans);
+        && overrides.get(feature, true) != false
+        && (overrides.get(feature, false) == true || hasActivePlan(uid, allowedPlans));
     }
     function hasVehicleSecurityAccess(uid) { return featureEnabled(uid, 'vehicleSecurity', ['pro']); }
     function hasVehicleCareAccess(uid) { return featureEnabled(uid, 'vehicleCare', ['pro']); }
