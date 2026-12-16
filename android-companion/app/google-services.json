@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "620520050331",
+    "project_id": "parkmate-qr",
+    "storage_bucket": "parkmate-qr.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:620520050331:android:17b99592fddf028d8d803e",
+        "android_client_info": {
+          "package_name": "com.parkmate.companion"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "620520050331-21h0t0vu6krmljgb5q61q0ibhdfdl11l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByW1h_k80FHJ4Y8V64mmX4AR38D1UDHnE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "620520050331-21h0t0vu6krmljgb5q61q0ibhdfdl11l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
