@@ -32,6 +32,8 @@ import java.util.Date
 import java.util.Locale
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -92,6 +94,7 @@ import androidx.core.app.NotificationCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import android.print.PrintAttributes
@@ -206,6 +209,27 @@ class MainActivity : ComponentActivity() {
             }
         }
         printManager.print("ParkMate 3.5 x 3.5 inch sticker", adapter, attributes)
+    }
+
+    private fun schedulePremiumAlertReminder(token: String, reportId: String, registration: String, message: String, createdAt: Long, uid: String) {
+        val db = FirebaseFirestore.getInstance()
+        val tasks = listOf(
+            db.collection("subscriptions").document(uid).get(),
+            db.collection("appConfig").document("featureFlags").get(),
+            db.collection("userFeatureAccess").document(uid).get()
+        )
+        Tasks.whenAllSuccess<com.google.firebase.firestore.DocumentSnapshot>(tasks)
+            .addOnSuccessListener { docs ->
+                @Suppress("UNCHECKED_CAST")
+                val flags = docs[1].get("flags") as? Map<String, Any> ?: emptyMap()
+                @Suppress("UNCHECKED_CAST")
+                val overrides = docs[2].get("overrides") as? Map<String, Any> ?: emptyMap()
+                if (nativeHasPremiumFeature("emergencyAlerts", docs[0], flags, overrides)) {
+                    PremiumAlertReminderReceiver.schedule(this, token, reportId, registration, message, createdAt)
+                } else {
+                    PremiumAlertReminderReceiver.cancel(this, token, reportId)
+                }
+            }
     }
 
     private fun showForegroundUrgentAlert(registration: String, message: String, reportId: String) {
@@ -367,10 +391,11 @@ class MainActivity : ComponentActivity() {
                                         .forEach { change ->
                                             val reportId = change.document.id
                                             val reportMessage = change.document.getString("message") ?: "A visitor needs your immediate attention."
-                                            showForegroundUrgentAlert(
-                                                vehicle.getString("registration") ?: "Your vehicle",
-                                                reportMessage,
-                                                reportId
+                                            val registration = vehicle.getString("registration") ?: "Your vehicle"
+                                            showForegroundUrgentAlert(registration, reportMessage, reportId)
+                                            schedulePremiumAlertReminder(
+                                                token, reportId, registration, reportMessage,
+                                                change.document.getLong("createdAt") ?: System.currentTimeMillis(), uid
                                             )
                                         }
                                 }
@@ -507,6 +532,7 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
                         AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen() }
                         AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
+                        AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrAnalyticsScreen() }
                         AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeVehicleCareScreen() }
                         AnimatedVisibility(visible = tab == 8, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             signedInUser?.let { NativePremiumCenter(db, it, Ink, Panel, Lime, Muted) }
@@ -519,6 +545,7 @@ class MainActivity : ComponentActivity() {
                                 onPremium = { tab = 8 },
                                 onTrustedContacts = { tab = 12 },
                                 onVehicleCare = { tab = 14 },
+                                onAnalytics = { tab = 13 },
                                 onAutomation = { tab = 11 },
                                 onCheckUpdates = { launchActivity?.let { OTAUpdateManager.check(it, manual = true) } },
                                 onAdmin = { if (isAdmin) tab = 6 },
@@ -538,6 +565,9 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         AnimatedVisibility(visible = tab == 11, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAutomationSettingsScreen() }
+                        AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
+                        AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrAnalyticsScreen() }
+                         AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut()) { NativeVehicleCareScreen() }
                         AnimatedVisibility(visible = tab == 10, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             NativeThemeScreen(selectedTheme = selectedTheme, onSelect = { theme ->
                                 selectedTheme = theme
@@ -573,6 +603,7 @@ class MainActivity : ComponentActivity() {
         var showDevices by remember { mutableStateOf(false) }
         var monitoring by remember { mutableStateOf(context.getSharedPreferences("parkmate_monitor", Context.MODE_PRIVATE).getBoolean("monitoring", false)) }
         var status by remember { mutableStateOf("Choose a vehicle and your car's paired Bluetooth device.") }
+        var smartParkingEnabled by remember { mutableStateOf(false) }
         val permissions = remember {
             buildList {
                 if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
@@ -590,6 +621,32 @@ class MainActivity : ComponentActivity() {
                     status = if (devices.isEmpty()) "Pair your car Bluetooth in Android Settings first." else "Select your car Bluetooth device."
                 } catch (_: SecurityException) { status = "Bluetooth permission was denied." }
             } else status = "Allow Bluetooth, Location and Notifications permissions to continue."
+        }
+        DisposableEffect(user?.uid) {
+            val uid = user?.uid
+            if (uid == null) {
+                smartParkingEnabled = false
+                onDispose { }
+            } else {
+                var subscription: com.google.firebase.firestore.DocumentSnapshot? = null
+                var flags: Map<String, Any> = emptyMap()
+                var overrides: Map<String, Any> = emptyMap()
+                fun refreshAccess() {
+                    smartParkingEnabled = nativeHasPremiumFeature("smartParking", subscription, flags, overrides)
+                }
+                val subListener = db.collection("subscriptions").document(uid).addSnapshotListener { snap, _ -> subscription = snap; refreshAccess() }
+                val flagListener = db.collection("appConfig").document("featureFlags").addSnapshotListener { snap, _ ->
+                    @Suppress("UNCHECKED_CAST")
+                    flags = snap?.get("flags") as? Map<String, Any> ?: emptyMap()
+                    refreshAccess()
+                }
+                val overrideListener = db.collection("userFeatureAccess").document(uid).addSnapshotListener { snap, _ ->
+                    @Suppress("UNCHECKED_CAST")
+                    overrides = snap?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                    refreshAccess()
+                }
+                onDispose { subListener.remove(); flagListener.remove(); overrideListener.remove() }
+            }
         }
         LaunchedEffect(user?.uid) {
             val uid = user?.uid ?: return@LaunchedEffect
@@ -616,6 +673,12 @@ class MainActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SectionTitle("Automated parking setup", "Configure Bluetooth-based parking detection. When your car disconnects, ParkMate saves its parking location.")
+            if (!smartParkingEnabled) {
+                CardBlock {
+                    Text("Smart Parking · Basic / Plus / Pro", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Bluetooth auto-parking is a premium feature. Activate an eligible plan or ask the administrator to enable smartParking for your account.", color = Muted, fontSize = 12.sp)
+                }
+            }
             CardBlock {
                 Text("1 · Select your vehicle", color = Color.White, fontWeight = FontWeight.Bold)
                 ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { if (!monitoring) expanded = !expanded }) {
@@ -673,7 +736,7 @@ class MainActivity : ComponentActivity() {
                     Text(if (monitoring) "ACTIVE" else "READY", color = if (monitoring) Lime else Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
                 Button(
-                    enabled = !monitoring && selectedVehicle != null && selectedDevice != null && user != null,
+                    enabled = smartParkingEnabled && !monitoring && selectedVehicle != null && selectedDevice != null && user != null,
                     onClick = {
                         val intent = Intent(context, BluetoothMonitorService::class.java).apply {
                             putExtra(BluetoothMonitorService.EXTRA_UID, user!!.uid)
@@ -708,6 +771,121 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun NativeQrAnalyticsScreen() {
+        val auth = remember { FirebaseAuth.getInstance() }
+        val db = remember { FirebaseFirestore.getInstance() }
+        val uid = auth.currentUser?.uid
+        var allowed by remember { mutableStateOf(false) }
+        var entitlementLoaded by remember { mutableStateOf(false) }
+        var vehicles by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+        var eventCounts by remember { mutableStateOf<Map<String, Map<String, Int>>>(emptyMap()) }
+        var loadError by remember { mutableStateOf("") }
+        DisposableEffect(uid) {
+            if (uid.isNullOrBlank()) {
+                entitlementLoaded = true
+                onDispose { }
+            } else {
+                val listeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
+                val analyticsListeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
+                var subscription: com.google.firebase.firestore.DocumentSnapshot? = null
+                var flags: Map<String, Any> = emptyMap()
+                var overrides: Map<String, Any> = emptyMap()
+                var subscriptionLoaded = false
+                var flagsLoaded = false
+                var overridesLoaded = false
+                fun refreshAccess() {
+                    if (!subscriptionLoaded || !flagsLoaded || !overridesLoaded) return
+                    allowed = nativeHasPremiumFeature("qrAnalytics", subscription, flags, overrides)
+                    entitlementLoaded = true
+                }
+                listeners.add(db.collection("subscriptions").document(uid).addSnapshotListener { snap, error ->
+                    if (error != null) loadError = error.localizedMessage ?: "Could not load plan."
+                    subscription = snap
+                    subscriptionLoaded = true
+                    refreshAccess()
+                })
+                listeners.add(db.collection("appConfig").document("featureFlags").addSnapshotListener { snap, error ->
+                    if (error != null) loadError = error.localizedMessage ?: "Could not load feature settings."
+                    @Suppress("UNCHECKED_CAST")
+                    flags = snap?.get("flags") as? Map<String, Any> ?: emptyMap()
+                    flagsLoaded = true
+                    refreshAccess()
+                })
+                listeners.add(db.collection("userFeatureAccess").document(uid).addSnapshotListener { snap, error ->
+                    if (error != null) loadError = error.localizedMessage ?: "Could not load account access."
+                    @Suppress("UNCHECKED_CAST")
+                    overrides = snap?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                    overridesLoaded = true
+                    refreshAccess()
+                })
+                listeners.add(db.collection("users").document(uid).collection("vehicles").addSnapshotListener { snap, error ->
+                    if (error != null) { loadError = error.localizedMessage ?: "Could not load vehicles."; return@addSnapshotListener }
+                    analyticsListeners.forEach { it.remove() }
+                    analyticsListeners.clear()
+                    val docs = snap?.documents.orEmpty()
+                    vehicles = docs.mapNotNull { doc -> doc.getString("registration")?.let { doc.id to it } }
+                    val counts = mutableMapOf<String, Map<String, Int>>()
+                    docs.forEach { vehicle ->
+                        val token = vehicle.getString("qrToken") ?: return@forEach
+                        if (vehicle.getBoolean("qrDisabled") == true) return@forEach
+                        val since = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L
+                        val listener = db.collection("publicVehicles").document(token).collection("analytics")
+                            .whereGreaterThanOrEqualTo("createdAt", since)
+                            .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                            .limit(500)
+                            .addSnapshotListener { events, eventError ->
+                                if (eventError != null) { loadError = eventError.localizedMessage ?: "Could not load QR analytics."; return@addSnapshotListener }
+                                val grouped = mutableMapOf<String, Int>()
+                                events?.documents.orEmpty().forEach { event ->
+                                    val type = event.getString("eventType") ?: return@forEach
+                                    grouped[type] = (grouped[type] ?: 0) + 1
+                                }
+                                counts[vehicle.id] = grouped
+                                eventCounts = counts.toMap()
+                            }
+                        analyticsListeners.add(listener)
+                    }
+                })
+                onDispose {
+                    listeners.forEach { it.remove() }
+                    analyticsListeners.forEach { it.remove() }
+                }
+            }
+        }
+        Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Text("QR PERFORMANCE · LAST 30 DAYS", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
+            Text("QR Analytics", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Only page visits and contact-button clicks are counted. Visitor identity, phone numbers and location are not collected.", color = Muted, fontSize = 12.sp)
+            if (!entitlementLoaded) {
+                CardBlock { Text("Checking QR Analytics access…", color = Muted) }
+            } else if (!allowed) {
+                CardBlock {
+                    Text("QR Analytics · Pro", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Activate Pro or ask the administrator for an individual QR Analytics grant. Global feature controls still apply.", color = Muted, fontSize = 12.sp)
+                }
+            } else if (vehicles.isEmpty()) {
+                CardBlock { Text("Add a vehicle and generate its QR code to view analytics.", color = Muted) }
+            } else {
+                vehicles.forEach { vehicle ->
+                    val counts = eventCounts[vehicle.first].orEmpty()
+                    CardBlock {
+                        Text(vehicle.second, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("QR page visits", color = Muted, fontSize = 11.sp)
+                        Text((counts["page_view"] ?: 0).toString(), color = Lime, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Call  ${counts["call_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
+                            Text("SMS  ${counts["sms_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
+                            Text("WhatsApp  ${counts["whatsapp_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+            if (loadError.isNotBlank() && allowed) Text(loadError, color = Color(0xFFFFA5A5), fontSize = 12.sp)
+            Text("Counts include up to 500 events per vehicle in the last 30 days. Analytics may be unavailable if a QR is disabled.", color = Muted, fontSize = 10.sp)
+        }
+    }
+
+    @Composable
     private fun NativeSettingsHub(
         email: String,
         isAdmin: Boolean,
@@ -715,6 +893,7 @@ class MainActivity : ComponentActivity() {
         onPremium: () -> Unit,
         onTrustedContacts: () -> Unit,
         onVehicleCare: () -> Unit,
+        onAnalytics: () -> Unit,
         onAutomation: () -> Unit,
         onCheckUpdates: () -> Unit,
         onAdmin: () -> Unit,
@@ -1158,6 +1337,10 @@ class MainActivity : ComponentActivity() {
         var pendingDelete by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
         var confirmClearAll by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
+        var subscriptionDoc by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
+        var globalFeatureFlags by remember { mutableStateOf<Map<String, Any>?>(null) }
+        var userFeatureOverrides by remember { mutableStateOf<Map<String, Any>?>(null) }
+        val advancedAlertsEnabled = nativeHasPremiumFeature("emergencyAlerts", subscriptionDoc, globalFeatureFlags, userFeatureOverrides)
 
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
@@ -1172,7 +1355,19 @@ class MainActivity : ComponentActivity() {
                         if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
                         else vehicles = snapshot?.documents.orEmpty()
                     }
-                onDispose { listener.remove() }
+                val subscriptionListener = db.collection("subscriptions").document(current.uid)
+                    .addSnapshotListener { snapshot, _ -> subscriptionDoc = snapshot?.takeIf { it.exists() } }
+                val flagsListener = db.collection("appConfig").document("featureFlags")
+                    .addSnapshotListener { snapshot, _ ->
+                        @Suppress("UNCHECKED_CAST")
+                        globalFeatureFlags = snapshot?.get("flags") as? Map<String, Any> ?: emptyMap()
+                    }
+                val overridesListener = db.collection("userFeatureAccess").document(current.uid)
+                    .addSnapshotListener { snapshot, _ ->
+                        @Suppress("UNCHECKED_CAST")
+                        userFeatureOverrides = snapshot?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                    }
+                onDispose { listener.remove(); subscriptionListener.remove(); flagsListener.remove(); overridesListener.remove() }
             }
         }
         val qrKey = vehicles.mapNotNull { v -> v.getString("qrToken")?.takeIf { it.isNotBlank() && v.getBoolean("qrDisabled") != true }?.let { v.id + ":" + it } }.joinToString("|")
@@ -1256,6 +1451,29 @@ class MainActivity : ComponentActivity() {
                                     IconButton(onClick = { pendingDelete = report }, enabled = !busy) { Icon(Icons.Default.Delete, contentDescription = "Delete alert", tint = Color(0xFFFF9999)) }
                                 }
                                 Text(report.getString("message") ?: "", color = Color(0xFFEAF0F8), fontSize = 13.sp)
+                                val acknowledged = report.getBoolean("acknowledgedByOwner") == true
+                                if (urgent) {
+                                    Text(if (acknowledged) "Acknowledged" else "Awaiting acknowledgement", color = if (acknowledged) Mint else Color(0xFFFFB36B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    if (!acknowledged && advancedAlertsEnabled) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                busy = true
+                                                report.reference.update(mapOf("acknowledgedByOwner" to true, "acknowledgedAt" to System.currentTimeMillis()))
+                                                    .addOnSuccessListener {
+                                                        report.reference.parent.parent?.id?.let { token ->
+                                                            PremiumAlertReminderReceiver.cancel(context, token, report.id)
+                                                        }
+                                                        message = "Urgent alert acknowledged."
+                                                    }
+                                                    .addOnFailureListener { message = it.localizedMessage ?: "Could not acknowledge alert." }
+                                                    .addOnCompleteListener { busy = false }
+                                            },
+                                            enabled = !busy
+                                        ) { Text("Acknowledge alert") }
+                                    } else if (!acknowledged) {
+                                        Text("Advanced acknowledgement is included with Plus and Pro plans.", color = Muted, fontSize = 11.sp)
+                                    }
+                                }
                             }
                         }
                     }
@@ -1447,6 +1665,12 @@ class MainActivity : ComponentActivity() {
         var qrUrl by remember { mutableStateOf<String?>(null) }
         var busy by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf("") }
+        var subscriptionDoc by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
+        var globalFeatureFlags by remember { mutableStateOf<Map<String, Any>?>(null) }
+        var userFeatureOverrides by remember { mutableStateOf<Map<String, Any>?>(null) }
+        var premiumStickerStyle by remember { mutableStateOf("Ocean") }
+        val canUsePremiumQrStudio = nativeHasPremiumFeature("qrStudio", subscriptionDoc, globalFeatureFlags, userFeatureOverrides)
+        val effectiveStickerStyle = if (premiumStickerStyle == "Aurora" && canUsePremiumQrStudio) "Aurora" else "Ocean"
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
             auth.addAuthStateListener(listener)
@@ -1461,7 +1685,19 @@ class MainActivity : ComponentActivity() {
                         if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
                         else vehicles = snapshot?.documents.orEmpty()
                     }
-                onDispose { listener.remove() }
+                val subscriptionListener = db.collection("subscriptions").document(current.uid)
+                    .addSnapshotListener { snapshot, _ -> subscriptionDoc = snapshot?.takeIf { it.exists() } }
+                val flagsListener = db.collection("appConfig").document("featureFlags")
+                    .addSnapshotListener { snapshot, _ ->
+                        @Suppress("UNCHECKED_CAST")
+                        globalFeatureFlags = snapshot?.get("flags") as? Map<String, Any> ?: emptyMap()
+                    }
+                val overridesListener = db.collection("userFeatureAccess").document(current.uid)
+                    .addSnapshotListener { snapshot, _ ->
+                        @Suppress("UNCHECKED_CAST")
+                        userFeatureOverrides = snapshot?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                    }
+                onDispose { listener.remove(); subscriptionListener.remove(); flagsListener.remove(); overridesListener.remove() }
             }
         }
         fun disableQr(vehicle: com.google.firebase.firestore.DocumentSnapshot) {
@@ -1530,7 +1766,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val stickerBitmap = remember(bitmap, selectedId, vehicles) {
+        val stickerBitmap = remember(bitmap, selectedId, vehicles, effectiveStickerStyle) {
             bitmap?.let { qr ->
                 runCatching {
                     // Premium 3.5-inch square windshield decal, matching the web sticker palette.
@@ -1541,7 +1777,11 @@ class MainActivity : ComponentActivity() {
                     val backgroundPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         shader = android.graphics.LinearGradient(
                             0f, 0f, 1000f, 1000f,
-                            intArrayOf(
+                            if (effectiveStickerStyle == "Aurora") intArrayOf(
+                                android.graphics.Color.rgb(28, 28, 64),
+                                android.graphics.Color.rgb(66, 42, 112),
+                                android.graphics.Color.rgb(18, 75, 91)
+                            ) else intArrayOf(
                                 android.graphics.Color.rgb(16, 42, 67),
                                 android.graphics.Color.rgb(23, 76, 101),
                                 android.graphics.Color.rgb(29, 53, 87)
@@ -1556,9 +1796,9 @@ class MainActivity : ComponentActivity() {
                         shader = android.graphics.LinearGradient(
                             8f, 0f, 992f, 0f,
                             intArrayOf(
-                                android.graphics.Color.rgb(255, 184, 107),
-                                android.graphics.Color.rgb(255, 127, 107),
-                                android.graphics.Color.rgb(112, 225, 209)
+                                if (effectiveStickerStyle == "Aurora") android.graphics.Color.rgb(170, 139, 255) else android.graphics.Color.rgb(255, 184, 107),
+                                if (effectiveStickerStyle == "Aurora") android.graphics.Color.rgb(100, 218, 255) else android.graphics.Color.rgb(255, 127, 107),
+                                if (effectiveStickerStyle == "Aurora") android.graphics.Color.rgb(112, 245, 204) else android.graphics.Color.rgb(112, 225, 209)
                             ),
                             null,
                             android.graphics.Shader.TileMode.CLAMP
@@ -1567,7 +1807,7 @@ class MainActivity : ComponentActivity() {
                     canvas.drawRoundRect(8f, 8f, 992f, 24f, 8f, 8f, accent)
 
                     val white = android.graphics.Color.rgb(247, 251, 255)
-                    val mint = android.graphics.Color.rgb(112, 225, 209)
+                    val mint = if (effectiveStickerStyle == "Aurora") android.graphics.Color.rgb(112, 245, 204) else android.graphics.Color.rgb(112, 225, 209)
                     val muted = android.graphics.Color.rgb(197, 216, 229)
                     val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         color = white
@@ -1577,7 +1817,8 @@ class MainActivity : ComponentActivity() {
                     val markPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         shader = android.graphics.LinearGradient(
                             54f, 55f, 126f, 130f,
-                            intArrayOf(android.graphics.Color.rgb(255, 207, 138), android.graphics.Color.rgb(255, 144, 111)),
+                            if (effectiveStickerStyle == "Aurora") intArrayOf(android.graphics.Color.rgb(170, 139, 255), android.graphics.Color.rgb(100, 218, 255))
+                            else intArrayOf(android.graphics.Color.rgb(255, 207, 138), android.graphics.Color.rgb(255, 144, 111)),
                             null,
                             android.graphics.Shader.TileMode.CLAMP
                         )
@@ -1694,6 +1935,22 @@ class MainActivity : ComponentActivity() {
                     if (selected != null && bitmap != null && stickerBitmap != null) item {
                         CardBlock {
                             SectionTitle("Printable QR sticker", selected.getString("registration") ?: "Vehicle QR")
+                            Text("STICKER STYLE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { premiumStickerStyle = "Ocean" }, modifier = Modifier.weight(1f)) {
+                                    Text(if (effectiveStickerStyle == "Ocean") "✓ Ocean · Free" else "Ocean · Free")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        if (canUsePremiumQrStudio) premiumStickerStyle = "Aurora"
+                                        else message = "Aurora sticker style is included with Basic, Plus and Pro plans."
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = canUsePremiumQrStudio
+                                ) {
+                                    Text(if (effectiveStickerStyle == "Aurora") "✓ Aurora · Premium" else "Aurora · Premium")
+                                }
+                            }
                             Image(bitmap = stickerBitmap.asImageBitmap(), contentDescription = "Printable ParkMate vehicle QR sticker", modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Color.White))
                             Button(onClick = { saveOrShareSticker(false) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
                                 Text("Save printable sticker to Gallery")
@@ -2585,6 +2842,8 @@ class MainActivity : ComponentActivity() {
         var isSignUp by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf("") }
+        val loginHandler = remember { Handler(Looper.getMainLooper()) }
+        var loginTimeout by remember { mutableStateOf<Runnable?>(null) }
         Box(
             modifier = Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color(0xFF172B40), Ink, Ink))
@@ -2632,11 +2891,28 @@ class MainActivity : ComponentActivity() {
                         error = ""
                         val task = if (isSignUp) auth.createUserWithEmailAndPassword(email.trim(), password)
                             else auth.signInWithEmailAndPassword(email.trim(), password)
-                        task.addOnSuccessListener { busy = false }
-                            .addOnFailureListener {
-                                error = it.localizedMessage ?: "Could not sign in. Please try again."
+                        loginTimeout?.let { loginHandler.removeCallbacks(it) }
+                        val timeout = Runnable {
+                            if (busy) {
                                 busy = false
+                                error = "Firebase sign-in is taking too long. Check your internet connection and try again. If this repeats, share this message with support."
                             }
+                        }
+                        loginTimeout = timeout
+                        loginHandler.postDelayed(timeout, 25_000L)
+                        task.addOnCompleteListener { completed ->
+                            loginHandler.removeCallbacks(timeout)
+                            busy = false
+                            if (completed.isSuccessful) {
+                                error = ""
+                            } else {
+                                val cause = completed.exception
+                                val detail = cause?.localizedMessage ?: "Unknown Firebase error"
+                                val code = (cause as? com.google.firebase.FirebaseException)?.message
+                                error = "Sign-in failed: $detail"
+                                if (!code.isNullOrBlank() && code != detail) error += " ($code)"
+                            }
+                        }
                     },
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
