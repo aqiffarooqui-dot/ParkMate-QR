@@ -244,3 +244,14 @@ export async function submitHighLevelAlert(token: string) {
     createdAt: Date.now(),
   })
 }
+
+export type QrAnalyticsEvent = { id: string; eventType: 'page_view' | 'call_click' | 'sms_click' | 'whatsapp_click'; createdAt: number }
+const qrAnalyticsCollection = (token: string) => collection(db, 'publicVehicles', token, 'analytics')
+export async function trackQrAnalytics(token: string, eventType: QrAnalyticsEvent['eventType']) {
+  try { await addDoc(qrAnalyticsCollection(token), { eventType, createdAt: Date.now() }) } catch { /* Analytics must never block visitor actions. */ }
+}
+export function subscribeQrAnalytics(token: string, callback: (events: QrAnalyticsEvent[]) => void, onError: (error: Error) => void) {
+  const since = Date.now() - 30 * 24 * 60 * 60 * 1000
+  const recentEvents = query(qrAnalyticsCollection(token), where('createdAt', '>=', since), orderBy('createdAt', 'desc'), limit(500))
+  return onSnapshot(recentEvents, snapshot => callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as QrAnalyticsEvent)), onError)
+}
