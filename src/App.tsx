@@ -4,12 +4,14 @@ import { QRCodeCanvas } from 'qrcode.react'
 import './sticker.css'
 import { auth, db } from './firebase'
 import { doc, getDoc } from 'firebase/firestore'
-import { syncUserProfile, subscribeMyPremium, type Subscription } from './premiumService'
+import { syncUserProfile, subscribeMyPremium, subscribeFeatureFlags, type FeatureFlags, type Subscription } from './premiumService'
+import { getPlanVehicleLimit, hasPremiumFeature, subscribeUserFeatureOverrides, type UserFeatureOverrides } from './premiumAccess'
+import VehicleCare from './VehicleCare'
 import AdminPanel from './AdminPanel'
 import ChatInbox from './ChatInbox'
 import NotificationCenter from './NotificationCenter'
 import PremiumCenter from './PremiumCenter'
-import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
+import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeQrAnalytics, subscribeReports, subscribeVehicles, updateVehicleContactSettings, type QrAnalyticsEvent } from './vehicleService'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const ADMIN_UID = 'TNgeP3B7iJf3NevBAGVBXyy8igg1'
@@ -21,6 +23,9 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [subscription, setSubscription] = useState<Subscription | null>(null)
+  const [featureFlags, setFeatureFlags] = useState<FeatureFlags | null>(null)
+  const [featureOverrides, setFeatureOverrides] = useState<UserFeatureOverrides>({})
+  const [qrAnalytics, setQrAnalytics] = useState<Record<string, QrAnalyticsEvent[]>>({})
   const [adminChecked, setAdminChecked] = useState(false)
   const [showAdmin, setShowAdmin] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -52,7 +57,9 @@ export default function App() {
 
   useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true) }), [])
   useEffect(() => { if (user) syncUserProfile(user.uid, user.email || '', user.displayName || '').catch(e => setError(e instanceof Error ? e.message : 'Could not sync account profile.')) }, [user])
-  useEffect(() => { if (!user) { setSubscription(null); return } return subscribeMyPremium(user.uid, setSubscription, e => setError(e.message)) }, [user])
+  useEffect(() => { if (!user) { setSubscription(null); setFeatureOverrides({}); return } return subscribeMyPremium(user.uid, setSubscription, e => setError(e.message)) }, [user])
+  useEffect(() => subscribeFeatureFlags(setFeatureFlags, e => setError(e.message)), [])
+  useEffect(() => { if (!user) { setFeatureOverrides({}); return } return subscribeUserFeatureOverrides(user.uid, setFeatureOverrides, e => setError(e.message)) }, [user])
   useEffect(() => {
     let active = true
     setIsAdmin(false)
@@ -103,6 +110,11 @@ export default function App() {
     const stops = vehicles.map(v => subscribeParkingHistory(user.uid, v.id, items => setParkingHistory(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
     return () => stops.forEach(stop => stop())
   }, [user, vehicles])
+  useEffect(() => {
+    if (!user || !hasPremiumFeature('qrAnalytics', subscription, featureFlags, featureOverrides)) { setQrAnalytics({}); return }
+    const stops = vehicles.filter(v => v.qrToken && !v.qrDisabled).map(v => subscribeQrAnalytics(v.qrToken!, items => setQrAnalytics(old => ({ ...old, [v.id]: items })), e => setError(e.message)))
+    return () => stops.forEach(stop => stop())
+  }, [user, vehicles, subscription, featureFlags, featureOverrides])
 
   async function resetPassword() {
     setError(''); setNotice('')
@@ -129,9 +141,8 @@ export default function App() {
     try {
       const clean = { ...form, shareContact: !!(form.showCall || form.showSms || form.showWhatsApp), registration: form.registration.trim().toUpperCase(), makeModel: form.makeModel.trim(), displayName: form.displayName.trim() }
       if (!clean.registration || !clean.makeModel) throw new Error('Registration number and make/model are required.')
-      const premiumActive = !!subscription?.active && (subscription.expiresAt ?? 0) > Date.now()
-      const vehicleLimit = !premiumActive ? 1 : subscription?.plan === 'pro' ? 10 : subscription?.plan === 'plus' ? 3 : 1
-      if (!editing && vehicles.length >= vehicleLimit) throw new Error(premiumActive ? 'Your current plan vehicle limit has been reached.' : 'Free plan allows 1 vehicle. Upgrade to Plus or Pro to add more vehicles.')
+      const vehicleLimit = getPlanVehicleLimit(subscription, featureFlags, featureOverrides)
+      if (!editing && vehicles.length >= vehicleLimit) throw new Error(hasPremiumFeature('multipleVehicles', subscription, featureFlags, featureOverrides) ? 'Your current plan vehicle limit has been reached.' : 'Your current plan allows 1 vehicle. Upgrade to Plus or Pro to add more vehicles.')
       if (editing) await editVehicle(user.uid, editing, clean)
       else await addVehicle(user.uid, clean)
       setForm(empty); setEditing(null); setShowVehicleForm(false); setNotice(editing ? 'Vehicle updated.' : 'Vehicle added.')
@@ -426,6 +437,9 @@ export default function App() {
         <div className="poster-scan"><b>SCAN FOR PARKING HELP</b><span>Contact the vehicle owner</span></div>
         <div className="poster-footer"><span>PRIVATE BY DESIGN</span><span>PARKMATE QR</span></div>
       </div><p className="muted qr-hint">Compact 3.5 × 3.5 inch square decal — similar to a windshield PUC sticker. Print on adhesive sticker paper at 100% scale.</p><div className="qr-modal-actions"><button onClick={printSticker}>Print sticker</button><button className="secondary" onClick={sharePoster}>Share sticker</button><button className="secondary" onClick={downloadPoster}>Download sticker</button></div><button className="qr-link-copy" onClick={() => { navigator.clipboard.writeText(qrUrl).then(() => setNotice('QR page link copied.')); }}>Copy QR page link</button><p className="privacy-foot">Only public vehicle details appear on this sticker. Private notes and parking history are never printed.</p></section></div>}
+    <section className="qr-analytics-panel"><div className="dashboard-section-title"><div><p className="eyebrow">QR PERFORMANCE · LAST 30 DAYS</p><h2>QR Analytics</h2></div><span>{hasPremiumFeature('qrAnalytics', subscription, featureFlags, featureOverrides) ? 'PREMIUM' : 'LOCKED'}</span></div>{hasPremiumFeature('qrAnalytics', subscription, featureFlags, featureOverrides) ? (() => { const events = selectedVehicle ? (qrAnalytics[selectedVehicle.id] ?? []) : []; const count = (type: QrAnalyticsEvent['eventType']) => events.filter(event => event.eventType === type).length; return <div className="dashboard-stats"><article className="stat-card"><span className="stat-icon">⌗</span><div><small>QR PAGE VISITS</small><strong>{count('page_view')}</strong></div><span className="stat-caption">Last 30 days</span></article><article className="stat-card"><span className="stat-icon">☎</span><div><small>CALL CLICKS</small><strong>{count('call_click')}</strong></div></article><article className="stat-card"><span className="stat-icon">✉</span><div><small>SMS CLICKS</small><strong>{count('sms_click')}</strong></div></article><article className="stat-card"><span className="stat-icon">◉</span><div><small>WHATSAPP CLICKS</small><strong>{count('whatsapp_click')}</strong></div></article></div> })() : <p className="muted">QR Analytics is included with an active Pro subscription. Visitor identity and phone details are not collected.</p>}</section>
+    {selectedVehicle && hasPremiumFeature('vehicleCare', subscription, featureFlags, featureOverrides) && <VehicleCare uid={user.uid} vehicle={selectedVehicle} />}
+    {selectedVehicle && !hasPremiumFeature('vehicleCare', subscription, featureFlags, featureOverrides) && <section className="care-locked"><p className="eyebrow">PRO FEATURE</p><h2>Vehicle Care & Reminders</h2><p>Track RC, Insurance, PUC expiry dates and service history in one private dashboard.</p><span>Included with Pro · ₹30 / month</span></section>}
     <nav className="dashboard-nav" aria-label="Main navigation"><button className={!showSettings && !showNotifications ? "active" : ""} onClick={() => { setShowSettings(false); setShowNotifications(false) }}>⌂ <span>Home</span></button><button onClick={() => { setShowSettings(false); setShowNotifications(false); document.querySelector(".vehicle-section")?.scrollIntoView({behavior:"smooth"}) }}>🚘 <span>Vehicle</span></button><button className={showNotifications ? "active" : ""} onClick={() => { setShowSettings(false); setShowNotifications(value => !value) }}>♢ <span>Notifications</span></button><button className={showSettings ? "active" : ""} onClick={() => { setShowNotifications(false); setShowSettings(true) }}>⚙ <span>Settings</span></button></nav>
     <footer>ParkMate QR <span>Phase 3 · Private parking locations</span></footer>
   </main>

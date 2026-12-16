@@ -66,3 +66,32 @@ export async function syncUserProfile(uid: string, email: string, displayName?: 
   if (snap.exists()) await updateDoc(ref, { email, displayName: displayName || '', updatedAt: now })
   else await setDoc(ref, { uid, email, displayName: displayName || '', createdAt: now, updatedAt: now })
 }
+
+
+export type PremiumFeatureKey =
+  | 'smartParking' | 'emergencyAlerts' | 'qrStudio' | 'multipleVehicles'
+  | 'vehicleCare' | 'vehicleSecurity' | 'qrAnalytics' | 'personalization'
+export type FeatureFlags = Record<PremiumFeatureKey, boolean>
+export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
+  smartParking: true, emergencyAlerts: true, qrStudio: true, multipleVehicles: true,
+  vehicleCare: true, vehicleSecurity: true, qrAnalytics: true, personalization: true,
+}
+export const PREMIUM_FEATURES: Array<{ key: PremiumFeatureKey; name: string; description: string; phase: string }> = [
+  { key: 'smartParking', name: 'Smart Parking Intelligence', description: 'Bluetooth parking capture, saved locations and parking insights.', phase: 'Smart Parking' },
+  { key: 'emergencyAlerts', name: 'Advanced Emergency Alerts', description: 'High-priority visitor alerts, urgent notifications and alert escalation.', phase: 'Safety' },
+  { key: 'qrStudio', name: 'Premium QR Studio', description: 'Custom QR layouts, printable stickers and enhanced QR presentation.', phase: 'QR Experience' },
+  { key: 'multipleVehicles', name: 'Multiple Vehicle Management', description: 'Plan-based vehicle limits and expanded garage management.', phase: 'Garage' },
+  { key: 'vehicleCare', name: 'Vehicle Care & Reminders', description: 'Insurance, PUC, service and document expiry reminders.', phase: 'Vehicle Care' },
+  { key: 'vehicleSecurity', name: 'Vehicle Security Tools', description: 'Trusted contacts, incident timeline and suspicious activity tools.', phase: 'Safety' },
+  { key: 'qrAnalytics', name: 'QR Scan Analytics', description: 'Scan trends and visitor action statistics with privacy safeguards.', phase: 'Insights' },
+  { key: 'personalization', name: 'Premium Personalization', description: 'Premium themes, notification preferences and app appearance options.', phase: 'Personalization' },
+]
+export function subscribeFeatureFlags(callback: (flags: FeatureFlags) => void, onError: (error: Error) => void) {
+  return onSnapshot(doc(db, 'appConfig', 'featureFlags'), snapshot => {
+    const saved = snapshot.exists() ? snapshot.data().flags as Partial<FeatureFlags> | undefined : undefined
+    callback({ ...DEFAULT_FEATURE_FLAGS, ...(saved || {}) })
+  }, onError)
+}
+export async function saveFeatureFlags(flags: FeatureFlags) {
+  await setDoc(doc(db, 'appConfig', 'featureFlags'), { flags, updatedAt: Date.now() }, { merge: true })
+}

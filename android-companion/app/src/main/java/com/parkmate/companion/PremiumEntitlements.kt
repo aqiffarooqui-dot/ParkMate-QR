@@ -1,0 +1,37 @@
+package com.parkmate.companion
+
+import com.google.firebase.firestore.DocumentSnapshot
+
+internal fun nativeHasPremiumFeature(
+    feature: String,
+    subscription: DocumentSnapshot?,
+    globalFlags: Map<String, Any>?,
+    overrides: Map<String, Any>?
+): Boolean {
+    // Remote flags are kill switches only. Per-user overrides may deny access, never grant it.
+    if (globalFlags?.get(feature) == false) return false
+    if (overrides?.get(feature) == false) return false
+    val active = subscription?.getBoolean("active") == true &&
+        (subscription?.getLong("expiresAt") ?: 0L) > System.currentTimeMillis()
+    if (!active) return false
+    val plan = subscription?.getString("plan") ?: "free"
+    val features = when (plan) {
+        "basic" -> setOf("smartParking", "qrStudio")
+        "plus" -> setOf("smartParking", "emergencyAlerts", "qrStudio", "multipleVehicles")
+        "pro" -> setOf("smartParking", "emergencyAlerts", "qrStudio", "multipleVehicles", "vehicleCare", "vehicleSecurity", "qrAnalytics", "personalization")
+        else -> emptySet()
+    }
+    return feature in features
+}
+
+internal fun nativeVehicleLimit(
+    subscription: DocumentSnapshot?,
+    globalFlags: Map<String, Any>?,
+    overrides: Map<String, Any>?
+): Int {
+    if (!nativeHasPremiumFeature("multipleVehicles", subscription, globalFlags, overrides)) return 1
+    return when (subscription?.getString("plan")) {
+        "pro" -> 10
+        else -> 3
+    }
+}

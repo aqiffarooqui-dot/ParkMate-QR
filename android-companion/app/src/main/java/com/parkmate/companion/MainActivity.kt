@@ -506,6 +506,8 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
                         AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
                         AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen() }
+                        AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
+                        AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeVehicleCareScreen() }
                         AnimatedVisibility(visible = tab == 8, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             signedInUser?.let { NativePremiumCenter(db, it, Ink, Panel, Lime, Muted) }
                         }
@@ -515,6 +517,8 @@ class MainActivity : ComponentActivity() {
                                 isAdmin = isAdmin,
                                 onAppearance = { tab = 10 },
                                 onPremium = { tab = 8 },
+                                onTrustedContacts = { tab = 12 },
+                                onVehicleCare = { tab = 14 },
                                 onAutomation = { tab = 11 },
                                 onCheckUpdates = { launchActivity?.let { OTAUpdateManager.check(it, manual = true) } },
                                 onAdmin = { if (isAdmin) tab = 6 },
@@ -709,6 +713,8 @@ class MainActivity : ComponentActivity() {
         isAdmin: Boolean,
         onAppearance: () -> Unit,
         onPremium: () -> Unit,
+        onTrustedContacts: () -> Unit,
+        onVehicleCare: () -> Unit,
         onAutomation: () -> Unit,
         onCheckUpdates: () -> Unit,
         onAdmin: () -> Unit,
@@ -789,6 +795,20 @@ class MainActivity : ComponentActivity() {
                 Text("Configure your vehicle, paired car Bluetooth and automatic parking monitor.", color = Muted, fontSize = 12.sp)
                 Button(onClick = onAutomation, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
                     Icon(Icons.Default.Bluetooth, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Automated parking setup")
+                }
+            }
+            CardBlock {
+                Text("Trusted contacts & vehicle security", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Keep private emergency contacts ready and prepare an SOS message with your current location.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onTrustedContacts, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
+                    Icon(Icons.Default.Security, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Trusted contacts")
+                }
+            }
+            CardBlock {
+                Text("Vehicle Care & Reminders", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Track RC, insurance, PUC expiry dates and vehicle service history.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onVehicleCare, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
+                    Icon(Icons.Default.DirectionsCar, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Open Vehicle Care")
                 }
             }
             CardBlock {
@@ -1718,6 +1738,9 @@ class MainActivity : ComponentActivity() {
         val context = LocalContext.current
         var user by remember { mutableStateOf(auth.currentUser) }
         var vehicles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var subscriptionDoc by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
+        var globalFeatureFlags by remember { mutableStateOf<Map<String, Any>?>(null) }
+        var userFeatureOverrides by remember { mutableStateOf<Map<String, Any>?>(null) }
         var registration by remember { mutableStateOf("") }
         var makeModel by remember { mutableStateOf("") }
         var displayName by remember { mutableStateOf("") }
@@ -1798,7 +1821,16 @@ class MainActivity : ComponentActivity() {
                         if (error != null) message = error.localizedMessage ?: "Could not load vehicles."
                         else vehicles = snapshot?.documents.orEmpty()
                     }
-                onDispose { registrationListener.remove() }
+                val subscriptionListener = db.collection("subscriptions").document(current.uid).addSnapshotListener { snapshot, _ -> subscriptionDoc = snapshot?.takeIf { it.exists() } }
+                val flagsListener = db.collection("appConfig").document("featureFlags").addSnapshotListener { snapshot, _ ->
+                    @Suppress("UNCHECKED_CAST")
+                    globalFeatureFlags = snapshot?.get("flags") as? Map<String, Any> ?: emptyMap()
+                }
+                val overridesListener = db.collection("userFeatureAccess").document(current.uid).addSnapshotListener { snapshot, _ ->
+                    @Suppress("UNCHECKED_CAST")
+                    userFeatureOverrides = snapshot?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                }
+                onDispose { registrationListener.remove(); subscriptionListener.remove(); flagsListener.remove(); overridesListener.remove() }
             }
         }
 
@@ -1839,10 +1871,15 @@ class MainActivity : ComponentActivity() {
                         Text("Parking History")
                     }
                 }
-                Button(onClick = { resetForm(); showForm = true }, modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                val allowedVehicleCount = nativeVehicleLimit(subscriptionDoc, globalFeatureFlags, userFeatureOverrides)
+                val canAddVehicle = vehicles.size < allowedVehicleCount
+                Button(onClick = {
+                    if (!canAddVehicle) message = if (allowedVehicleCount == 1) "Your current plan allows 1 vehicle. Upgrade to Plus or Pro to add more." else "Your vehicle limit has been reached."
+                    else { resetForm(); showForm = true }
+                }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
                     Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Add vehicle", fontWeight = FontWeight.Bold)
                 }
+                Text("${vehicles.size} / ${allowedVehicleCount} vehicle slots used", color = Muted, fontSize = 11.sp)
                 if (showForm) {
                     CardBlock {
                         SectionTitle(if (editingId == null) "Add a vehicle" else "Edit vehicle", "Details are saved securely to your ParkMate account.")
@@ -1880,6 +1917,8 @@ class MainActivity : ComponentActivity() {
                         Button(onClick = {
                             val current = user ?: return@Button
                             if (registration.isBlank() || makeModel.isBlank()) { message = "Registration number and make/model are required."; return@Button }
+                            val currentLimit = nativeVehicleLimit(subscriptionDoc, globalFeatureFlags, userFeatureOverrides)
+                            if (editingId == null && vehicles.size >= currentLimit) { message = "Your current plan allows ${currentLimit} vehicle(s). Upgrade your plan to add more."; return@Button }
                             busy = true
                             val data = hashMapOf<String, Any>(
                                 "registration" to registration.trim().uppercase(), "type" to type,
