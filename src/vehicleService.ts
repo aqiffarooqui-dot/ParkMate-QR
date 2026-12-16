@@ -1,4 +1,4 @@
-import { addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
@@ -14,10 +14,11 @@ export type AbuseReport = {
   createdAt: number
   status?: 'reviewed' | 'dismissed'
   reviewedAt?: number
-  owner?: { uid: string; email: string; displayName: string; registration: string; makeModel: string }
+  owner?: { uid: string; email: string; displayName: string; registration: string; makeModel: string; type: string; color: string }
+  ownerLookupError?: string
 }
 
-function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
+function publicVehicleData(vehicle: Vehicle, vehicleId: string, ownerUid: string) {
   const showPhone = vehicle.showPhone ?? false
   const showCall = vehicle.showCall ?? vehicle.shareContact ?? false
   const showSms = vehicle.showSms ?? vehicle.shareContact ?? false
@@ -25,6 +26,7 @@ function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
   const hasContactAction = showPhone || showCall || showSms || showWhatsApp
   return {
     vehicleId,
+    ownerUid,
     registration: vehicle.registration,
     type: vehicle.type,
     makeModel: vehicle.makeModel,
@@ -58,7 +60,7 @@ export async function editVehicle(uid: string, id: string, input: VehicleInput) 
   if (saved.exists()) {
     const vehicle = { id, ...saved.data() } as Vehicle
     if (vehicle.qrToken && !vehicle.qrDisabled) {
-      await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
+      await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id, uid))
     }
   }
 }
@@ -71,7 +73,7 @@ export async function updateVehicleContactSettings(uid: string, id: string, sett
   if (!saved.exists()) throw new Error('Vehicle was not found.')
   const vehicle = { id, ...saved.data() } as Vehicle
   if (vehicle.qrToken && !vehicle.qrDisabled) {
-    await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
+    await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id, uid))
   }
 }
 
@@ -85,7 +87,7 @@ export async function removeVehicle(uid: string, id: string, qrToken?: string) {
 export async function createVehicleQR(uid: string, vehicle: Vehicle) {
   const token = vehicle.qrToken || crypto.randomUUID().replace(/-/g, '')
   await updateDoc(doc(db, 'users', uid, 'vehicles', vehicle.id), { qrToken: token, qrDisabled: false, updatedAt: Date.now() })
-  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id))
+  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id, uid))
   return token
 }
 
@@ -99,7 +101,7 @@ export async function regenerateVehicleQR(uid: string, vehicle: Vehicle) {
   const token = crypto.randomUUID().replace(/-/g, '')
   if (vehicle.qrToken && !vehicle.qrDisabled) await deleteDoc(publicVehicleDoc(vehicle.qrToken))
   await updateDoc(doc(db, 'users', uid, 'vehicles', vehicle.id), { qrToken: token, qrDisabled: false, updatedAt: Date.now() })
-  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id))
+  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id, uid))
   return token
 }
 
@@ -131,26 +133,63 @@ export async function submitAbuseReport(token: string, reason: string, details: 
 export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<AbuseReport[]> {
   return Promise.all(reports.map(async report => {
     try {
-      const matches = await getDocs(query(collectionGroup(db, 'vehicles'), where('qrToken', '==', report.token), limit(1)))
-      if (matches.empty) return report
-      const vehicleDoc = matches.docs[0]
-      const uid = vehicleDoc.ref.parent.parent?.id
-      if (!uid) return report
-      const vehicle = vehicleDoc.data()
-      const profileSnapshot = await getDoc(doc(db, 'userProfiles', uid))
-      const profile = profileSnapshot.exists() ? profileSnapshot.data() : {}
+      // Start from the exact QR token. Errors are surfaced to the admin instead of hidden.
+      const publicSnapshot = await getDoc(publicVehicleDoc(report.token))
+      if (!publicSnapshot.exists()) return { ...report, ownerLookupError: 'QR vehicle record not found. It may have been disabled or removed.' }
+      const publicVehicle = publicSnapshot.data()
+      const vehicleId = typeof publicVehicle.vehicleId === 'string' ? publicVehicle.vehicleId : ''
+      if (!vehicleId) return { ...report, ownerLookupError: 'QR record is missing its vehicle reference.' }
+
+      let resolved: { uid: string; email: string; displayName: string; vehicle: Record<string, unknown> } | null = null
+      const knownUid = typeof publicVehicle.ownerUid === 'string' ? publicVehicle.ownerUid : ''
+      if (knownUid) {
+        const [vehicleSnapshot, profileSnapshot] = await Promise.all([
+          getDoc(doc(db, 'users', knownUid, 'vehicles', vehicleId)),
+          getDoc(doc(db, 'userProfiles', knownUid)),
+        ])
+        if (vehicleSnapshot.exists() && vehicleSnapshot.data().qrToken === report.token) {
+          const profile = profileSnapshot.exists() ? profileSnapshot.data() : {}
+          resolved = {
+            uid: knownUid,
+            email: typeof profile.email === 'string' ? profile.email : 'Email unavailable',
+            displayName: typeof profile.displayName === 'string' && profile.displayName.trim() ? profile.displayName : 'Name not provided',
+            vehicle: vehicleSnapshot.data(),
+          }
+        }
+      } else {
+        // Backward compatibility for QR codes created before ownerUid was stored.
+        const profiles = await getDocs(query(collection(db, 'userProfiles'), limit(500)))
+        for (const profileSnapshot of profiles.docs) {
+          const profile = profileSnapshot.data()
+          const uid = typeof profile.uid === 'string' ? profile.uid : profileSnapshot.id
+          const vehicleSnapshot = await getDoc(doc(db, 'users', uid, 'vehicles', vehicleId))
+          if (vehicleSnapshot.exists() && vehicleSnapshot.data().qrToken === report.token) {
+            resolved = {
+              uid,
+              email: typeof profile.email === 'string' ? profile.email : 'Email unavailable',
+              displayName: typeof profile.displayName === 'string' && profile.displayName.trim() ? profile.displayName : 'Name not provided',
+              vehicle: vehicleSnapshot.data(),
+            }
+            break
+          }
+        }
+      }
+      if (!resolved) return { ...report, ownerLookupError: 'Owner account could not be matched to this QR. Confirm that the user profile and vehicle QR token are synced.' }
       return {
         ...report,
         owner: {
-          uid,
-          email: typeof profile.email === 'string' ? profile.email : 'Email unavailable',
-          displayName: typeof profile.displayName === 'string' && profile.displayName.trim() ? profile.displayName : 'Name not provided',
-          registration: typeof vehicle.registration === 'string' ? vehicle.registration : 'Unknown vehicle',
-          makeModel: typeof vehicle.makeModel === 'string' ? vehicle.makeModel : '',
+          uid: resolved.uid,
+          email: resolved.email,
+          displayName: resolved.displayName,
+          registration: typeof resolved.vehicle.registration === 'string' ? resolved.vehicle.registration : (typeof publicVehicle.registration === 'string' ? publicVehicle.registration : 'Unknown vehicle'),
+          makeModel: typeof resolved.vehicle.makeModel === 'string' ? resolved.vehicle.makeModel : (typeof publicVehicle.makeModel === 'string' ? publicVehicle.makeModel : ''),
+          type: typeof resolved.vehicle.type === 'string' ? resolved.vehicle.type : (typeof publicVehicle.type === 'string' ? publicVehicle.type : 'Unknown'),
+          color: typeof resolved.vehicle.color === 'string' ? resolved.vehicle.color : (typeof publicVehicle.color === 'string' ? publicVehicle.color : ''),
         },
+        ownerLookupError: undefined,
       }
-    } catch {
-      return report
+    } catch (error) {
+      return { ...report, ownerLookupError: error instanceof Error ? error.message : 'Owner and vehicle lookup failed.' }
     }
   }))
 }
@@ -160,6 +199,19 @@ export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void
   return onSnapshot(reportsQuery, snapshot => {
     callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as AbuseReport))
   }, onError)
+}
+
+export async function sendQROwnerAdminAlert(report: AbuseReport) {
+  if (!report.owner?.uid) throw new Error('Owner details are not available. Resolve the QR owner before sending an alert.')
+  await addDoc(collection(db, 'adminAlerts'), {
+    uid: report.owner.uid,
+    token: report.token,
+    registration: report.owner.registration,
+    title: 'ParkMate QR: Admin alert',
+    body: `An administrator has reviewed a report for ${report.owner.registration}. Please open ParkMate to view the update.`,
+    reportId: report.id,
+    createdAt: Date.now(),
+  })
 }
 
 export async function updateAbuseReportStatus(reportId: string, status: 'reviewed' | 'dismissed') {

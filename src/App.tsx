@@ -7,6 +7,7 @@ import { doc, getDoc } from 'firebase/firestore'
 import { syncUserProfile, subscribeMyPremium, type Subscription } from './premiumService'
 import AdminPanel from './AdminPanel'
 import ChatInbox from './ChatInbox'
+import NotificationCenter from './NotificationCenter'
 import PremiumCenter from './PremiumCenter'
 import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeReports, subscribeVehicles, updateVehicleContactSettings } from './vehicleService'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
@@ -23,6 +24,7 @@ export default function App() {
   const [adminChecked, setAdminChecked] = useState(false)
   const [showAdmin, setShowAdmin] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [showNotifications, setShowNotifications] = useState(false)
   const [selectedVehicleId, setSelectedVehicleId] = useState('')
   const [theme, setTheme] = useState(() => localStorage.getItem('parkmate-theme') || 'midnight')
   const [mode, setMode] = useState<'login' | 'signup'>('login')
@@ -355,7 +357,7 @@ export default function App() {
     : 'No active premium subscription'
 
   return <main className={`app-shell theme-${theme}`}>
-    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small">P</span> ParkMate <b>QR</b></a><div className="user-menu"><button className="account-avatar" aria-label="Account settings" onClick={() => setShowSettings(true)}>👤</button></div></header>
+    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small">P</span> ParkMate <b>QR</b></a><div className="user-menu"><button type="button" className={`notification-bell ${showNotifications ? "active" : ""}`} aria-label="Notifications" title="Notifications" onClick={() => { setShowSettings(false); setShowNotifications(value => !value) }}>♢</button><button className="account-avatar" aria-label="Account settings" onClick={() => { setShowNotifications(false); setShowSettings(true) }}>👤</button></div></header>
     <section className="vehicle-switcher"><div className="vehicle-switcher-copy"><p className="eyebrow">SELECT VEHICLE</p><strong>{selectedVehicle ? selectedVehicle.makeModel : 'Your garage'}</strong><small>{selectedVehicle ? selectedVehicle.registration : 'Add your first vehicle to get started'}</small></div><div className="vehicle-switcher-actions"><select aria-label="Select vehicle" value={selectedVehicleId} onChange={e => setSelectedVehicleId(e.target.value)} disabled={!vehicles.length}><option value="" disabled>Select vehicle</option>{vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.registration} · {vehicle.makeModel}</option>)}</select><button className="secondary compact" onClick={() => { setEditing(null); setForm(empty); setShowVehicleForm(true); setShowSettings(false) }}>＋ Add</button></div><span className="plan-chip">{planName} PLAN</span></section>
     {showSettings && isAdmin && adminChecked && showAdmin && <AdminPanel user={user} onClose={() => setShowAdmin(false)} />}
     {showSettings && <section className="settings-panel"><div className="settings-heading"><div><p className="eyebrow">PREFERENCES & ACCOUNT</p><h2>Settings</h2></div><button className="secondary compact" onClick={() => setShowSettings(false)}>Close</button></div><div className="settings-account"><strong>{user.displayName || 'ParkMate account'}</strong><span>{user.email}</span><button className="secondary compact" onClick={() => signOut(auth)}>Sign out</button></div><div className="settings-group"><h3>Appearance</h3><div className="theme-options">{[['midnight','Midnight'],['ocean','Ocean'],['emerald','Emerald'],['sunset','Sunset']].map(([id,label]) => <button key={id} className={theme === id ? 'theme-option active' : 'theme-option'} onClick={() => setTheme(id)}>{label}</button>)}</div></div><div className="settings-group"><h3>Subscription & payments</h3><PremiumCenter uid={user.uid} email={user.email ?? ''} /></div>{isAdmin && adminChecked && <div className="settings-group"><h3>Administration</h3><button className="admin-settings-pill" onClick={() => setShowAdmin(value => !value)}>{showAdmin ? 'Close Admin Panel' : '⚙ Admin Panel'}</button></div>}</section>}
@@ -365,6 +367,7 @@ export default function App() {
       <div className="membership-actions"><span className="membership-badge">{activeSubscription ? `${planName} PLAN` : 'FREE MEMBER'}</span>{(!activeSubscription || planName !== 'PRO') && <button type="button" className="secondary compact" onClick={() => setShowSettings(true)}>Explore plans</button>}</div>
     </section>
     {error && <p className="error global-message">{error}</p>}{notice && <p className="success global-message">{notice}</p>}
+    {showNotifications && <NotificationCenter uid={user.uid} />}
     <ChatInbox uid={user.uid} vehicles={selectedVehicle ? [selectedVehicle] : []} />
     <section className="dashboard-overview">
       <div className="dashboard-section-title"><div><p className="eyebrow">OVERVIEW</p><h2>Your garage at a glance</h2></div><span>LIVE ACCOUNT</span></div>
@@ -423,7 +426,7 @@ export default function App() {
         <div className="poster-scan"><b>SCAN FOR PARKING HELP</b><span>Contact the vehicle owner</span></div>
         <div className="poster-footer"><span>PRIVATE BY DESIGN</span><span>PARKMATE QR</span></div>
       </div><p className="muted qr-hint">Compact 3.5 × 3.5 inch square decal — similar to a windshield PUC sticker. Print on adhesive sticker paper at 100% scale.</p><div className="qr-modal-actions"><button onClick={printSticker}>Print sticker</button><button className="secondary" onClick={sharePoster}>Share sticker</button><button className="secondary" onClick={downloadPoster}>Download sticker</button></div><button className="qr-link-copy" onClick={() => { navigator.clipboard.writeText(qrUrl).then(() => setNotice('QR page link copied.')); }}>Copy QR page link</button><p className="privacy-foot">Only public vehicle details appear on this sticker. Private notes and parking history are never printed.</p></section></div>}
-    <nav className="dashboard-nav" aria-label="Main navigation"><button className="active" onClick={() => setShowSettings(false)}>⌂ <span>Home</span></button><button onClick={() => { setShowSettings(false); document.querySelector('.vehicle-section')?.scrollIntoView({behavior:'smooth'}) }}>🚘 <span>Vehicle</span></button><button onClick={() => setShowSettings(true)}>⚙ <span>Settings</span></button></nav>
+    <nav className="dashboard-nav" aria-label="Main navigation"><button className={!showSettings && !showNotifications ? "active" : ""} onClick={() => { setShowSettings(false); setShowNotifications(false) }}>⌂ <span>Home</span></button><button onClick={() => { setShowSettings(false); setShowNotifications(false); document.querySelector(".vehicle-section")?.scrollIntoView({behavior:"smooth"}) }}>🚘 <span>Vehicle</span></button><button className={showNotifications ? "active" : ""} onClick={() => { setShowSettings(false); setShowNotifications(value => !value) }}>♢ <span>Notifications</span></button><button className={showSettings ? "active" : ""} onClick={() => { setShowNotifications(false); setShowSettings(true) }}>⚙ <span>Settings</span></button></nav>
     <footer>ParkMate QR <span>Phase 3 · Private parking locations</span></footer>
   </main>
 }
