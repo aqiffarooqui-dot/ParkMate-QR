@@ -1726,6 +1726,13 @@ class MainActivity : ComponentActivity() {
         var message by remember { mutableStateOf("") }
         var typeMenu by remember { mutableStateOf(false) }
         var pendingLocationVehicleId by remember { mutableStateOf<String?>(null) }
+        val garageScrollState = rememberScrollState()
+        LaunchedEffect(showForm) {
+            if (showForm) {
+                kotlinx.coroutines.delay(120)
+                garageScrollState.animateScrollTo(garageScrollState.maxValue)
+            }
+        }
 
         fun captureCurrentLocation(vehicleId: String) {
             val current = user ?: run { message = "Sign in to save a parking location."; return }
@@ -1793,7 +1800,7 @@ class MainActivity : ComponentActivity() {
         }
 
         Column(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().verticalScroll(garageScrollState).imePadding().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2048,9 +2055,28 @@ class MainActivity : ComponentActivity() {
         var devices by remember { mutableStateOf<List<BluetoothDevice>>(emptyList()) }
         var selectedDevice by remember { mutableStateOf<BluetoothDevice?>(null) }
         var message by remember { mutableStateOf("Sign in to your ParkMate account.") }
+        var homePlan by remember { mutableStateOf("FREE") }
+        var homePlanExpiry by remember { mutableStateOf<Long?>(null) }
         val monitorPreferences = remember { getSharedPreferences("parkmate_monitor", MODE_PRIVATE) }
         var monitoring by remember { mutableStateOf(monitorPreferences.getBoolean("monitoring", false)) }
         var showDevices by remember { mutableStateOf(false) }
+
+        DisposableEffect(user?.uid) {
+            val uid = user?.uid
+            if (uid == null) {
+                homePlan = "FREE"
+                homePlanExpiry = null
+                onDispose { }
+            } else {
+                val listener = db.collection("subscriptions").document(uid).addSnapshotListener { snapshot, _ ->
+                    val expiry = snapshot?.getLong("expiresAt")
+                    val active = snapshot?.getBoolean("active") == true && (expiry ?: 0L) > System.currentTimeMillis()
+                    homePlan = if (active) (snapshot?.getString("plan") ?: "premium").uppercase() else "FREE"
+                    homePlanExpiry = if (active) expiry else null
+                }
+                onDispose { listener.remove() }
+            }
+        }
 
         DisposableEffect(monitorPreferences) {
             val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -2150,6 +2176,23 @@ class MainActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(bottom = 18.dp)
             ) {
+                item {
+                    CardBlock {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("YOUR MEMBERSHIP", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                                Text(if (homePlan == "FREE") "FREE PLAN" else "$homePlan MEMBER", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(homePlanExpiry?.let { "Active until ${SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(it))}" } ?: "Explore premium features and plan benefits.", color = Muted, fontSize = 11.sp)
+                            }
+                            Surface(shape = CircleShape, color = Lime.copy(alpha = 0.16f), border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.55f))) {
+                                Text("$homePlan PLAN", color = Lime, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+                            }
+                        }
+                        Button(onClick = { onNavigate(8) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Lime)) {
+                            Text(if (homePlan == "PRO") "Manage Pro membership" else "Explore plans & benefits")
+                        }
+                    }
+                }
                 item {
                     CardBlock {
                         Row(

@@ -40,6 +40,13 @@ export default function App() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const qrCanvas = useRef<HTMLCanvasElement>(null)
+  const vehicleFormRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!showVehicleForm) return
+    const frame = window.requestAnimationFrame(() => vehicleFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [showVehicleForm])
 
   useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true) }), [])
   useEffect(() => { if (user) syncUserProfile(user.uid, user.email || '', user.displayName || '').catch(e => setError(e instanceof Error ? e.message : 'Could not sync account profile.')) }, [user])
@@ -343,6 +350,9 @@ export default function App() {
   const selectedVehicle = vehicles.find(vehicle => vehicle.id === selectedVehicleId) ?? null
   const activeSubscription = !!subscription?.active && (subscription.expiresAt ?? 0) > Date.now()
   const planName = activeSubscription ? (subscription?.plan ?? 'premium').toUpperCase() : 'FREE'
+  const planExpiryLabel = activeSubscription && subscription?.expiresAt
+    ? new Date(subscription.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : 'No active premium subscription'
 
   return <main className={`app-shell theme-${theme}`}>
     <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small">P</span> ParkMate <b>QR</b></a><div className="user-menu"><button className="account-avatar" aria-label="Account settings" onClick={() => setShowSettings(true)}>👤</button></div></header>
@@ -350,6 +360,10 @@ export default function App() {
     {showSettings && isAdmin && adminChecked && showAdmin && <AdminPanel user={user} onClose={() => setShowAdmin(false)} />}
     {showSettings && <section className="settings-panel"><div className="settings-heading"><div><p className="eyebrow">PREFERENCES & ACCOUNT</p><h2>Settings</h2></div><button className="secondary compact" onClick={() => setShowSettings(false)}>Close</button></div><div className="settings-account"><strong>{user.displayName || 'ParkMate account'}</strong><span>{user.email}</span><button className="secondary compact" onClick={() => signOut(auth)}>Sign out</button></div><div className="settings-group"><h3>Appearance</h3><div className="theme-options">{[['midnight','Midnight'],['ocean','Ocean'],['emerald','Emerald'],['sunset','Sunset']].map(([id,label]) => <button key={id} className={theme === id ? 'theme-option active' : 'theme-option'} onClick={() => setTheme(id)}>{label}</button>)}</div></div><div className="settings-group"><h3>Subscription & payments</h3><PremiumCenter uid={user.uid} email={user.email ?? ''} /></div>{isAdmin && adminChecked && <div className="settings-group"><h3>Administration</h3><button className="admin-settings-pill" onClick={() => setShowAdmin(value => !value)}>{showAdmin ? 'Close Admin Panel' : '⚙ Admin Panel'}</button></div>}</section>}
     <section className="hero"><div><p className="eyebrow">YOUR PARKMATE SPACE</p><h1>Parking made<br /><span>more thoughtful.</span></h1><p className="muted">Your vehicles, QR access and visitor alerts — all in one secure dashboard.</p><div className="hero-meta"><span><i /> PRIVATE BY DESIGN</span><span>•</span><span>SMART PARKING</span></div></div><div className="hero-art"><span>🚘</span><small>YOUR GARAGE</small></div></section>
+    <section className={`membership-highlight membership-${activeSubscription ? planName.toLowerCase() : 'free'}`} aria-label="Current membership plan">
+      <div className="membership-copy"><p className="eyebrow">YOUR MEMBERSHIP</p><h2>{activeSubscription ? `${planName} MEMBER` : 'FREE PLAN'}</h2><p>{activeSubscription ? `Active until ${planExpiryLabel}` : 'You are currently using the Free plan.'}</p></div>
+      <div className="membership-actions"><span className="membership-badge">{activeSubscription ? `${planName} PLAN` : 'FREE MEMBER'}</span>{(!activeSubscription || planName !== 'PRO') && <button type="button" className="secondary compact" onClick={() => setShowSettings(true)}>Explore plans</button>}</div>
+    </section>
     {error && <p className="error global-message">{error}</p>}{notice && <p className="success global-message">{notice}</p>}
     <ChatInbox uid={user.uid} vehicles={selectedVehicle ? [selectedVehicle] : []} />
     <section className="dashboard-overview">
@@ -361,7 +375,7 @@ export default function App() {
       </div>
     </section>
     <section className={`content-grid ${showVehicleForm ? 'form-open' : 'garage-only'}`}>
-      {showVehicleForm && <div className="panel form-panel"><div className="panel-heading"><div><p className="eyebrow">VEHICLE PROFILE</p><h2>{editing ? 'Edit vehicle' : 'Add a vehicle'}</h2></div><button type="button" className="form-close" aria-label="Close vehicle form" onClick={() => { setShowVehicleForm(false); setEditing(null); setForm(empty); setError('') }}>×</button></div>
+      {showVehicleForm && <div className="panel form-panel" ref={vehicleFormRef}><div className="panel-heading"><div><p className="eyebrow">VEHICLE PROFILE</p><h2>{editing ? 'Edit vehicle' : 'Add a vehicle'}</h2></div><button type="button" className="form-close" aria-label="Close vehicle form" onClick={() => { setShowVehicleForm(false); setEditing(null); setForm(empty); setError('') }}>×</button></div>
         <form onSubmit={saveVehicle} className="stack">
           <label>Registration number<input value={form.registration} onChange={e => setForm({...form, registration:e.target.value})} placeholder="e.g. UP 23 AB 1234" required /></label>
           <div className="two-col"><label>Vehicle type<select value={form.type} onChange={e => setForm({...form, type:e.target.value as VehicleInput['type']})}><option>Car</option><option>Bike</option><option>Scooter</option><option>Other</option></select></label><label>Color<input value={form.color} onChange={e => setForm({...form, color:e.target.value})} placeholder="White" /></label></div>
