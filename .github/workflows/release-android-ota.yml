@@ -11,6 +11,10 @@ on:
         description: Android versionCode (must be greater than the current manifest)
         required: true
         default: '2'
+      release_notes:
+        description: What's new in this APK (shown to users before download and after update)
+        required: false
+        default: 'Bug fixes and improvements.'
 
 permissions:
   contents: write
@@ -28,7 +32,8 @@ jobs:
         run: |
           [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
           [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]
-          CURRENT_CODE=$(node -p "require('./public/version.json').versionCode")
+          curl --fail --silent --show-error --max-time 20 https://parkmate-qr.web.app/version.json -o "$RUNNER_TEMP/current-version.json"
+          CURRENT_CODE=$(node -e "const m=require(process.env.RUNNER_TEMP + '/current-version.json'); process.stdout.write(String(m.versionCode))")
           test "$VERSION_CODE" -gt "$CURRENT_CODE"
           echo "Release version $VERSION_NAME ($VERSION_CODE) is newer than manifest code $CURRENT_CODE."
 
@@ -81,6 +86,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ inputs.version_name }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
           APK=android-companion/app/build/outputs/apk/release/app-release.apk
           TAG="parkmate-v$VERSION_NAME"
@@ -88,26 +94,29 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" ParkMate-Companion.apk --clobber
           else
-            gh release create "$TAG" ParkMate-Companion.apk --title "ParkMate $VERSION_NAME" --generate-notes
+            gh release create "$TAG" ParkMate-Companion.apk --title "ParkMate $VERSION_NAME" --notes "$RELEASE_NOTES"
           fi
 
       - name: Generate Hosting manifest
         env:
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
-          cat > public/version.json <<EOF
-          {
-            "versionName": "$VERSION_NAME",
-            "versionCode": $VERSION_CODE,
-            "minSupportedVersionCode": 1,
-            "mandatory": false,
-            "releaseNotes": "See GitHub release notes.",
-            "apkUrl": "https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk",
-            "sha256": "$(cat "$RUNNER_TEMP/parkmate.sha256")",
-            "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          }
-          EOF
+          node <<'NODE'
+          const fs = require('node:fs');
+          const manifest = {
+            versionName: process.env.VERSION_NAME,
+            versionCode: Number(process.env.VERSION_CODE),
+            minSupportedVersionCode: 1,
+            mandatory: false,
+            releaseNotes: (process.env.RELEASE_NOTES || 'Bug fixes and improvements.').trim(),
+            apkUrl: 'https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk',
+            sha256: fs.readFileSync(process.env.RUNNER_TEMP + '/parkmate.sha256', 'utf8').trim(),
+            publishedAt: new Date().toISOString()
+          };
+          fs.writeFileSync('public/version.json', JSON.stringify(manifest, null, 2));
+          NODE
 
       - name: Deploy version manifest to Firebase Hosting
         env:
