@@ -61,10 +61,11 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
       allow create, update: if request.resource.data.keys().hasOnly([
-        'vehicleId', 'registration', 'type', 'makeModel', 'color', 'contactPhone', 'showPhone', 'showCall', 'showSms', 'showWhatsApp', 'updatedAt'
+        'vehicleId', 'ownerUid', 'registration', 'type', 'makeModel', 'color', 'contactPhone', 'showPhone', 'showCall', 'showSms', 'showWhatsApp', 'updatedAt'
       ])
-        && request.resource.data.keys().hasAll(['vehicleId', 'registration', 'type', 'makeModel', 'color', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['vehicleId', 'ownerUid', 'registration', 'type', 'makeModel', 'color', 'updatedAt'])
         && request.resource.data.vehicleId is string
+        && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.registration is string
         && request.resource.data.registration.size() > 0
         && request.resource.data.registration.size() <= 30
@@ -219,7 +220,13 @@ service cloud.firestore {
         && request.resource.data.body.size() <= 300
         && request.resource.data.reportId is string
         && request.resource.data.createdAt is int;
-      allow read, update, delete: if false;
+      allow get, list: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /appUpdates/{updateId} {
+      allow get, list: if request.auth != null;
+      allow create, update, delete: if isAdmin();
     }
 
     match /publicAbuseReports/{reportId} {
