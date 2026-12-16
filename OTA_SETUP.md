@@ -4,28 +4,30 @@ ParkMate checks `https://parkmate-qr.web.app/version.json` when the Android app 
 
 ## One-time setup
 
-### 1. Create the permanent Android signing key (phone-only)
+### 1. Generate the permanent signing key using GitHub Codespaces (no Termux)
 
-On the Samsung phone, install Termux from its official F-Droid/GitHub distribution, then run:
+The repository includes a Codespaces environment with Java 17 and a key-generation script.
 
-```sh
-pkg update
-pkg install openjdk-17 coreutils
-keytool -genkeypair -v -keystore parkmate-release.jks -alias parkmate-release -keyalg RSA -keysize 4096 -validity 10000
-```
+1. Open the repository on GitHub in your phone browser.
+2. Select **Code → Codespaces → Create codespace on feature/ota-reliability-setup**.
+3. Wait for the browser-based VS Code workspace to open.
+4. Open **Terminal → New Terminal**.
+5. Run:
 
-- Choose a strong keystore password and key password; keep them safe.
+   ```sh
+   bash scripts/generate-android-signing-key.sh
+   ```
+
+6. Follow the prompts. Set a strong keystore password and key password. Keep both private and safe.
+7. The script creates `parkmate-release.jks` and prints its Base64 value. Copy the complete Base64 output and keep a secure backup of the JKS file using the Codespaces file explorer download option.
+
+**Cost warning:** Codespaces has usage quotas and can become billable if you exceed the included allowance. Before creating it, check GitHub **Settings → Billing and licensing → Usage** and ensure spending is disabled/limited to ₹0 or $0. If no free quota is available, stop rather than enabling paid usage.
+
+Security rules:
 - Use alias `parkmate-release`.
 - Never regenerate or replace this keystore after the first signed release. Every future OTA APK must use the same key.
-- Keep a secure offline backup of `parkmate-release.jks`. Anyone with this file and its passwords can sign app updates.
-
-Create the Base64 value for GitHub:
-
-```sh
-base64 -w 0 parkmate-release.jks
-```
-
-Copy the complete output. Do not share it in chat, email, or a public repository.
+- Keep at least one secure offline backup of `parkmate-release.jks`. Anyone with this file and its passwords can sign app updates.
+- Do not commit the JKS file or paste its Base64/passwords into chat.
 
 ### 2. Add Android signing secrets in GitHub
 
@@ -36,7 +38,7 @@ Create these four secrets:
 
 | Secret name | Value |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | Complete Base64 output from Termux |
+| `ANDROID_KEYSTORE_BASE64` | Complete Base64 output from the script |
 | `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
 | `ANDROID_KEY_ALIAS` | `parkmate-release` |
 | `ANDROID_KEY_PASSWORD` | Key password |
