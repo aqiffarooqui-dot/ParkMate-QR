@@ -4,6 +4,7 @@ import { addDoc, collection, doc, onSnapshot } from 'firebase/firestore'
 import { db } from './firebase'
 import { resolveAbuseReportOwners, subscribeAbuseReports, updateAbuseReportStatus, type AbuseReport } from './vehicleService'
 import { DEFAULT_FEATURE_FLAGS, PREMIUM_FEATURES, PREMIUM_PLANS, reviewPremiumRequest, saveFeatureFlags, savePaymentConfig, setUserPremium, subscribeAllPremiumRequests, subscribeAllUserProfiles, subscribeFeatureFlags, subscribePaymentConfig, type FeatureFlags, type PremiumPlan, type PremiumRequest, type UserProfile } from './premiumService'
+import { saveUserFeatureOverrides, subscribeUserFeatureOverrides, type UserFeatureOverrides } from './premiumAccess'
 
 export default function AdminPanel({ user, onClose }: { user: User; onClose: () => void }) {
   const [reports, setReports] = useState<AbuseReport[]>([])
@@ -55,6 +56,8 @@ function UserSubscriptionRow({ profile, busyId, onRun }: { profile: UserProfile;
   const [active, setActive] = useState(true)
   const [subscription, setSubscription] = useState<{plan?: string; active?: boolean; expiresAt?: number} | null>(null)
   useEffect(() => onSnapshot(doc(db, 'subscriptions', profile.uid), snap => setSubscription(snap.exists() ? snap.data() as {plan?: string; active?: boolean; expiresAt?: number} : null)), [profile.uid])
+  const [overrides, setOverrides] = useState<UserFeatureOverrides>({})
+  useEffect(() => subscribeUserFeatureOverrides(profile.uid, setOverrides, () => {}), [profile.uid])
   const currentlyActive = !!subscription?.active && (subscription.expiresAt ?? 0) > Date.now()
   return <article className="admin-report-card"><div className="admin-report-top"><b>{profile.email || 'No email'}</b><span className={'admin-status ' + (currentlyActive ? 'reviewed' : 'dismissed')}>{currentlyActive ? 'active' : 'inactive'}</span></div><p>UID: <code>{profile.uid}</code></p><p>Current: {subscription?.plan || 'free'} {subscription?.expiresAt ? '· expires ' + new Date(subscription.expiresAt).toLocaleDateString() : ''}</p><div className="premium-submit-grid"><label>Plan<select value={plan} onChange={e => setPlan(e.target.value as PremiumPlan)}><option value="basic">Basic · ₹10</option><option value="plus">Plus · ₹20</option><option value="pro">Pro · ₹30</option></select></label><label>Access<select value={active ? 'active' : 'inactive'} onChange={e => setActive(e.target.value === 'active')}><option value="active">Active</option><option value="inactive">Deactivate</option></select></label></div><button disabled={busyId === profile.uid} onClick={() => onRun(profile.uid, () => setUserPremium(profile.uid, plan, active), active ? 'Subscription activated for 30 days.' : 'Premium deactivated.')}>{busyId === profile.uid ? 'Saving…' : active ? 'Activate / extend 30 days' : 'Deactivate premium'}</button></article>
 }
