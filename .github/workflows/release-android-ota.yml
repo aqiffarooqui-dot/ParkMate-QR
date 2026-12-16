@@ -6,11 +6,11 @@ on:
       version_name:
         description: Release version name
         required: true
-        default: '1.0.1'
+        default: '1.0.3'
       version_code:
         description: Android versionCode (must be greater than the current manifest)
         required: true
-        default: '2'
+        default: '4'
       release_notes:
         description: What's new in this APK (shown to users before download and after update)
         required: false
@@ -34,7 +34,10 @@ jobs:
           [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]
           curl --fail --silent --show-error --max-time 20 https://parkmate-qr.web.app/version.json -o "$RUNNER_TEMP/current-version.json"
           CURRENT_CODE=$(node -e "const m=require(process.env.RUNNER_TEMP + '/current-version.json'); process.stdout.write(String(m.versionCode))")
-          test "$VERSION_CODE" -gt "$CURRENT_CODE"
+          if ! [[ "$VERSION_CODE" -gt "$CURRENT_CODE" ]]; then
+            echo "::error::Version code $VERSION_CODE must be greater than the currently published code $CURRENT_CODE. Use at least $((CURRENT_CODE + 1))."
+            exit 1
+          fi
           echo "Release version $VERSION_NAME ($VERSION_CODE) is newer than manifest code $CURRENT_CODE."
 
       - uses: actions/setup-java@v4
