@@ -1475,6 +1475,7 @@ class MainActivity : ComponentActivity() {
                 ?.takeIf { it.isNotBlank() } ?: vehicleType
             val publicData = hashMapOf<String, Any>(
                 "vehicleId" to vehicle.id,
+                "ownerUid" to current.uid,
                 "registration" to registration,
                 "type" to vehicleType,
                 "makeModel" to makeModel,
