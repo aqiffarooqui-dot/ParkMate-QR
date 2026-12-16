@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore'
+import { addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where } from 'firebase/firestore'
 import { db } from './firebase'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
@@ -14,6 +14,7 @@ export type AbuseReport = {
   createdAt: number
   status?: 'reviewed' | 'dismissed'
   reviewedAt?: number
+  owner?: { uid: string; email: string; displayName: string; registration: string; makeModel: string }
 }
 
 function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
@@ -125,6 +126,33 @@ export async function submitAbuseReport(token: string, reason: string, details: 
     details: details.trim(),
     createdAt: Date.now(),
   })
+}
+
+export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<AbuseReport[]> {
+  return Promise.all(reports.map(async report => {
+    try {
+      const matches = await getDocs(query(collectionGroup(db, 'vehicles'), where('qrToken', '==', report.token), limit(1)))
+      if (matches.empty) return report
+      const vehicleDoc = matches.docs[0]
+      const uid = vehicleDoc.ref.parent.parent?.id
+      if (!uid) return report
+      const vehicle = vehicleDoc.data()
+      const profileSnapshot = await getDoc(doc(db, 'userProfiles', uid))
+      const profile = profileSnapshot.exists() ? profileSnapshot.data() : {}
+      return {
+        ...report,
+        owner: {
+          uid,
+          email: typeof profile.email === 'string' ? profile.email : 'Email unavailable',
+          displayName: typeof profile.displayName === 'string' && profile.displayName.trim() ? profile.displayName : 'Name not provided',
+          registration: typeof vehicle.registration === 'string' ? vehicle.registration : 'Unknown vehicle',
+          makeModel: typeof vehicle.makeModel === 'string' ? vehicle.makeModel : '',
+        },
+      }
+    } catch {
+      return report
+    }
+  }))
 }
 
 export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void, onError: (error: Error) => void) {
