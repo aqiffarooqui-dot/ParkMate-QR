@@ -506,6 +506,8 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
                         AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
                         AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen() }
+                        AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
+                        AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeVehicleCareScreen() }
                         AnimatedVisibility(visible = tab == 8, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             signedInUser?.let { NativePremiumCenter(db, it, Ink, Panel, Lime, Muted) }
                         }
@@ -515,6 +517,8 @@ class MainActivity : ComponentActivity() {
                                 isAdmin = isAdmin,
                                 onAppearance = { tab = 10 },
                                 onPremium = { tab = 8 },
+                                onTrustedContacts = { tab = 12 },
+                                onVehicleCare = { tab = 14 },
                                 onAutomation = { tab = 11 },
                                 onCheckUpdates = { launchActivity?.let { OTAUpdateManager.check(it, manual = true) } },
                                 onAdmin = { if (isAdmin) tab = 6 },
@@ -709,6 +713,8 @@ class MainActivity : ComponentActivity() {
         isAdmin: Boolean,
         onAppearance: () -> Unit,
         onPremium: () -> Unit,
+        onTrustedContacts: () -> Unit,
+        onVehicleCare: () -> Unit,
         onAutomation: () -> Unit,
         onCheckUpdates: () -> Unit,
         onAdmin: () -> Unit,
@@ -789,6 +795,20 @@ class MainActivity : ComponentActivity() {
                 Text("Configure your vehicle, paired car Bluetooth and automatic parking monitor.", color = Muted, fontSize = 12.sp)
                 Button(onClick = onAutomation, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
                     Icon(Icons.Default.Bluetooth, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Automated parking setup")
+                }
+            }
+            CardBlock {
+                Text("Trusted contacts & vehicle security", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Keep private emergency contacts ready and prepare an SOS message with your current location.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onTrustedContacts, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
+                    Icon(Icons.Default.Security, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Trusted contacts")
+                }
+            }
+            CardBlock {
+                Text("Vehicle Care & Reminders", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Track RC, insurance, PUC expiry dates and vehicle service history.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onVehicleCare, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
+                    Icon(Icons.Default.DirectionsCar, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Open Vehicle Care")
                 }
             }
             CardBlock {
