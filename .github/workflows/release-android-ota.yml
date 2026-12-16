@@ -83,8 +83,13 @@ jobs:
           VERSION_NAME: ${{ inputs.version_name }}
         run: |
           APK=android-companion/app/build/outputs/apk/release/app-release.apk
+          TAG="parkmate-v$VERSION_NAME"
           cp "$APK" ParkMate-Companion.apk
-          gh release create "parkmate-v$VERSION_NAME" ParkMate-Companion.apk --title "ParkMate $VERSION_NAME" --generate-notes
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" ParkMate-Companion.apk --clobber
+          else
+            gh release create "$TAG" ParkMate-Companion.apk --title "ParkMate $VERSION_NAME" --generate-notes
+          fi
 
       - name: Generate Hosting manifest
         env:
