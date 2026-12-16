@@ -28,9 +28,10 @@ export function hasPremiumFeature(
   globalFlags: FeatureFlags | null,
   overrides: UserFeatureOverrides = {},
 ): boolean {
-  // Global rollout is a kill switch only; a per-user override can never grant a subscription entitlement.
+  // Global rollout is always the kill switch. Only an admin-written per-user grant can bypass the plan default.
   if (globalFlags && globalFlags[feature] === false) return false
   if (overrides[feature] === false) return false
+  if (overrides[feature] === true) return true
   const active = !!subscription?.active && (subscription.expiresAt ?? 0) > Date.now()
   return active && PLAN_FEATURES[subscription?.plan || 'free'].includes(feature)
 }

@@ -8,9 +8,10 @@ internal fun nativeHasPremiumFeature(
     globalFlags: Map<String, Any>?,
     overrides: Map<String, Any>?
 ): Boolean {
-    // Remote flags are kill switches only. Per-user overrides may deny access, never grant it.
+    // Global rollout is the kill switch. Admin-written per-user grants may bypass the plan default.
     if (globalFlags?.get(feature) == false) return false
     if (overrides?.get(feature) == false) return false
+    if (overrides?.get(feature) == true) return true
     val active = subscription?.getBoolean("active") == true &&
         (subscription?.getLong("expiresAt") ?: 0L) > System.currentTimeMillis()
     if (!active) return false
