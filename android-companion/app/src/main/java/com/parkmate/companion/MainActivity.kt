@@ -92,6 +92,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.android.gms.tasks.Tasks
@@ -2871,6 +2875,43 @@ class MainActivity : ComponentActivity() {
         var error by remember { mutableStateOf("") }
         val loginHandler = remember { Handler(Looper.getMainLooper()) }
         var loginTimeout by remember { mutableStateOf<Runnable?>(null) }
+        val context = LocalContext.current
+        val googleSignInClient = remember(context) {
+            val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestIdToken(context.getString(R.string.default_web_client_id))
+                .requestEmail()
+                .build()
+            GoogleSignIn.getClient(context, options)
+        }
+        val googleSignInLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            if (result.resultCode == android.app.Activity.RESULT_OK) {
+                try {
+                    val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                        .getResult(ApiException::class.java)
+                    val idToken = account.idToken
+                    if (idToken.isNullOrBlank()) {
+                        busy = false
+                        error = "Google did not return a sign-in token. Check the Firebase Android OAuth setup."
+                    } else {
+                        busy = true
+                        error = ""
+                        val credential = GoogleAuthProvider.getCredential(idToken, null)
+                        auth.signInWithCredential(credential).addOnCompleteListener { completed ->
+                            busy = false
+                            if (completed.isSuccessful) error = ""
+                            else error = "Google sign-in failed: ${completed.exception?.localizedMessage ?: "Firebase authentication failed."}"
+                        }
+                    }
+                } catch (exception: ApiException) {
+                    busy = false
+                    error = "Google sign-in failed (code ${exception.statusCode}). Check Google provider and SHA-1 configuration in Firebase."
+                }
+            } else {
+                busy = false
+            }
+        }
         Box(
             modifier = Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color(0xFF172B40), Ink, Ink))
@@ -2950,6 +2991,19 @@ class MainActivity : ComponentActivity() {
                         if (busy) "Please wait…" else if (isSignUp) "Create account" else "Sign in securely",
                         fontWeight = FontWeight.Bold
                     )
+                }
+                OutlinedButton(
+                    onClick = {
+                        busy = true
+                        error = ""
+                        googleSignInLauncher.launch(googleSignInClient.signInIntent)
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) {
+                    Text(if (busy) "Connecting to Google…" else "G  Sign in with Google", fontWeight = FontWeight.SemiBold)
                 }
                 if (!isSignUp) TextButton(
                     onClick = {
