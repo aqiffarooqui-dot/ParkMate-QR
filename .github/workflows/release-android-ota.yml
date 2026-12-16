@@ -1,4 +1,5 @@
 name: Publish ParkMate OTA Release
+
 on:
   workflow_dispatch:
     inputs:
@@ -7,22 +8,38 @@ on:
         required: true
         default: '1.0.1'
       version_code:
-        description: Android versionCode (must increase)
+        description: Android versionCode (must be greater than the current manifest)
         required: true
         default: '2'
+
 permissions:
   contents: write
+
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate release version
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
+          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]
+          CURRENT_CODE=$(node -p "require('./public/version.json').versionCode")
+          test "$VERSION_CODE" -gt "$CURRENT_CODE"
+          echo "Release version $VERSION_NAME ($VERSION_CODE) is newer than manifest code $CURRENT_CODE."
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
-      - name: Configure signing
+
+      - name: Configure Android signing
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -30,36 +47,39 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
-          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/parkmate.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/parkmate.jks" >> "$GITHUB_ENV"
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/parkmate-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/parkmate-release.jks" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
       - name: Build signed APK
         working-directory: android-companion
-        run: gradle assembleRelease -PVERSION_NAME='${{ inputs.version_name }}' -PVERSION_CODE='${{ inputs.version_code }}'
-      - name: Verify APK and hash
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: gradle assembleRelease -PVERSION_NAME="$VERSION_NAME" -PVERSION_CODE="$VERSION_CODE"
+
+      - name: Verify APK signature and checksum
         run: |
           APK=android-companion/app/build/outputs/apk/release/app-release.apk
           apksigner verify "$APK"
-          sha256sum "$APK" | cut -d' ' -f1 > "$RUNNER_TEMP/hash"
+          sha256sum "$APK" | cut -d' ' -f1 > "$RUNNER_TEMP/parkmate.sha256"
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ inputs.version_name }}
         run: |
-          cp android-companion/app/build/outputs/apk/release/app-release.apk ParkMate-Companion.apk
-          gh release create "parkmate-v${{ inputs.version_name }}" ParkMate-Companion.apk --title "ParkMate ${{ inputs.version_name }}" --generate-notes
-      - name: Deploy version manifest to Firebase Hosting
+          APK=android-companion/app/build/outputs/apk/release/app-release.apk
+          cp "$APK" ParkMate-Companion.apk
+          gh release create "parkmate-v$VERSION_NAME" ParkMate-Companion.apk --title "ParkMate $VERSION_NAME" --generate-notes
+
+      - name: Generate Hosting manifest
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
         run: |
-          test -n "$FIREBASE_SERVICE_ACCOUNT" && test -n "$FIREBASE_PROJECT_ID"
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase.json"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase.json" >> "$GITHUB_ENV"
-          mkdir -p public
           cat > public/version.json <<EOF
           {
             "versionName": "$VERSION_NAME",
@@ -68,11 +88,19 @@ jobs:
             "mandatory": false,
             "releaseNotes": "See GitHub release notes.",
             "apkUrl": "https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk",
-            "sha256": "$(cat "$RUNNER_TEMP/hash")",
+            "sha256": "$(cat "$RUNNER_TEMP/parkmate.sha256")",
             "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           }
           EOF
-          npm install
+
+      - name: Deploy version manifest to Firebase Hosting
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          test -n "$FIREBASE_SERVICE_ACCOUNT"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+          npm install --no-audit --no-fund
           npm run build
           cp public/version.json dist/version.json
-          npx --yes firebase-tools deploy --only hosting --project "$FIREBASE_PROJECT_ID"
+          npx --yes firebase-tools deploy --only hosting --project parkmate-qr
