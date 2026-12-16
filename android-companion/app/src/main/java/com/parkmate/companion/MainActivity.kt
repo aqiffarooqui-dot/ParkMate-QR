@@ -516,6 +516,7 @@ class MainActivity : ComponentActivity() {
                                 onAppearance = { tab = 10 },
                                 onPremium = { tab = 8 },
                                 onAutomation = { tab = 11 },
+                                onCheckUpdates = { launchActivity?.let { OTAUpdateManager.check(it, manual = true) } },
                                 onAdmin = { if (isAdmin) tab = 6 },
                                 onSignOut = {
                 val uid = auth.currentUser?.uid
@@ -709,6 +710,7 @@ class MainActivity : ComponentActivity() {
         onAppearance: () -> Unit,
         onPremium: () -> Unit,
         onAutomation: () -> Unit,
+        onCheckUpdates: () -> Unit,
         onAdmin: () -> Unit,
         onSignOut: () -> Unit
     ) {
@@ -773,6 +775,13 @@ class MainActivity : ComponentActivity() {
                 Text("Choose Midnight, Ocean, Emerald or Sunset theme.", color = Muted, fontSize = 12.sp)
                 Button(onClick = onAppearance, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
                     Icon(Icons.Default.Settings, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Theme settings")
+                }
+            }
+            CardBlock {
+                Text("App updates", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Check manually for new ParkMate versions and review what changed before downloading.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onCheckUpdates, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
+                    Icon(Icons.Default.Refresh, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Check for new updates")
                 }
             }
             CardBlock {
