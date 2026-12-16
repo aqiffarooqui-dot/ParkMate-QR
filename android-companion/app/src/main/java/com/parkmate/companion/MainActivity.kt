@@ -1488,6 +1488,7 @@ class MainActivity : ComponentActivity() {
             busy = true
             val publicData = hashMapOf<String, Any>(
                 "vehicleId" to vehicle.id,
+                "ownerUid" to current.uid,
                 "registration" to (vehicle.getString("registration") ?: ""),
                 "type" to (vehicle.getString("type") ?: "Car"),
                 "makeModel" to (vehicle.getString("makeModel") ?: ""),
@@ -1945,6 +1946,7 @@ class MainActivity : ComponentActivity() {
                                         else {
                                             val publicData = hashMapOf<String, Any>(
                                                 "vehicleId" to currentVehicleId,
+                                                "ownerUid" to current.uid,
                                                 "registration" to registration.trim().uppercase(),
                                                 "type" to type,
                                                 "makeModel" to makeModel.trim(),
@@ -2040,6 +2042,7 @@ class MainActivity : ComponentActivity() {
                                         if (!token.isNullOrBlank() && vehicle.getBoolean("qrDisabled") != true) {
                                             val publicData = hashMapOf<String, Any>(
                                                 "vehicleId" to vehicle.id,
+                                                "ownerUid" to current.uid,
                                                 "registration" to (vehicle.getString("registration") ?: ""),
                                                 "type" to (vehicle.getString("type") ?: "Car"),
                                                 "makeModel" to (vehicle.getString("makeModel") ?: ""),
