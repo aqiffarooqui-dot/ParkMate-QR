@@ -31,7 +31,7 @@ class AppErrorBoundary extends React.Component<React.PropsWithChildren, { failed
   }
 }
 
-const routeMatch = window.location.pathname.match(/^\\/v\\/([^/]+)\\/?$/i)
+const routeMatch = window.location.pathname.match(new RegExp('^/v/([^/]+)/?$', 'i'))
 let token = ''
 if (routeMatch) {
   try {
