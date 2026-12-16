@@ -100,7 +100,7 @@ jobs:
           test -n "$FIREBASE_SERVICE_ACCOUNT"
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
-          npm ci
+          npm install --no-audit --no-fund
           npm run build
           cp public/version.json dist/version.json
           npx --yes firebase-tools deploy --only hosting --project parkmate-qr
