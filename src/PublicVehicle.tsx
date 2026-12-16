@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getPublicVehicle, submitParkingReport, submitAbuseReport, trackQrAnalytics } from './vehicleService'
-import { ensureChatIdentity, sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
+import { sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
 
 function readChatThread(token: string): string | null {
   try { return window.localStorage.getItem(`parkmate-chat-${token}`) } catch { return null }
@@ -160,6 +160,18 @@ export default function PublicVehicle({ token }: { token: string }) {
               <p>{vehicle.type}{vehicle.color ? <><span className="visitor-meta-dot">·</span>{vehicle.color}</> : null}</p>
             </div>
           </div>
+        </section>
+
+        <section className="visitor-app-download-card" aria-label="Download ParkMate Android app">
+          <div className="visitor-app-download-copy">
+            <span className="visitor-app-download-kicker">GET THE FULL PARKMATE EXPERIENCE</span>
+            <h2>Manage your vehicle with the ParkMate app</h2>
+            <p>Install the Android app for Bluetooth parking monitoring, instant alerts and your complete vehicle dashboard.</p>
+          </div>
+          <a className="visitor-app-download-button" href="https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk" target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">↓</span> Download Android App
+          </a>
+          <small>Official ParkMate APK · Latest available release</small>
         </section>
 
         {vehicle.contactPhone && <section className="visitor-contact-section">
