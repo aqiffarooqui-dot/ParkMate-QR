@@ -141,7 +141,6 @@ export default function App() {
     try {
       const clean = { ...form, shareContact: !!(form.showCall || form.showSms || form.showWhatsApp), registration: form.registration.trim().toUpperCase(), makeModel: form.makeModel.trim(), displayName: form.displayName.trim() }
       if (!clean.registration || !clean.makeModel) throw new Error('Registration number and make/model are required.')
-      const premiumActive = !!subscription?.active && (subscription.expiresAt ?? 0) > Date.now()
       const vehicleLimit = getPlanVehicleLimit(subscription, featureFlags, featureOverrides)
       if (!editing && vehicles.length >= vehicleLimit) throw new Error(premiumActive ? 'Your current plan vehicle limit has been reached.' : 'Free plan allows 1 vehicle. Upgrade to Plus or Pro to add more vehicles.')
       if (editing) await editVehicle(user.uid, editing, clean)
