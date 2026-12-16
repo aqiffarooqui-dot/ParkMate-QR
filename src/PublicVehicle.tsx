@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getPublicVehicle, submitParkingReport, submitAbuseReport, trackQrAnalytics } from './vehicleService'
-import { ensureChatIdentity, sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
+import { sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
 
 function readChatThread(token: string): string | null {
   try { return window.localStorage.getItem(`parkmate-chat-${token}`) } catch { return null }
