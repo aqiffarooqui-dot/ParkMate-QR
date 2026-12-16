@@ -32,7 +32,8 @@ jobs:
         run: |
           [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
           [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]
-          CURRENT_CODE=$(node -p "require('./public/version.json').versionCode")
+          curl --fail --silent --show-error --max-time 20 https://parkmate-qr.web.app/version.json -o "$RUNNER_TEMP/current-version.json"
+          CURRENT_CODE=$(node -e "const m=require(process.env.RUNNER_TEMP + '/current-version.json'); process.stdout.write(String(m.versionCode))")
           test "$VERSION_CODE" -gt "$CURRENT_CODE"
           echo "Release version $VERSION_NAME ($VERSION_CODE) is newer than manifest code $CURRENT_CODE."
 
