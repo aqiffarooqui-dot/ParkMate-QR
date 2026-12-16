@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
 import { auth, db } from './firebase'
-import { subscribeAbuseReports, updateAbuseReportStatus, type AbuseReport } from './vehicleService'
+import { resolveAbuseReportOwners, subscribeAbuseReports, updateAbuseReportStatus, type AbuseReport } from './vehicleService'
 
 export default function AdminDashboard() {
   const [user, setUser] = useState<User | null>(null)
@@ -39,7 +39,7 @@ export default function AdminDashboard() {
       setReports([])
       return
     }
-    return subscribeAbuseReports(setReports, e => setError(e.message))
+    return subscribeAbuseReports(items => { void resolveAbuseReportOwners(items).then(setReports) }, e => setError(e.message))
   }, [user, isAdmin])
 
   async function setStatus(report: AbuseReport, status: 'reviewed' | 'dismissed') {
@@ -81,7 +81,7 @@ export default function AdminDashboard() {
         <div className="admin-report-top"><span className={`admin-status ${report.status ?? 'pending'}`}>{report.status ?? 'pending'}</span><time>{new Date(report.createdAt).toLocaleString()}</time></div>
         <h3>{report.reason}</h3>
         <p className="admin-report-details">{report.details || 'No additional details provided.'}</p>
-        <div className="admin-report-meta"><span>QR token: <code>{report.token}</code></span><a href={`/v/${report.token}`} target="_blank" rel="noreferrer">Open QR page ↗</a></div>
+        <div className="admin-report-meta"><span>QR token: <code>{report.token}</code></span><a href={`/v/${report.token}`} target="_blank" rel="noreferrer">Open QR page ↗</a></div>{report.owner && <div className="admin-report-meta"><span>Owner: <b>{report.owner.displayName}</b></span><span>Email: <b>{report.owner.email}</b></span><span>UID: <code>{report.owner.uid}</code></span><span>Vehicle: <b>{report.owner.registration}</b>{report.owner.makeModel ? ' · ' + report.owner.makeModel : ''}</span></div>}
         {!report.status && <div className="admin-report-actions"><button disabled={busyId === report.id} onClick={() => setStatus(report, 'reviewed')}>{busyId === report.id ? 'Saving…' : 'Mark reviewed'}</button><button className="admin-dismiss" disabled={busyId === report.id} onClick={() => setStatus(report, 'dismissed')}>Dismiss</button></div>}
         {report.status && <p className="admin-reviewed-note">Updated {report.reviewedAt ? new Date(report.reviewedAt).toLocaleString() : ''}</p>}
       </article>)}
