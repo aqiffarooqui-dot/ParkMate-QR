@@ -114,7 +114,7 @@ jobs:
             sha256: fs.readFileSync(process.env.RUNNER_TEMP + '/parkmate.sha256', 'utf8').trim(),
             publishedAt: new Date().toISOString()
           };
-          fs.writeFileSync('public/version.json', JSON.stringify(manifest, null, 2) + '\\n');
+          fs.writeFileSync('public/version.json', JSON.stringify(manifest, null, 2));
           NODE
 
       - name: Deploy version manifest to Firebase Hosting
