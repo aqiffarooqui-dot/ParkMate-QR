@@ -196,7 +196,7 @@ object OTAUpdateManager {
                 AlertDialog.Builder(activity).setTitle("Allow ParkMate updates")
                     .setMessage("Enable 'Install unknown apps' for ParkMate. After enabling it, reopen ParkMate to continue the update.")
                     .setPositiveButton("Open settings") { _, _ ->
-                        activity.startActivity(Intent(Settings.ACTION_MANAGE_APP_UNKNOWN_SOURCES, Uri.parse("package:${activity.packageName}")))
+                        activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")))
                     }.setNegativeButton("Later", null).show()
                 return
             }
