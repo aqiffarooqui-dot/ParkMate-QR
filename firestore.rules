@@ -51,36 +51,48 @@ service cloud.firestore {
         && request.resource.data.updatedAt is int;
     }
 
-    // Trusted contacts are private account data. They are never readable from public QR pages or by admins.
+    // Trusted contacts remain private to the vehicle owner and require an active Pro subscription.
     match /users/{uid}/trustedContacts/{contactId} {
       allow read: if signedInAs(uid) && hasVehicleSecurityAccess(uid);
       allow create, update: if signedInAs(uid) && hasVehicleSecurityAccess(uid)
         && request.resource.data.keys().hasOnly(['name', 'phone', 'relation', 'createdAt', 'updatedAt'])
         && request.resource.data.keys().hasAll(['name', 'phone', 'relation', 'createdAt', 'updatedAt'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 60
-        && request.resource.data.phone is string
-        && request.resource.data.phone.size() >= 7
-        && request.resource.data.phone.size() <= 20
-        && request.resource.data.relation is string
-        && request.resource.data.relation.size() <= 40
-        && request.resource.data.createdAt is int
-        && request.resource.data.updatedAt is int;
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && request.resource.data.phone is string && request.resource.data.phone.size() >= 7 && request.resource.data.phone.size() <= 20
+        && request.resource.data.relation is string && request.resource.data.relation.size() <= 40
+        && request.resource.data.createdAt is int && request.resource.data.updatedAt is int;
       allow delete: if signedInAs(uid) && hasVehicleSecurityAccess(uid);
     }
 
     match /users/{uid}/vehicles/{vehicleId} {
-      // Vehicle care records are owner-only and never exposed through public QR documents.
+      // Vehicle care documents and service history are owner-only and Pro-gated.
       match /careDocuments/{documentId} {
         allow read: if signedInAs(uid) && hasVehicleCareAccess(uid);
         allow create: if signedInAs(uid) && hasVehicleCareAccess(uid)
           && request.resource.data.keys().hasOnly(['type', 'reference', 'expiryDate', 'reminderDays', 'createdAt'])
           && request.resource.data.type in ['RC', 'Insurance', 'PUC']
-          && request.resource.data.reference is string
-          && request.resource.data.reference.size() <= 80
+          && request.resource.data.reference is string && request.resource.data.reference.size() <= 80
           && request.resource.data.expiryDate is string
-          && request.resource.data.expiryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}    // Collection-group reads need a recursive match so the admin inventory can
+          && request.resource.data.expiryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2} if signedInAs(uid) || isAdmin();
+      allow create, update, delete: if signedInAs(uid);
+
+      match /parkingHistory/{locationId} {
+        allow read: if signedInAs(uid);
+        allow create: if signedInAs(uid)
+          && request.resource.data.keys().hasOnly(['latitude', 'longitude', 'accuracy', 'createdAt'])
+          && request.resource.data.latitude is number
+          && request.resource.data.latitude >= -90 && request.resource.data.latitude <= 90
+          && request.resource.data.longitude is number
+          && request.resource.data.longitude >= -180 && request.resource.data.longitude <= 180
+          && request.resource.data.accuracy is number
+          && request.resource.data.accuracy >= 0 && request.resource.data.accuracy <= 100000
+          && request.resource.data.createdAt is int;
+        allow update: if false;
+        allow delete: if signedInAs(uid);
+      }
+    }
+
+    // Collection-group reads need a recursive match so the admin inventory can
     // resolve every generated QR to its owning user and vehicle.
     match /{path=**}/vehicles/{vehicleId} {
       allow read: if isAdmin();
@@ -168,7 +180,7 @@ service cloud.firestore {
         }
       }
 
-      // Anonymous analytics contains only an event type and timestamp.
+      // Anonymous QR analytics stores event type and timestamp only.
       match /analytics/{eventId} {
         allow create: if exists(/databases/$(database)/documents/publicVehicles/$(token))
           && request.resource.data.keys().hasOnly(['eventType', 'createdAt'])
@@ -207,22 +219,11 @@ service cloud.firestore {
 
     match /appConfig/{configId} {
       allow get: if configId == 'payment' || configId == 'featureFlags';
-      allow list: if false;
-      allow create, update: if isAdmin() && configId == 'payment'
-        && request.resource.data.keys().hasOnly(['upiId', 'payeeName', 'instructions', 'updatedAt'])
-        && request.resource.data.upiId is string
-        && request.resource.data.upiId.size() <= 120;
       allow create, update: if isAdmin() && configId == 'featureFlags'
         && request.resource.data.keys().hasOnly(['flags', 'updatedAt'])
         && request.resource.data.flags is map
-        && request.resource.data.flags.keys().hasOnly([
-          'smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles',
-          'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'
-        ])
-        && request.resource.data.flags.keys().hasAll([
-          'smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles',
-          'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'
-        ])
+        && request.resource.data.flags.keys().hasOnly(['smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles', 'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'])
+        && request.resource.data.flags.keys().hasAll(['smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles', 'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'])
         && request.resource.data.flags.smartParking is bool
         && request.resource.data.flags.emergencyAlerts is bool
         && request.resource.data.flags.qrStudio is bool
@@ -232,6 +233,12 @@ service cloud.firestore {
         && request.resource.data.flags.qrAnalytics is bool
         && request.resource.data.flags.personalization is bool
         && request.resource.data.updatedAt is int;
+
+      allow list: if false;
+      allow create, update: if isAdmin() && configId == 'payment'
+        && request.resource.data.keys().hasOnly(['upiId', 'payeeName', 'instructions', 'updatedAt'])
+        && request.resource.data.upiId is string
+        && request.resource.data.upiId.size() <= 120;
     }
 
     match /premiumRequests/{requestId} {
@@ -265,14 +272,12 @@ service cloud.firestore {
 
     match /userFeatureAccess/{uid} {
       allow read: if signedInAs(uid) || isAdmin();
+      // Admin overrides are deny-only; true values cannot bypass subscription checks.
       allow create, update: if isAdmin()
         && request.resource.data.uid == uid
         && request.resource.data.keys().hasOnly(['uid', 'overrides', 'updatedAt'])
         && request.resource.data.overrides is map
-        && request.resource.data.overrides.keys().hasOnly([
-          'smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles',
-          'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'
-        ])
+        && request.resource.data.overrides.keys().hasOnly(['smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles', 'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'])
         && request.resource.data.updatedAt is int
         && (!('smartParking' in request.resource.data.overrides) || request.resource.data.overrides.smartParking is bool)
         && (!('emergencyAlerts' in request.resource.data.overrides) || request.resource.data.overrides.emergencyAlerts is bool)
@@ -284,6 +289,7 @@ service cloud.firestore {
         && (!('personalization' in request.resource.data.overrides) || request.resource.data.overrides.personalization is bool);
       allow delete: if isAdmin();
     }
+
     match /subscriptions/{uid} {
       allow read: if signedInAs(uid) || isAdmin();
       allow create, update: if isAdmin()
@@ -351,11 +357,8 @@ service cloud.firestore {
         allow create: if signedInAs(uid) && hasVehicleCareAccess(uid)
           && request.resource.data.keys().hasOnly(['date', 'odometer', 'details', 'nextDate', 'nextOdometer', 'createdAt'])
           && request.resource.data.date is string
-          && request.resource.data.odometer is number
-          && request.resource.data.odometer >= 0
-          && request.resource.data.details is string
-          && request.resource.data.details.size() > 0
-          && request.resource.data.details.size() <= 300
+          && request.resource.data.odometer is number && request.resource.data.odometer >= 0
+          && request.resource.data.details is string && request.resource.data.details.size() > 0 && request.resource.data.details.size() <= 300
           && (!('nextDate' in request.resource.data) || request.resource.data.nextDate is string)
           && (!('nextOdometer' in request.resource.data) || (request.resource.data.nextOdometer is number && request.resource.data.nextOdometer >= 0))
           && request.resource.data.createdAt is int;
