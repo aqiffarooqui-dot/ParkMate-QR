@@ -5,10 +5,42 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101827" />
     <meta name="description" content="ParkMate QR — your vehicle, connected with privacy." />
+    <meta name="color-scheme" content="dark" />
     <title>ParkMate QR</title>
+    <style>
+      :root { color-scheme: dark; font-family: Arial, sans-serif; background: #0c1421; color: #eaf0f8; }
+      * { box-sizing: border-box; }
+      body { min-width: 320px; min-height: 100vh; margin: 0; background: radial-gradient(ellipse at 80% 0%, #1c3045 0, transparent 42%), #0c1421; }
+      #boot-fallback { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+      .boot-card { width: min(100%, 440px); padding: 30px; border: 1px solid #29394b; border-radius: 24px; background: #121e2d; text-align: center; box-shadow: 0 24px 70px #0005; }
+      .boot-mark { display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto 18px; border-radius: 14px; background: #c7f36b; color: #14200a; font-size: 24px; font-weight: 800; }
+      .boot-card h1 { margin: 0 0 8px; font-size: 22px; }
+      .boot-card p { margin: 0; color: #aab8c9; font-size: 14px; line-height: 1.6; }
+      .boot-spinner { width: 24px; height: 24px; margin: 20px auto 0; border: 3px solid #ffffff24; border-top-color: #c7f36b; border-radius: 50%; animation: boot-spin .8s linear infinite; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .boot-spinner { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main id="boot-fallback" role="status" aria-live="polite">
+        <section class="boot-card">
+          <div class="boot-mark" aria-hidden="true">P</div>
+          <h1>Opening ParkMate QR</h1>
+          <p>Securely loading your vehicle page. Please wait a moment.</p>
+          <div class="boot-spinner" aria-hidden="true"></div>
+        </section>
+      </main>
+    </div>
+    <noscript>
+      <main id="boot-fallback">
+        <section class="boot-card">
+          <div class="boot-mark" aria-hidden="true">P</div>
+          <h1>JavaScript is required</h1>
+          <p>Please enable JavaScript in your browser and reload ParkMate QR.</p>
+        </section>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
