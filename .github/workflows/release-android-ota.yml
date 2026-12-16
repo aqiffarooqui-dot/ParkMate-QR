@@ -45,6 +45,11 @@ jobs:
           packages: 'platform-tools build-tools;35.0.0'
           accept-android-sdk-licenses: true
 
+      - name: Add Android Build Tools to PATH
+        run: |
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+
       - name: Configure Android signing
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
