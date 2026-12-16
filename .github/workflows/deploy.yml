@@ -26,6 +26,11 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+      - name: Preserve published OTA manifest
+        run: |
+          curl --fail --silent --show-error --max-time 20 https://parkmate-qr.web.app/version.json -o "$RUNNER_TEMP/current-version.json"
+          node -e "const m=require(process.env.RUNNER_TEMP + '/current-version.json'); if (!Number.isInteger(m.versionCode) || m.versionCode < 1 || !m.apkUrl || !m.sha256) process.exit(1)"
+          cp "$RUNNER_TEMP/current-version.json" dist/version.json
       - name: Authenticate Firebase CLI
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
