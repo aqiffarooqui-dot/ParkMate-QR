@@ -11,7 +11,7 @@ import AdminPanel from './AdminPanel'
 import ChatInbox from './ChatInbox'
 import NotificationCenter from './NotificationCenter'
 import PremiumCenter from './PremiumCenter'
-import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeQrAnalytics, subscribeReports, subscribeVehicles, updateVehicleContactSettings, type QrAnalyticsEvent } from './vehicleService'
+import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeQrAnalytics, subscribeReports, subscribeVehicles, updateVehicleContactSettings, migratePublicQrOwnerUid, type QrAnalyticsEvent } from './vehicleService'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const ADMIN_UID = 'TNgeP3B7iJf3NevBAGVBXyy8igg1'
@@ -80,6 +80,10 @@ export default function App() {
     if (!user) { setVehicles([]); setReports({}); setParkingHistory({}); setSelectedVehicleId(''); return }
     return subscribeVehicles(user.uid, setVehicles, e => setError(e.message))
   }, [user])
+  useEffect(() => {
+    if (!user || !vehicles.length) return
+    migratePublicQrOwnerUid(vehicles).catch(e => setError(e instanceof Error ? e.message : 'Could not secure legacy QR records.'))
+  }, [user, vehicles])
   useEffect(() => {
     if (!vehicles.length) { setSelectedVehicleId(''); return }
     if (!selectedVehicleId || !vehicles.some(vehicle => vehicle.id === selectedVehicleId)) setSelectedVehicleId(vehicles[0].id)
