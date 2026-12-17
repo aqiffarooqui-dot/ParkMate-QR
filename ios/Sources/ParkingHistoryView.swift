@@ -2,6 +2,11 @@ import SwiftUI
 import CoreLocation
 import FirebaseFirestore
 
+private struct ParkingVehicleChoice: Identifiable {
+    let id: String
+    let registration: String
+}
+
 @MainActor
 final class ParkMateLocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var location: CLLocation?
@@ -46,7 +51,7 @@ final class ParkMateLocationManager: NSObject, ObservableObject, CLLocationManag
 struct ParkingHistoryView: View {
     let uid: String
     @StateObject private var locator = ParkMateLocationManager()
-    @State private var vehicles: [(id: String, registration: String)] = []
+    @State private var vehicles: [ParkingVehicleChoice] = []
     @State private var selectedVehicle = ""
     @State private var records: [QueryDocumentSnapshot] = []
     @State private var busy = false
@@ -68,7 +73,7 @@ struct ParkingHistoryView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 12) {
                             Picker("Vehicle", selection: $selectedVehicle) {
-                                ForEach(vehicles, id: \.id) { item in Text(item.registration).tag(item.id) }
+                                ForEach(vehicles) { item in Text(item.registration).tag(item.id) }
                             }.pickerStyle(.menu)
                             Button {
                                 locator.capture()
@@ -128,7 +133,7 @@ struct ParkingHistoryView: View {
     private func loadVehicles() {
         db.collection("users").document(uid).collection("vehicles").addSnapshotListener { snapshot, error in
             if let error { message = error.localizedDescription; return }
-            vehicles = snapshot?.documents.map { ($0.documentID, $0.get("registration") as? String ?? "Vehicle") } ?? []
+            vehicles = snapshot?.documents.map { ParkingVehicleChoice(id: $0.documentID, registration: $0.get("registration") as? String ?? "Vehicle") } ?? []
             if selectedVehicle.isEmpty { selectedVehicle = vehicles.first?.id ?? "" }
             listenHistory()
         }
