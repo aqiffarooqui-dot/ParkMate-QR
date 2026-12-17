@@ -6,15 +6,15 @@ on:
       version_name:
         description: Release version name
         required: true
-        default: '1.1.1'
+        default: '1.1.2'
       version_code:
         description: Android versionCode (must be greater than the current manifest)
         required: true
-        default: '11'
+        default: '12'
       release_notes:
         description: What's new in this APK (shown to users before download and after update)
         required: false
-        default: 'Improved QR visitor chat notifications with high-priority popup behavior, sound and vibration reliability.'
+        default: 'Google Sign-In, QR visitor experience updates, futuristic glass UI, and notification reliability improvements.'
 
 permissions:
   contents: write
@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ota-release-ready
 
       - name: Validate release version
         env:
