@@ -2265,14 +2265,14 @@ class MainActivity : ComponentActivity() {
                         OutlinedButton(onClick = { resetForm() }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
                     }
                 }
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                    if (vehicles.isEmpty()) item {
+                Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (vehicles.isEmpty()) {
                         CardBlock {
                             Text("Your garage is empty", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("Add your first car, bike or scooter to get started.", color = Muted, fontSize = 13.sp)
                         }
                     }
-                    items(vehicles, key = { it.id }) { vehicle ->
+                    vehicles.forEach { vehicle ->
                         CardBlock {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
