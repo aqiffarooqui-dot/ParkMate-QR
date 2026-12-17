@@ -114,11 +114,11 @@ import java.io.FileOutputStream
 
 private const val PARKMATE_ADMIN_UID = "TNgeP3B7iJf3NevBAGVBXyy8igg1"
 
-private var Ink by mutableStateOf(Color(0xFF09131F))
-private var Panel by mutableStateOf(Color(0xFF142235))
-private var PanelSoft by mutableStateOf(Color(0xFF1B2D42))
+private var Ink by mutableStateOf(Color(0xFF080F1D))
+private var Panel by mutableStateOf(Color(0xB31A2B48))
+private var PanelSoft by mutableStateOf(Color(0xCC263D60))
 private var Lime by mutableStateOf(Color(0xFFC7F36B))
-private var Mint by mutableStateOf(Color(0xFF70E1D1))
+private var Mint by mutableStateOf(Color(0xFF62DFFF))
 private var Muted by mutableStateOf(Color(0xFF9BAABD))
 
 private fun applyParkMatePalette(name: String) {
@@ -136,8 +136,8 @@ private fun applyParkMatePalette(name: String) {
             Lime = Color(0xFFFFB36B); Mint = Color(0xFFFFD0A3); Muted = Color(0xFFD5B5B4)
         }
         else -> {
-            Ink = Color(0xFF09131F); Panel = Color(0xFF142235); PanelSoft = Color(0xFF1B2D42)
-            Lime = Color(0xFFC7F36B); Mint = Color(0xFF70E1D1); Muted = Color(0xFF9BAABD)
+            Ink = Color(0xFF080F1D); Panel = Color(0xB31A2B48); PanelSoft = Color(0xCC263D60)
+            Lime = Color(0xFFC7F36B); Mint = Color(0xFF62DFFF); Muted = Color(0xFF9BAABD)
         }
     }
 }
@@ -491,9 +491,9 @@ class MainActivity : ComponentActivity() {
                             .navigationBarsPadding()
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         shape = RoundedCornerShape(30.dp),
-                        color = Color(0xF0142235),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-                        shadowElevation = 16.dp
+                        color = Color(0xB31A2B48),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665CAEFF)),
+                        shadowElevation = 22.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -3038,9 +3038,9 @@ class MainActivity : ComponentActivity() {
     private fun MetricCard(modifier: Modifier, label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
         Card(
             modifier = modifier.animateContentSize(),
-            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.065f)),
-            shape = RoundedCornerShape(18.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+            colors = CardDefaults.cardColors(containerColor = Color(0x991C3152)),
+            shape = RoundedCornerShape(20.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x555CAEFF))
         ) {
             Column(Modifier.padding(15.dp)) {
                 Icon(icon, contentDescription = null, tint = Mint, modifier = Modifier.size(19.dp))
@@ -3056,8 +3056,8 @@ class MainActivity : ComponentActivity() {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color.White.copy(alpha = 0.065f))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(listOf(Color(0xCC263F66), Color(0x99152543), Color(0xAA302653))))
+                .border(1.dp, Color(0x665CAEFF), RoundedCornerShape(22.dp))
                 .padding(18.dp)
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
