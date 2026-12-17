@@ -659,3 +659,48 @@ input:focus,select:focus,textarea:focus{
   .auth-card,.panel,.empty-state,.vehicle-card,.privacy-note,.public-card,.qr-modal,
   .visitor-vehicle-card,.visitor-report-card,.success-panel,.visitor-contact-card{background:#14243a}
 }
+
+
+/* Glass UI refinements: preserve theme identity and button semantics */
+button.secondary,button.danger,.theme-option,.admin-settings-pill{
+  background:rgba(255,255,255,.075);
+  color:#eaf3ff;
+  border:1px solid rgba(157,190,255,.2);
+  box-shadow:inset 0 1px rgba(255,255,255,.08);
+}
+button.danger,.app-shell .card-actions button.danger{
+  background:rgba(230,75,103,.16);
+  color:#ffb8c4;
+  border-color:rgba(255,123,150,.28);
+}
+button.text-button{background:transparent;color:var(--pm-cyan);border-color:transparent;box-shadow:none}
+.theme-option.active,.theme-midnight .theme-option.active{
+  background:linear-gradient(115deg,#347ff2,#7564f6 58%,#36c9e7);
+  color:#fff;border-color:rgba(190,218,255,.34);
+}
+.app-shell .topbar,.app-shell .settings-panel,.app-shell .vehicle-switcher,
+.app-shell .form-panel,.app-shell .hero,.app-shell .membership-highlight{
+  background:linear-gradient(145deg,rgba(30,48,76,.76),rgba(12,24,43,.82));
+  border-color:var(--pm-glass-border);
+  box-shadow:var(--pm-glow),0 22px 65px rgba(0,0,0,.2);
+  -webkit-backdrop-filter:blur(22px) saturate(145%);
+  backdrop-filter:blur(22px) saturate(145%);
+}
+.app-shell .hero{overflow:hidden}
+.app-shell .hero-art{
+  background:linear-gradient(145deg,rgba(77,147,255,.22),rgba(139,106,255,.16));
+  border-color:rgba(151,190,255,.24);
+  box-shadow:inset 0 1px rgba(255,255,255,.14),0 18px 45px rgba(0,0,0,.22);
+}
+.app-shell .topbar{background:rgba(8,15,29,.76)}
+.app-shell .form-panel{background:linear-gradient(145deg,rgba(30,48,76,.76),rgba(12,24,43,.82))}
+.app-shell input:focus,.app-shell select:focus,.app-shell textarea:focus{border-color:var(--pm-cyan);box-shadow:0 0 0 3px rgba(85,229,255,.12),0 0 22px rgba(85,229,255,.12)}
+.theme-ocean{--pm-blue:#59c7ff;--pm-cyan:#78e5ff;--pm-violet:#6d9dff}
+.theme-emerald{--pm-blue:#54d6b1;--pm-cyan:#7de2a8;--pm-violet:#73b9a4}
+.theme-sunset{--pm-blue:#ff9d83;--pm-cyan:#ffc078;--pm-violet:#df85b5}
+.theme-ocean .app-shell .hero-art,.theme-ocean .app-shell .vehicle-icon{border-color:rgba(89,199,255,.28)}
+.theme-emerald .app-shell .hero-art,.theme-emerald .app-shell .vehicle-icon{border-color:rgba(125,226,168,.28)}
+.theme-sunset .app-shell .hero-art,.theme-sunset .app-shell .vehicle-icon{border-color:rgba(255,176,120,.28)}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
