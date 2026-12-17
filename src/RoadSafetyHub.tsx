@@ -47,6 +47,7 @@ export default function RoadSafetyHub() {
   const [checked, setChecked] = useState<string[]>([])
   const [questionIndex, setQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState<number[]>([])
+  const [quizComplete, setQuizComplete] = useState(false)
   const [distance, setDistance] = useState('100')
   const [fuel, setFuel] = useState('8')
   const [price, setPrice] = useState('100')
@@ -63,7 +64,13 @@ export default function RoadSafetyHub() {
 
   function nextQuestion() {
     if (questionIndex < questions.length - 1) setQuestionIndex(index => index + 1)
-    else { setQuestionIndex(0); setAnswers([]) }
+    else setQuizComplete(true)
+  }
+
+  function restartQuiz() {
+    setQuestionIndex(0)
+    setAnswers([])
+    setQuizComplete(false)
   }
 
   const tabs: [Tab, string, string][] = [
@@ -94,7 +101,7 @@ export default function RoadSafetyHub() {
 
     {tab === 'signs' && <div className="road-hub-card"><div className="road-hub-section-heading"><div><p className="eyebrow">QUICK REFERENCE</p><h3>Common road signs</h3></div><span>LEARN &amp; REVISE</span></div><div className="road-hub-sign-grid">{signs.map(([icon, title, body]) => <article className="road-hub-sign" key={title}><span>{icon}</span><b>{title}</b><p>{body}</p></article>)}</div><p className="road-hub-disclaimer">Illustrative symbols are learning aids, not exact reproductions of official Indian road-sign artwork.</p></div>}
 
-    {tab === 'quiz' && <div className="road-hub-card road-hub-quiz"><p className="eyebrow">KNOWLEDGE CHECK · {questionIndex + 1} / {questions.length}</p><div className="road-hub-progress"><span style={{ width: ((questionIndex + 1) / questions.length * 100) + '%' }} /></div><h3>{questions[questionIndex].q}</h3><div className="road-hub-options">{questions[questionIndex].options.map((option, index) => <button key={option} disabled={answers[questionIndex] !== undefined} className={answers[questionIndex] !== undefined && index === questions[questionIndex].answer ? 'correct' : answers[questionIndex] === index ? 'incorrect' : ''} onClick={() => answerQuestion(index)}>{option}</button>)}</div>{answers[questionIndex] !== undefined && <div className="road-hub-feedback"><b>{answers[questionIndex] === questions[questionIndex].answer ? 'Correct — well done!' : 'Not quite. Learn the safe action:'}</b><p>{questions[questionIndex].why}</p><button onClick={nextQuestion}>{questionIndex === questions.length - 1 ? 'See score & restart' : 'Next question'}</button></div>}<p className="road-hub-score">Current score: {score} / {answers.length}</p></div>}
+    {tab === 'quiz' && <div className="road-hub-card road-hub-quiz">{quizComplete ? <><p className="eyebrow">QUIZ COMPLETE</p><h3>Your score: {score} / {questions.length}</h3><p>{score === questions.length ? 'Excellent work. Keep following safe driving practices.' : 'Review the rules and signs, then try again.'}</p><button onClick={restartQuiz}>Restart quiz</button></> : <><p className="eyebrow">KNOWLEDGE CHECK · {questionIndex + 1} / {questions.length}</p><div className="road-hub-progress"><span style={{ width: ((questionIndex + 1) / questions.length * 100) + '%' }} /></div><h3>{questions[questionIndex].q}</h3><div className="road-hub-options">{questions[questionIndex].options.map((option, index) => <button key={option} disabled={answers[questionIndex] !== undefined} className={answers[questionIndex] !== undefined && index === questions[questionIndex].answer ? 'correct' : answers[questionIndex] === index ? 'incorrect' : ''} onClick={() => answerQuestion(index)}>{option}</button>)}</div>{answers[questionIndex] !== undefined && <div className="road-hub-feedback"><b>{answers[questionIndex] === questions[questionIndex].answer ? 'Correct — well done!' : 'Not quite. Learn the safe action:'}</b><p>{questions[questionIndex].why}</p><button onClick={nextQuestion}>{questionIndex === questions.length - 1 ? 'View final score' : 'Next question'}</button></div>}<p className="road-hub-score">Current score: {score} / {answers.length}</p></>}</div>}
 
     {tab === 'checklist' && <div className="road-hub-card"><div className="road-hub-section-heading"><div><p className="eyebrow">BEFORE YOU MOVE</p><h3>Pre-drive safety check</h3></div><span>{checked.length}/{checklistItems.length} DONE</span></div><div className="road-hub-checklist">{checklistItems.map(item => <label key={item}><input type="checkbox" checked={checked.includes(item)} onChange={event => setChecked(old => event.target.checked ? [...old, item] : old.filter(value => value !== item))}/><span>{item}</span></label>)}</div><div className="road-hub-check-footer"><span>{checked.length === checklistItems.length ? 'Ready — drive safely.' : 'Complete the checks relevant to your vehicle.'}</span><button className="road-hub-link" onClick={() => setChecked([])}>Reset checklist</button></div></div>}
 
