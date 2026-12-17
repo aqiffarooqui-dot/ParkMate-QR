@@ -84,7 +84,7 @@ fun NativeRoadSafetyScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = panelColor),
+            colors = CardDefaults.cardColors(containerColor = roadPanel),
             shape = RoundedCornerShape(24.dp)
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -176,7 +176,7 @@ fun NativeRoadSafetyScreen() {
                     ) {
                         Text(if (checked.contains(index)) "☑" else "□", color = roadLime, fontSize = 20.sp)
                         Spacer(Modifier.width(10.dp))
-                        Text(item, color = if (checked.contains(index)) Muted else Color.White, fontSize = 13.sp)
+                        Text(item, color = if (checked.contains(index)) roadMuted else Color.White, fontSize = 13.sp)
                     }
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                 }
@@ -217,7 +217,7 @@ private fun SafetyCard(panelColor: Color, content: @Composable ColumnScope.() ->
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = roadPanel)
+        colors = CardDefaults.cardColors(containerColor = panelColor)
     ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
     }
