@@ -7,3 +7,8 @@ dist
 *.log
 *.jks
 *.keystore
+
+# iOS local Firebase configuration and generated Xcode files
+ios/App/Resources/GoogleService-Info.plist
+ios/*.xcodeproj/
+ios/DerivedData/

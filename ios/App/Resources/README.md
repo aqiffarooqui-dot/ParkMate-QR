@@ -1,0 +1,1 @@
+Place the Firebase GoogleService-Info.plist for bundle ID com.parkmate.ios in this folder during local setup. Do not commit production credentials. GitHub Actions accepts GOOGLE_SERVICE_INFO_PLIST_BASE64 as a repository secret.
