@@ -1943,7 +1943,7 @@ class MainActivity : ComponentActivity() {
                 message = error.localizedMessage ?: "Could not export sticker."
             }
         }
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(top = 20.dp)) {
                 Text("PARKMATE QR STUDIO", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
                 Text("Your parking QR", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
@@ -2017,7 +2017,7 @@ class MainActivity : ComponentActivity() {
                             }, modifier = Modifier.fillMaxWidth()) { Text("Preview public QR page") }
                         }
                     }
-                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
+                    if (message.isNotBlank()) Text(message, color = Muted, fontSize = 12.sp)
                 }
             }
         }
