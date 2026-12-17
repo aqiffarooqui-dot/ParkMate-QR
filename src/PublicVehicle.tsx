@@ -26,6 +26,8 @@ type PublicVehicleData = {
 export default function PublicVehicle({ token }: { token: string }) {
   const [vehicle, setVehicle] = useState<PublicVehicleData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [category, setCategory] = useState('Please move your vehicle')
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
@@ -46,8 +48,38 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [chatError, setChatError] = useState('')
 
   useEffect(() => {
-    getPublicVehicle(token).then(data => setVehicle(data)).catch(() => setError('Could not load this vehicle. Please try again.')).finally(() => setLoading(false))
-  }, [token])
+    let active = true
+    let timedOut = false
+    setLoading(true)
+    setLoadError('')
+    const timeout = window.setTimeout(() => {
+      if (!active) return
+      timedOut = true
+      setLoading(false)
+      setLoadError('The vehicle server is taking too long to respond. Check your internet connection and try again.')
+    }, 12000)
+
+    getPublicVehicle(token)
+      .then(data => {
+        if (!active || timedOut) return
+        setVehicle(data)
+        if (!data) setLoadError('This QR is invalid, disabled, or no longer available.')
+      })
+      .catch((reason: unknown) => {
+        if (!active || timedOut) return
+        const detail = reason instanceof Error ? reason.message : 'Please check your internet connection.'
+        setLoadError(`Could not load this vehicle. ${detail}`)
+      })
+      .finally(() => {
+        if (active && !timedOut) setLoading(false)
+        window.clearTimeout(timeout)
+      })
+
+    return () => {
+      active = false
+      window.clearTimeout(timeout)
+    }
+  }, [token, loadAttempt])
 
   useEffect(() => { if (vehicle) void trackQrAnalytics(token, 'page_view') }, [vehicle, token])
 
@@ -135,8 +167,9 @@ export default function PublicVehicle({ token }: { token: string }) {
       </section> : !vehicle ? <section className="visitor-state-card">
         <div className="visitor-state-icon">!</div>
         <p className="visitor-kicker">PARKMATE QR</p>
-        <h1>QR not found</h1>
-        <p>This QR may be invalid or may no longer be active. Please contact the vehicle owner directly if needed.</p>
+        <h1>{loadError ? 'Unable to open this QR' : 'QR not found'}</h1>
+        <p>{loadError || 'This QR may be invalid or may no longer be active. Please contact the vehicle owner directly if needed.'}</p>
+        <button type="button" className="visitor-submit-button" onClick={() => { setVehicle(null); setLoadAttempt(value => value + 1) }}>Try again</button>
       </section> : <>
         <section className="visitor-intro">
           <div>
