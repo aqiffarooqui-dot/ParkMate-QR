@@ -526,8 +526,8 @@ class MainActivity : ComponentActivity() {
                                     onClick = { tab = destination },
                                     modifier = Modifier.weight(1f).height(56.dp),
                                     shape = RoundedCornerShape(22.dp),
-                                    color = pillColor,
-                                    contentColor = if (selected) Ink else Muted
+                                    color = if (selected) Color(0xFF62DFFF) else pillColor,
+                                    contentColor = if (selected) Color(0xFF071426) else Muted
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxSize().padding(horizontal = 1.dp, vertical = 7.dp),
@@ -552,7 +552,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding)) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(Color(0xFF101D34), Ink, Color(0xFF090F1D))))
+                        .padding(padding)
+                ) {
                     if (signedInUser == null) {
                         NativeLoginScreen(auth)
                     } else {
