@@ -1353,7 +1353,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
+                    if (message.isNotBlank()) { Text(message, color = Muted, fontSize = 12.sp) }
                     }
                 }
             }
@@ -1453,7 +1453,7 @@ class MainActivity : ComponentActivity() {
             dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text("Cancel") } }
         )
 
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(top = 20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -1967,7 +1967,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    if (selected != null && bitmap != null && stickerBitmap != null) item {
+                    if (selected != null && bitmap != null && stickerBitmap != null) {
                         CardBlock {
                             SectionTitle("Printable QR sticker", selected.getString("registration") ?: "Vehicle QR")
                             Text("STICKER STYLE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
