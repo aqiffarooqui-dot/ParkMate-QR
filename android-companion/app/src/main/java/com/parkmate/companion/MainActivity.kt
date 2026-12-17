@@ -1952,9 +1952,9 @@ class MainActivity : ComponentActivity() {
             if (user == null) {
                 CardBlock { SectionTitle("Sign in required", "Sign in from the Home tab to manage your QR codes.") }
             } else {
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                    if (vehicles.isEmpty()) item { CardBlock { SectionTitle("No vehicles yet", "Add a vehicle in My Garage first.") } }
-                    items(vehicles, key = { it.id }) { vehicle ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
+                    if (vehicles.isEmpty()) { CardBlock { SectionTitle("No vehicles yet", "Add a vehicle in My Garage first.") } }
+                    vehicles.forEach { vehicle ->
                         val active = !vehicle.getString("qrToken").isNullOrBlank() && vehicle.getBoolean("qrDisabled") != true
                         CardBlock {
                             Text(vehicle.getString("registration") ?: "Vehicle", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
