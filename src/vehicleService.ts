@@ -72,7 +72,7 @@ export async function updateVehicleContactSettings(uid: string, id: string, sett
   if (!saved.exists()) throw new Error('Vehicle was not found.')
   const vehicle = { id, ...saved.data() } as Vehicle
   if (vehicle.qrToken && !vehicle.qrDisabled) {
-    await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id, uid))
+    await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
   }
 }
 
@@ -100,7 +100,7 @@ export async function regenerateVehicleQR(uid: string, vehicle: Vehicle) {
   const token = crypto.randomUUID().replace(/-/g, '')
   if (vehicle.qrToken && !vehicle.qrDisabled) await deleteDoc(publicVehicleDoc(vehicle.qrToken))
   await updateDoc(doc(db, 'users', uid, 'vehicles', vehicle.id), { qrToken: token, qrDisabled: false, updatedAt: Date.now() })
-  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id, uid))
+  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id))
   return token
 }
 
