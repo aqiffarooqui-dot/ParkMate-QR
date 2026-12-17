@@ -526,7 +526,7 @@ class MainActivity : ComponentActivity() {
                                     onClick = { tab = destination },
                                     modifier = Modifier.weight(1f).height(56.dp),
                                     shape = RoundedCornerShape(22.dp),
-                                    color = if (selected) Color(0xFF62DFFF) else pillColor,
+                                    color = if (selected) Lime else pillColor,
                                     contentColor = if (selected) Color(0xFF071426) else Muted
                                 ) {
                                     Column(
@@ -3060,7 +3060,7 @@ class MainActivity : ComponentActivity() {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(listOf(Color(0xCC263F66), Color(0x99152543), Color(0xAA302653))))
+                .background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.78f), Panel.copy(alpha = 0.58f), PanelSoft.copy(alpha = 0.68f))))
                 .border(1.dp, Color(0x665CAEFF), RoundedCornerShape(22.dp))
                 .padding(18.dp)
                 .animateContentSize(),
