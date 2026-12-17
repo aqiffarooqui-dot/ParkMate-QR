@@ -1353,7 +1353,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    if (message.isNotBlank()) { Text(message, color = Muted, fontSize = 12.sp) }
+                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
                     }
                 }
             }
