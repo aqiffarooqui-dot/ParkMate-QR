@@ -704,7 +704,7 @@ class MainActivity : ComponentActivity() {
             onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
         }
         Column(
-            Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp),
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SectionTitle("Automated parking setup", "Configure Bluetooth-based parking detection. When your car disconnects, ParkMate saves its parking location.")
@@ -2918,15 +2918,15 @@ class MainActivity : ComponentActivity() {
         }
         Box(
             modifier = Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color(0xFF172B40), Ink, Ink))
+                Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.62f), Ink, Color(0xFF070D18)))
             ).padding(24.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Panel)
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                    .background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.92f), PanelSoft.copy(alpha = 0.72f), Panel.copy(alpha = 0.88f))))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
