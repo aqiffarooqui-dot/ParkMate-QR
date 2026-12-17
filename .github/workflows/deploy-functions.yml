@@ -30,7 +30,7 @@ jobs:
 
       - name: Install Cloud Functions dependencies
         working-directory: functions
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Deploy Cloud Functions only
         env:
