@@ -38,6 +38,7 @@ fun NativeRoadSafetyScreen() {
     var quizIndex by remember { mutableIntStateOf(0) }
     var answer by remember { mutableIntStateOf(-1) }
     var score by remember { mutableIntStateOf(0) }
+    var quizComplete by remember { mutableStateOf(false) }
     val checked = remember { mutableStateListOf<Int>() }
     val sections = listOf("Overview", "Rules", "Signs", "Quiz", "Checklist", "Tools", "Emergency")
     val rules = listOf(
@@ -147,24 +148,41 @@ fun NativeRoadSafetyScreen() {
                 Text("Symbols are learning aids, not exact reproductions of official Indian road-sign artwork.", color = roadMuted, fontSize = 11.sp)
             }
             "Quiz" -> SafetyCard(roadPanel) {
-                val q = questions[quizIndex]
-                Text("KNOWLEDGE CHECK · ${quizIndex + 1} / ${questions.size}", color = roadMint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text(q.first, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                q.second.forEachIndexed { index, option ->
-                    OutlinedButton(
-                        onClick = { if (answer == -1) { answer = index; if (index == q.third) score++ } },
-                        enabled = answer == -1,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(option) }
-                }
-                if (answer != -1) {
-                    Text(if (answer == q.third) "Correct — well done!" else "Not quite. Review the safe action.", color = roadLime, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = {
-                        if (quizIndex == questions.lastIndex) { quizIndex = 0; score = 0 } else quizIndex++
+                if (quizComplete) {
+                    Text("QUIZ COMPLETE", color = roadMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Your score: $score / ${questions.size}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (score == questions.size) "Excellent work. Keep following safe driving practices."
+                        else "Review the rules and signs, then try again.",
+                        color = roadMuted,
+                        fontSize = 13.sp
+                    )
+                    Button(onClick = {
+                        quizIndex = 0
                         answer = -1
-                    }) { Text(if (quizIndex == questions.lastIndex) "Score: $score / ${questions.size} · Restart" else "Next question") }
+                        score = 0
+                        quizComplete = false
+                    }) { Text("Restart quiz") }
+                } else {
+                    val q = questions[quizIndex]
+                    Text("KNOWLEDGE CHECK · ${quizIndex + 1} / ${questions.size}", color = roadMint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(q.first, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    q.second.forEachIndexed { index, option ->
+                        OutlinedButton(
+                            onClick = { if (answer == -1) { answer = index; if (index == q.third) score++ } },
+                            enabled = answer == -1,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(option) }
+                    }
+                    if (answer != -1) {
+                        Text(if (answer == q.third) "Correct — well done!" else "Not quite. Review the safe action.", color = roadLime, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = {
+                            if (quizIndex == questions.lastIndex) quizComplete = true else quizIndex++
+                            answer = -1
+                        }) { Text(if (quizIndex == questions.lastIndex) "View final score" else "Next question") }
+                    }
+                    Text("Score: $score", color = roadMuted, fontSize = 12.sp)
                 }
-                Text("Score: $score", color = roadMuted, fontSize = 12.sp)
             }
             "Checklist" -> SafetyCard(roadPanel) {
                 Text("Pre-drive safety check", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
