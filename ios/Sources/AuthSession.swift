@@ -3,6 +3,7 @@ import Combine
 import FirebaseAuth
 import FirebaseCore
 import FirebaseFirestore
+import FirebaseMessaging
 import GoogleSignIn
 import UIKit
 
