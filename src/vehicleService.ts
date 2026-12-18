@@ -16,7 +16,7 @@ export type AbuseReport = {
   reviewedAt?: number
 }
 
-function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
+function publicVehicleData(vehicle: Vehicle, vehicleId: string, ownerUid: string) {
   const showPhone = vehicle.showPhone ?? false
   const showCall = vehicle.showCall ?? vehicle.shareContact ?? false
   const showSms = vehicle.showSms ?? vehicle.shareContact ?? false
@@ -24,6 +24,7 @@ function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
   const hasContactAction = showPhone || showCall || showSms || showWhatsApp
   return {
     vehicleId,
+    ownerUid,
     registration: vehicle.registration,
     type: vehicle.type,
     makeModel: vehicle.makeModel,
@@ -57,7 +58,7 @@ export async function editVehicle(uid: string, id: string, input: VehicleInput) 
   if (saved.exists()) {
     const vehicle = { id, ...saved.data() } as Vehicle
     if (vehicle.qrToken && !vehicle.qrDisabled) {
-      await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
+      await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id, uid))
     }
   }
 }
@@ -70,7 +71,7 @@ export async function updateVehicleContactSettings(uid: string, id: string, sett
   if (!saved.exists()) throw new Error('Vehicle was not found.')
   const vehicle = { id, ...saved.data() } as Vehicle
   if (vehicle.qrToken && !vehicle.qrDisabled) {
-    await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
+    await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id, uid))
   }
 }
 
@@ -84,7 +85,7 @@ export async function removeVehicle(uid: string, id: string, qrToken?: string) {
 export async function createVehicleQR(uid: string, vehicle: Vehicle) {
   const token = vehicle.qrToken || crypto.randomUUID().replace(/-/g, '')
   await updateDoc(doc(db, 'users', uid, 'vehicles', vehicle.id), { qrToken: token, qrDisabled: false, updatedAt: Date.now() })
-  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id))
+  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id, uid))
   return token
 }
 
@@ -98,7 +99,7 @@ export async function regenerateVehicleQR(uid: string, vehicle: Vehicle) {
   const token = crypto.randomUUID().replace(/-/g, '')
   if (vehicle.qrToken && !vehicle.qrDisabled) await deleteDoc(publicVehicleDoc(vehicle.qrToken))
   await updateDoc(doc(db, 'users', uid, 'vehicles', vehicle.id), { qrToken: token, qrDisabled: false, updatedAt: Date.now() })
-  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id))
+  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id, uid))
   return token
 }
 
