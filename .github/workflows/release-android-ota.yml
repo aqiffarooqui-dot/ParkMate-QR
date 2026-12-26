@@ -6,15 +6,20 @@ on:
       version_name:
         description: Release version name
         required: true
-        default: '1.1.2'
+        default: '1.1.5'
       version_code:
         description: Android versionCode (must be greater than the current manifest)
         required: true
-        default: '12'
+        default: '15'
       release_notes:
         description: What's new in this APK (shown to users before download and after update)
         required: false
-        default: 'Google Sign-In, QR visitor experience updates, futuristic glass UI, and notification reliability improvements.'
+        default: 'Google Sign-In, reliable QR visitor experience, admin alerts, Road Safety Hub, Vehicle Care, trusted contacts, improved navigation and stability fixes.'
+
+  push:
+    branches: [ota-release-ready]
+    paths:
+      - '.github/release-trigger.json'
 
 permissions:
   contents: write
@@ -25,12 +30,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ota-release-ready
+          ref: ${{ github.sha }}
+
+      - name: Resolve release metadata
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            VERSION_NAME=$(node -e "const x=require('./.github/release-trigger.json'); process.stdout.write(String(x.versionName || ''))")
+            VERSION_CODE=$(node -e "const x=require('./.github/release-trigger.json'); process.stdout.write(String(x.versionCode || ''))")
+            RELEASE_NOTES=$(node -e "const x=require('./.github/release-trigger.json'); process.stdout.write(String(x.releaseNotes || ''))")
+          else
+            VERSION_NAME="$INPUT_VERSION_NAME"
+            VERSION_CODE="$INPUT_VERSION_CODE"
+            RELEASE_NOTES="$INPUT_RELEASE_NOTES"
+          fi
+          test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "RELEASE_NOTES=$RELEASE_NOTES" >> "$GITHUB_ENV"
 
       - name: Validate release version
-        env:
-          VERSION_NAME: ${{ inputs.version_name }}
-          VERSION_CODE: ${{ inputs.version_code }}
         run: |
           [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
           [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]
@@ -76,10 +100,7 @@ jobs:
 
       - name: Build signed APK
         working-directory: android-companion
-        env:
-          VERSION_NAME: ${{ inputs.version_name }}
-          VERSION_CODE: ${{ inputs.version_code }}
-        run: gradle assembleRelease -PVERSION_NAME="$VERSION_NAME" -PVERSION_CODE="$VERSION_CODE"
+        run: gradle testDebugUnitTest assembleRelease -PVERSION_NAME="$VERSION_NAME" -PVERSION_CODE="$VERSION_CODE"
 
       - name: Verify APK signature and checksum
         run: |
@@ -90,8 +111,6 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION_NAME: ${{ inputs.version_name }}
-          RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
           APK=android-companion/app/build/outputs/apk/release/app-release.apk
           TAG="parkmate-v$VERSION_NAME"
@@ -103,10 +122,6 @@ jobs:
           fi
 
       - name: Generate Hosting manifest
-        env:
-          VERSION_NAME: ${{ inputs.version_name }}
-          VERSION_CODE: ${{ inputs.version_code }}
-          RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
           node <<'NODE'
           const fs = require('node:fs');
@@ -126,8 +141,17 @@ jobs:
       - name: Deploy version manifest to Firebase Hosting
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: parkmate-qr
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
         run: |
           test -n "$FIREBASE_SERVICE_ACCOUNT"
+          for name in VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_STORAGE_BUCKET VITE_FIREBASE_MESSAGING_SENDER_ID VITE_FIREBASE_APP_ID; do
+            [ -n "${!name}" ] || { echo "::error::Missing Firebase web configuration: $name"; exit 1; }
+          done
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           node -e "const c=require(process.env.RUNNER_TEMP + '/firebase-service-account.json'); if (c.type !== 'service_account' || !c.client_email || !c.private_key) process.exit(1)"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"

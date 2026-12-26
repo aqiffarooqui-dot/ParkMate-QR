@@ -114,11 +114,11 @@ import java.io.FileOutputStream
 
 private const val PARKMATE_ADMIN_UID = "TNgeP3B7iJf3NevBAGVBXyy8igg1"
 
-private var Ink by mutableStateOf(Color(0xFF09131F))
-private var Panel by mutableStateOf(Color(0xFF142235))
-private var PanelSoft by mutableStateOf(Color(0xFF1B2D42))
+private var Ink by mutableStateOf(Color(0xFF080F1D))
+private var Panel by mutableStateOf(Color(0xB31A2B48))
+private var PanelSoft by mutableStateOf(Color(0xCC263D60))
 private var Lime by mutableStateOf(Color(0xFFC7F36B))
-private var Mint by mutableStateOf(Color(0xFF70E1D1))
+private var Mint by mutableStateOf(Color(0xFF62DFFF))
 private var Muted by mutableStateOf(Color(0xFF9BAABD))
 
 private fun applyParkMatePalette(name: String) {
@@ -136,8 +136,8 @@ private fun applyParkMatePalette(name: String) {
             Lime = Color(0xFFFFB36B); Mint = Color(0xFFFFD0A3); Muted = Color(0xFFD5B5B4)
         }
         else -> {
-            Ink = Color(0xFF09131F); Panel = Color(0xFF142235); PanelSoft = Color(0xFF1B2D42)
-            Lime = Color(0xFFC7F36B); Mint = Color(0xFF70E1D1); Muted = Color(0xFF9BAABD)
+            Ink = Color(0xFF080F1D); Panel = Color(0xB31A2B48); PanelSoft = Color(0xCC263D60)
+            Lime = Color(0xFFC7F36B); Mint = Color(0xFF62DFFF); Muted = Color(0xFF9BAABD)
         }
     }
 }
@@ -296,16 +296,43 @@ class MainActivity : ComponentActivity() {
         if (activityResumed) return
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = getSystemService(NotificationManager::class.java)
-        val channelId = "parkmate_chat_messages_v2"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(channelId, "ParkMate chat messages", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "New messages from people contacting your vehicle through its QR code"
-            enableVibration(true)
-            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-        })
-        val intent = Intent(this, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP; putExtra("openChat", true); putExtra("chatToken", token); putExtra("chatThreadId", threadId) }
+        val channelId = "parkmate_chat_messages_v3"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(
+            NotificationChannel(channelId, "ParkMate message notifications", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Heads-up alerts for new messages sent from your vehicle QR page"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 250, 150, 250)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                )
+            }
+        )
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("openChat", true)
+            putExtra("chatToken", token)
+            putExtra("chatThreadId", threadId)
+        }
         val pending = PendingIntent.getActivity(this, threadId.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val body = "$registration · $message"
-        val notification = NotificationCompat.Builder(this, channelId).setSmallIcon(android.R.drawable.sym_action_chat).setContentTitle("New ParkMate message").setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body)).setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pending).apply { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)) }.build()
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.sym_action_chat)
+            .setContentTitle("New ParkMate message")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setVibrate(longArrayOf(0, 250, 150, 250))
+            .setTicker("New ParkMate message")
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(false)
+            .setContentIntent(pending)
+            .apply { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)) }
+            .build()
         manager.notify(threadId.hashCode(), notification)
     }
 
@@ -464,9 +491,9 @@ class MainActivity : ComponentActivity() {
                             .navigationBarsPadding()
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         shape = RoundedCornerShape(30.dp),
-                        color = Color(0xF0142235),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-                        shadowElevation = 16.dp
+                        color = Color(0xB31A2B48),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665CAEFF)),
+                        shadowElevation = 22.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -481,6 +508,7 @@ class MainActivity : ComponentActivity() {
                                 add(Triple(1, "Garage", Icons.Default.DirectionsCar))
                                 add(Triple(4, "Alerts", Icons.Default.Notifications))
                                 add(Triple(5, "Chat", Icons.Default.Chat))
+                                add(Triple(15, "Safety", Icons.Default.Security))
                                 add(Triple(7, "Account", Icons.Default.AccountCircle))
                             }
                             destinations.forEach { (destination, label, icon) ->
@@ -499,8 +527,8 @@ class MainActivity : ComponentActivity() {
                                     onClick = { tab = destination },
                                     modifier = Modifier.weight(1f).height(56.dp),
                                     shape = RoundedCornerShape(22.dp),
-                                    color = pillColor,
-                                    contentColor = if (selected) Ink else Muted
+                                    color = if (selected) Lime else pillColor,
+                                    contentColor = if (selected) Color(0xFF071426) else Muted
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxSize().padding(horizontal = 1.dp, vertical = 7.dp),
@@ -525,7 +553,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding)) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(Color(0xFF101D34), Ink, Color(0xFF090F1D))))
+                        .padding(padding)
+                ) {
                     if (signedInUser == null) {
                         NativeLoginScreen(auth)
                     } else {
@@ -535,6 +567,7 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
                         AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
                         AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen() }
+                        AnimatedVisibility(visible = tab == 15, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeRoadSafetyScreen() }
                         AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
                         AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrAnalyticsScreen() }
                         AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeVehicleCareScreen() }
@@ -673,7 +706,7 @@ class MainActivity : ComponentActivity() {
             onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
         }
         Column(
-            Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp),
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SectionTitle("Automated parking setup", "Configure Bluetooth-based parking detection. When your car disconnects, ParkMate saves its parking location.")
@@ -1345,7 +1378,6 @@ class MainActivity : ComponentActivity() {
         var subscriptionDoc by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
         var globalFeatureFlags by remember { mutableStateOf<Map<String, Any>?>(null) }
         var userFeatureOverrides by remember { mutableStateOf<Map<String, Any>?>(null) }
-        val advancedAlertsEnabled = nativeHasPremiumFeature("emergencyAlerts", subscriptionDoc, globalFeatureFlags, userFeatureOverrides)
 
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
@@ -1423,7 +1455,7 @@ class MainActivity : ComponentActivity() {
             dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text("Cancel") } }
         )
 
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(top = 20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -1459,7 +1491,7 @@ class MainActivity : ComponentActivity() {
                                 val acknowledged = report.getBoolean("acknowledgedByOwner") == true
                                 if (urgent) {
                                     Text(if (acknowledged) "Acknowledged" else "Awaiting acknowledgement", color = if (acknowledged) Mint else Color(0xFFFFB36B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                    if (!acknowledged && advancedAlertsEnabled) {
+                                    if (!acknowledged) {
                                         OutlinedButton(
                                             onClick = {
                                                 busy = true
@@ -1475,8 +1507,6 @@ class MainActivity : ComponentActivity() {
                                             },
                                             enabled = !busy
                                         ) { Text("Acknowledge alert") }
-                                    } else if (!acknowledged) {
-                                        Text("Advanced acknowledgement is included with Plus and Pro plans.", color = Muted, fontSize = 11.sp)
                                     }
                                 }
                             }
@@ -1912,7 +1942,7 @@ class MainActivity : ComponentActivity() {
                 message = error.localizedMessage ?: "Could not export sticker."
             }
         }
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(top = 20.dp)) {
                 Text("PARKMATE QR STUDIO", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
                 Text("Your parking QR", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
@@ -1921,9 +1951,9 @@ class MainActivity : ComponentActivity() {
             if (user == null) {
                 CardBlock { SectionTitle("Sign in required", "Sign in from the Home tab to manage your QR codes.") }
             } else {
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                    if (vehicles.isEmpty()) item { CardBlock { SectionTitle("No vehicles yet", "Add a vehicle in My Garage first.") } }
-                    items(vehicles, key = { it.id }) { vehicle ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
+                    if (vehicles.isEmpty()) { CardBlock { SectionTitle("No vehicles yet", "Add a vehicle in My Garage first.") } }
+                    vehicles.forEach { vehicle ->
                         val active = !vehicle.getString("qrToken").isNullOrBlank() && vehicle.getBoolean("qrDisabled") != true
                         CardBlock {
                             Text(vehicle.getString("registration") ?: "Vehicle", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -1936,7 +1966,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    if (selected != null && bitmap != null && stickerBitmap != null) item {
+                    if (selected != null && bitmap != null && stickerBitmap != null) {
                         CardBlock {
                             SectionTitle("Printable QR sticker", selected.getString("registration") ?: "Vehicle QR")
                             Text("STICKER STYLE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -1986,7 +2016,7 @@ class MainActivity : ComponentActivity() {
                             }, modifier = Modifier.fillMaxWidth()) { Text("Preview public QR page") }
                         }
                     }
-                    if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
+                    if (message.isNotBlank()) Text(message, color = Muted, fontSize = 12.sp)
                 }
             }
         }
@@ -2233,14 +2263,14 @@ class MainActivity : ComponentActivity() {
                         OutlinedButton(onClick = { resetForm() }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
                     }
                 }
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                    if (vehicles.isEmpty()) item {
+                Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (vehicles.isEmpty()) {
                         CardBlock {
                             Text("Your garage is empty", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("Add your first car, bike or scooter to get started.", color = Muted, fontSize = 13.sp)
                         }
                     }
-                    items(vehicles, key = { it.id }) { vehicle ->
+                    vehicles.forEach { vehicle ->
                         CardBlock {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -2871,11 +2901,8 @@ class MainActivity : ComponentActivity() {
                         val credential = GoogleAuthProvider.getCredential(idToken, null)
                         auth.signInWithCredential(credential).addOnCompleteListener { completed ->
                             busy = false
-                            if (completed.isSuccessful) {
-                                error = ""
-                            } else {
-                                error = "Google sign-in failed: ${completed.exception?.localizedMessage ?: "Firebase authentication failed."}"
-                            }
+                            if (completed.isSuccessful) error = ""
+                            else error = "Google sign-in failed: ${completed.exception?.localizedMessage ?: "Firebase authentication failed."}"
                         }
                     }
                 } catch (exception: ApiException) {
@@ -2888,15 +2915,15 @@ class MainActivity : ComponentActivity() {
         }
         Box(
             modifier = Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color(0xFF172B40), Ink, Ink))
+                Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.62f), Ink, Color(0xFF070D18)))
             ).padding(24.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Panel)
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                    .background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.92f), PanelSoft.copy(alpha = 0.72f), Panel.copy(alpha = 0.88f))))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -3012,9 +3039,9 @@ class MainActivity : ComponentActivity() {
     private fun MetricCard(modifier: Modifier, label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
         Card(
             modifier = modifier.animateContentSize(),
-            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.065f)),
-            shape = RoundedCornerShape(18.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+            colors = CardDefaults.cardColors(containerColor = Color(0x991C3152)),
+            shape = RoundedCornerShape(20.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x555CAEFF))
         ) {
             Column(Modifier.padding(15.dp)) {
                 Icon(icon, contentDescription = null, tint = Mint, modifier = Modifier.size(19.dp))
@@ -3030,8 +3057,8 @@ class MainActivity : ComponentActivity() {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color.White.copy(alpha = 0.065f))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.78f), Panel.copy(alpha = 0.58f), PanelSoft.copy(alpha = 0.68f))))
+                .border(1.dp, Color(0x665CAEFF), RoundedCornerShape(22.dp))
                 .padding(18.dp)
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),

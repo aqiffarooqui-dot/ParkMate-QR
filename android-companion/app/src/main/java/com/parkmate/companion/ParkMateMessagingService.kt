@@ -47,37 +47,66 @@ class ParkMateMessagingService : FirebaseMessagingService() {
 
     private fun showChatNotification(data: Map<String, String>) {
         val manager = getSystemService(NotificationManager::class.java)
-        val channelId = "parkmate_chat_messages_v2"
+        val channelId = "parkmate_chat_messages_v3"
         val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "ParkMate chat messages", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "New messages from people contacting your vehicle through its QR code"
+            val channel = NotificationChannel(
+                channelId,
+                "ParkMate message notifications",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Heads-up alerts for new messages sent from your vehicle QR page"
                 enableVibration(true)
-                setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                vibrationPattern = longArrayOf(0, 250, 150, 250)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                setSound(
+                    sound,
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
             }
             manager.createNotificationChannel(channel)
         }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+
         val registration = data["registration"] ?: "Your vehicle"
         val title = data["title"] ?: "New ParkMate message"
-        val body = "$registration · ${data["body"] ?: "A visitor sent you a message."}"
+        val messageText = data["body"] ?: "A visitor sent you a message."
+        val body = "$registration · $messageText"
+        val threadId = data["threadId"] ?: registration
         val openApp = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("openChat", true)
             putExtra("chatToken", data["token"])
-            putExtra("chatThreadId", data["threadId"])
+            putExtra("chatThreadId", threadId)
         }
-        val pending = PendingIntent.getActivity(this, (data["threadId"] ?: registration).hashCode(), openApp, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val pending = PendingIntent.getActivity(
+            this,
+            threadId.hashCode(),
+            openApp,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(android.R.drawable.sym_action_chat)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PRIVATE)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setVibrate(longArrayOf(0, 250, 150, 250))
+            .setTicker(title)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(false)
             .setContentIntent(pending)
             .apply { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) setSound(sound) }
             .build()
-        manager.notify((data["threadId"] ?: registration).hashCode(), notification)
+        manager.notify(threadId.hashCode(), notification)
     }
 
     private fun showHighAlert(title: String, body: String, reportId: String?) {

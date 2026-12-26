@@ -1,7 +1,7 @@
 name: Verify ParkMate web app
 on:
   pull_request:
-    branches: [main]
+    branches: [main, ota-release-ready]
   workflow_dispatch:
 jobs:
   build-web:
