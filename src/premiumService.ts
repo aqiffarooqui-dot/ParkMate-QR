@@ -70,11 +70,11 @@ export async function syncUserProfile(uid: string, email: string, displayName?: 
 
 export type PremiumFeatureKey =
   | 'smartParking' | 'emergencyAlerts' | 'qrStudio' | 'multipleVehicles'
-  | 'vehicleCare' | 'vehicleSecurity' | 'qrAnalytics' | 'personalization'
+  | 'vehicleCare' | 'vehicleSecurity' | 'qrAnalytics' | 'personalization' | 'appIcons'
 export type FeatureFlags = Record<PremiumFeatureKey, boolean>
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   smartParking: true, emergencyAlerts: true, qrStudio: true, multipleVehicles: true,
-  vehicleCare: true, vehicleSecurity: true, qrAnalytics: true, personalization: true,
+  vehicleCare: true, vehicleSecurity: true, qrAnalytics: true, personalization: true, appIcons: true,
 }
 export const PREMIUM_FEATURES: Array<{ key: PremiumFeatureKey; name: string; description: string; phase: string }> = [
   { key: 'smartParking', name: 'Smart Parking Intelligence', description: 'Bluetooth parking capture, saved locations and parking insights.', phase: 'Smart Parking' },
@@ -85,6 +85,7 @@ export const PREMIUM_FEATURES: Array<{ key: PremiumFeatureKey; name: string; des
   { key: 'vehicleSecurity', name: 'Vehicle Security Tools', description: 'Trusted contacts, incident timeline and suspicious activity tools.', phase: 'Safety' },
   { key: 'qrAnalytics', name: 'QR Scan Analytics', description: 'Scan trends and visitor action statistics with privacy safeguards.', phase: 'Insights' },
   { key: 'personalization', name: 'Premium Personalization', description: 'Premium themes, notification preferences and app appearance options.', phase: 'Personalization' },
+  { key: 'appIcons', name: 'Premium App Icons', description: 'Five exclusive launcher icon designs for ParkMate Pro members.', phase: 'Personalization' },
 ]
 export function subscribeFeatureFlags(callback: (flags: FeatureFlags) => void, onError: (error: Error) => void) {
   return onSnapshot(doc(db, 'appConfig', 'featureFlags'), snapshot => {
