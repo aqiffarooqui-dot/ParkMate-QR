@@ -999,6 +999,7 @@ class MainActivity : ComponentActivity() {
                     Icon(Icons.Default.Logout, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Sign out")
                 }
             }
+            SettingsGroupLabel("PERSONALIZE")
             CardBlock {
                 Text("Appearance", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Choose Midnight, Ocean, Emerald or Sunset theme.", color = Muted, fontSize = 12.sp)
@@ -1006,6 +1007,7 @@ class MainActivity : ComponentActivity() {
                     Icon(Icons.Default.Settings, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Theme settings")
                 }
             }
+            SettingsGroupLabel("APP & ACCOUNT")
             CardBlock {
                 Text("App updates", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Check manually for new ParkMate versions and review what changed before downloading.", color = Muted, fontSize = 12.sp)
@@ -1013,6 +1015,7 @@ class MainActivity : ComponentActivity() {
                     Icon(Icons.Default.Refresh, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Check for new updates")
                 }
             }
+            SettingsGroupLabel("VEHICLE & SAFETY")
             CardBlock {
                 Text("Automated parking", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Configure your vehicle, paired car Bluetooth and automatic parking monitor.", color = Muted, fontSize = 12.sp)
@@ -1034,6 +1037,7 @@ class MainActivity : ComponentActivity() {
                     Icon(Icons.Default.DirectionsCar, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Open Vehicle Care")
                 }
             }
+            SettingsGroupLabel("MEMBERSHIP")
             CardBlock {
                 Text("Subscription & payments", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("View your current plan, pay using UPI and track payment requests.", color = Muted, fontSize = 12.sp)
@@ -1041,14 +1045,23 @@ class MainActivity : ComponentActivity() {
                     Icon(Icons.Default.Star, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Subscription settings")
                 }
             }
-            if (isAdmin) CardBlock {
+            if (isAdmin) {
+                SettingsGroupLabel("ADMINISTRATION")
+                CardBlock {
                 Text("Administration", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Admin controls are available only to the authorized administrator account.", color = Muted, fontSize = 12.sp)
                 Button(onClick = onAdmin, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
                     Icon(Icons.Default.Security, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Admin panel")
                 }
+                }
             }
         }
+    }
+
+    @Composable
+    private fun SettingsGroupLabel(label: String) {
+        Text(label, color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 3.dp, top = 5.dp, bottom = 1.dp))
     }
 
     @Composable
