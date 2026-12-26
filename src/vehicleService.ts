@@ -111,6 +111,16 @@ export async function getPublicVehicle(token: string) {
   return snapshot.exists() ? snapshot.data() as Omit<Vehicle, 'id' | 'notes'> & { vehicleId: string } : null
 }
 
+export async function migratePublicQrOwnerUid(uid: string, vehicles: Vehicle[]) {
+  await Promise.all(vehicles.filter(vehicle => vehicle.qrToken && !vehicle.qrDisabled).map(async vehicle => {
+    const ref = publicVehicleDoc(vehicle.qrToken!)
+    const snapshot = await getDoc(ref)
+    if (!snapshot.exists() || snapshot.data().ownerUid === uid) return
+    // Firestore rules require the authenticated owner UID on every public QR write.
+    await setDoc(ref, publicVehicleData(vehicle, vehicle.id, uid))
+  }))
+}
+
 export async function submitParkingReport(token: string, category: string, message: string) {
   await addDoc(reportsCollection(token), { category, message: message.trim(), createdAt: Date.now() })
 }
