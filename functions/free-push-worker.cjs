@@ -126,7 +126,7 @@ async function resolveVehicle(token) {
   return { uid: parts[1], registration: asString(vehicle.get('registration'), 'Your vehicle') };
 }
 async function pollChatMessages(cutoff) {
-  const snapshot = await db.collectionGroup('messages').get();
+  const snapshot = await db.collectionGroup('messages').where('createdAt', '>', cutoff).get();
   let recentVisitorMessages = 0, matchingPaths = 0, vehiclesResolved = 0;
   console.log('PUSH_SCAN_CHAT_START', JSON.stringify({ scanned: snapshot.size }));
   // Prioritize the newest visitor messages so a large historical chat collection
@@ -156,7 +156,7 @@ async function pollChatMessages(cutoff) {
   console.log('PUSH_SCAN_CHAT_RESULT', JSON.stringify({ scanned: snapshot.size, recentVisitorMessages, matchingPaths, vehiclesResolved }));
 }
 async function pollUrgentAlerts(cutoff) {
-  const snapshot = await db.collectionGroup('reports').get();
+  const snapshot = await db.collectionGroup('reports').where('createdAt', '>', cutoff).get();
   let recentUrgentAlerts = 0, matchingPaths = 0, vehiclesResolved = 0;
   console.log('PUSH_SCAN_URGENT_START', JSON.stringify({ scanned: snapshot.size }));
   for (const doc of snapshot.docs) {
@@ -195,9 +195,16 @@ async function pollAdminAlerts(cutoff) {
 async function main() {
   const cutoff = Date.now() - WINDOW_MS;
   console.log('PUSH_POLL_STARTED', JSON.stringify({ projectId: 'parkmate-qr', cutoff }));
-  await pollChatMessages(cutoff);
-  await pollUrgentAlerts(cutoff);
-  await pollAdminAlerts(cutoff);
+  const results = await Promise.allSettled([
+    pollChatMessages(cutoff),
+    pollUrgentAlerts(cutoff),
+    pollAdminAlerts(cutoff),
+  ]);
+  const failures = results.filter(result => result.status === 'rejected');
+  if (failures.length) {
+    for (const failure of failures) console.error('PUSH_PIPELINE_FAILED', failure.reason);
+    throw new Error(`${failures.length} notification pipeline(s) failed; workflow will report failure.`);
+  }
   console.log('ParkMate free FCM polling completed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
