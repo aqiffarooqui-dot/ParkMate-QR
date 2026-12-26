@@ -1728,10 +1728,21 @@ class MainActivity : ComponentActivity() {
         var globalFeatureFlags by remember { mutableStateOf<Map<String, Any>?>(null) }
         var userFeatureOverrides by remember { mutableStateOf<Map<String, Any>?>(null) }
         var premiumStickerStyle by remember { mutableStateOf("Ocean") }
-        var customTopText by remember { mutableStateOf("") }
-        var customBottomText by remember { mutableStateOf("") }
-        var customTextSize by remember { mutableStateOf(24f) }
-        var customTextColor by remember { mutableStateOf("White") }
+        val stickerPreferences = remember { context.getSharedPreferences("parkmate_qr_studio", Context.MODE_PRIVATE) }
+        var customTopText by remember { mutableStateOf(stickerPreferences.getString("custom_top_text", "") ?: "") }
+        var customBottomText by remember { mutableStateOf(stickerPreferences.getString("custom_bottom_text", "") ?: "") }
+        var customTextSize by remember { mutableStateOf(stickerPreferences.getFloat("custom_text_size", 24f)) }
+        var customTextColor by remember { mutableStateOf(stickerPreferences.getString("custom_text_color", "White") ?: "White") }
+        var customTextAlignment by remember { mutableStateOf(stickerPreferences.getString("custom_text_alignment", "Center") ?: "Center") }
+        LaunchedEffect(customTopText, customBottomText, customTextSize, customTextColor, customTextAlignment) {
+            stickerPreferences.edit()
+                .putString("custom_top_text", customTopText)
+                .putString("custom_bottom_text", customBottomText)
+                .putFloat("custom_text_size", customTextSize)
+                .putString("custom_text_color", customTextColor)
+                .putString("custom_text_alignment", customTextAlignment)
+                .apply()
+        }
         val canUsePremiumQrStudio = nativeHasPremiumFeature("qrStudio", subscriptionDoc, globalFeatureFlags, userFeatureOverrides)
         val effectiveStickerStyle = if (premiumStickerStyle == "Aurora" && canUsePremiumQrStudio) "Aurora" else "Ocean"
         DisposableEffect(auth) {
@@ -1918,10 +1929,16 @@ class MainActivity : ComponentActivity() {
 
                     val customColor = when (customTextColor) { "Mint" -> mint; "Amber" -> android.graphics.Color.rgb(255, 190, 120); else -> white }
                     textPaint.color = customColor
-                    textPaint.textAlign = android.graphics.Paint.Align.CENTER
+                    val customAlign = when (customTextAlignment) {
+                        "Left" -> android.graphics.Paint.Align.LEFT
+                        "Right" -> android.graphics.Paint.Align.RIGHT
+                        else -> android.graphics.Paint.Align.CENTER
+                    }
+                    val customX = when (customTextAlignment) { "Left" -> 78f; "Right" -> 922f; else -> 500f }
+                    textPaint.textAlign = customAlign
                     textPaint.textSize = customTextSize.coerceIn(14f, 34f)
                     textPaint.letterSpacing = 0f
-                    if (customTopText.isNotBlank()) canvas.drawText(customTopText.trim().take(36), 500f, 278f, textPaint)
+                    if (customTopText.isNotBlank()) canvas.drawText(customTopText.trim().take(36), customX, 278f, textPaint)
 
                     val qrPanelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         color = android.graphics.Color.WHITE
@@ -1938,7 +1955,7 @@ class MainActivity : ComponentActivity() {
                     textPaint.color = customColor
                     textPaint.textSize = customTextSize.coerceIn(14f, 34f)
                     textPaint.letterSpacing = 0f
-                    if (customBottomText.isNotBlank()) canvas.drawText(customBottomText.trim().take(36), 500f, 912f, textPaint)
+                    if (customBottomText.isNotBlank()) canvas.drawText(customBottomText.trim().take(36), customX, 912f, textPaint)
                     textPaint.color = white
                     textPaint.textSize = 22f
                     textPaint.letterSpacing = 0.06f
@@ -2032,6 +2049,12 @@ class MainActivity : ComponentActivity() {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("White", "Mint", "Amber").forEach { option ->
                                     FilterChip(selected = customTextColor == option, onClick = { customTextColor = option }, label = { Text(option) })
+                                }
+                            }
+                            Text("TEXT ALIGNMENT", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Left", "Center", "Right").forEach { option ->
+                                    FilterChip(selected = customTextAlignment == option, onClick = { customTextAlignment = option }, label = { Text(option) })
                                 }
                             }
                             Text("Your custom text is printed into the sticker image. It does not change the permanent QR destination.", color = Muted, fontSize = 11.sp)
