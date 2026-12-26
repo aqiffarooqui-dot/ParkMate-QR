@@ -107,7 +107,7 @@ fun NativeNotificationCenterScreen(
                                 }
                                 publish()
                             }
-                        listeners += db.collection("publicVehicles").document(token).collection("chats")
+                        vehicleListeners += db.collection("publicVehicles").document(token).collection("chats")
                             .limit(30)
                             .addSnapshotListener { chats, chatError ->
                                 if (chatError != null) {
