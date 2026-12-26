@@ -50,3 +50,5 @@ jobs:
         run: node functions/free-push-worker.cjs
 
 # Trigger a fresh validation after the worker query fix.
+
+# Re-run validation for the latest worker update.
