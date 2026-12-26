@@ -370,3 +370,5 @@ service cloud.firestore {
     }
   }
 }
+
+// Production rules deployment is automated for reviewed updates on ota-release-ready.
