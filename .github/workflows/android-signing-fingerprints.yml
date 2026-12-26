@@ -16,11 +16,25 @@ jobs:
   fingerprints:
     runs-on: ubuntu-latest
     steps:
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Authenticate Firebase CLI
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || (echo "Missing FIREBASE_SERVICE_ACCOUNT" && exit 1)
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
 
       - name: Validate signing secrets and decode keystore
         env:
@@ -35,10 +49,20 @@ jobs:
           test -n "$KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS" && exit 1)
           test -n "$KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD" && exit 1)
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/parkmate-release.jks"
-          keytool -list -v \
+          FINGERPRINTS=$(keytool -list -v \
             -keystore "$RUNNER_TEMP/parkmate-release.jks" \
             -alias "$KEY_ALIAS" \
             -storepass "$STORE_PASSWORD" \
-            -keypass "$KEY_PASSWORD" |
-            sed -n '/SHA1:/p; /SHA256:/p'
+            -keypass "$KEY_PASSWORD" | sed -n '/SHA1:/p; /SHA256:/p')
+          printf '%s\n' "$FINGERPRINTS"
+          SHA1=$(printf '%s\n' "$FINGERPRINTS" | awk '/SHA1:/{print $2}')
+          SHA256=$(printf '%s\n' "$FINGERPRINTS" | awk '/SHA256:/{print $2}')
+          echo "sha1=$SHA1" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
           rm -f "$RUNNER_TEMP/parkmate-release.jks"
+
+      - name: List Firebase Android app fingerprints
+        run: |
+          set -euo pipefail
+          APP_ID=$(node -e "const c=require('./android-companion/app/google-services.json'); const a=c.client.find(x=>x.client_info.android_client_info?.package_name==='com.parkmate.companion'); if(!a) process.exit(2); console.log(a.client_info.mobilesdk_app_id)")
+          npx --yes firebase-tools apps:android:sha:list "$APP_ID" --project parkmate-qr --json
