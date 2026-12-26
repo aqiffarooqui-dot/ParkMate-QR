@@ -14,10 +14,10 @@ on:
       release_notes:
         description: What's new in this APK (shown to users before download and after update)
         required: false
-        default: 'Google Sign-In, reliable QR visitor experience, admin alerts, Road Safety Hub, Vehicle Care, trusted contacts, improved navigation and stability fixes.'
+        default: 'Free urgent-alert acknowledgement, owner ACK rules, Google Sign-In, QR visitor improvements, Road Safety Hub, Vehicle Care, trusted contacts, and stability fixes.'
 
   push:
-    branches: [ota-release-ready]
+    branches: [main]
     paths:
       - '.github/release-trigger.json'
 
