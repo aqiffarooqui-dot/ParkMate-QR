@@ -384,8 +384,6 @@ class MainActivity : ComponentActivity() {
                     db.collection("users").document(uid).collection("devices").document(token)
                         .set(mapOf(
                             "fcmToken" to token,
-                            "platform" to "android",
-                            "packageName" to context.packageName,
                             "updatedAt" to System.currentTimeMillis()
                         ))
                         .addOnSuccessListener { android.util.Log.i("ParkMatePush", "FCM device token registered for signed-in user.") }
