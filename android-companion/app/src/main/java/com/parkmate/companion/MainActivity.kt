@@ -1793,7 +1793,7 @@ class MainActivity : ComponentActivity() {
             val token = vehicle.getString("qrToken") ?: return
             busy = true
             db.collection("publicVehicles").document(token).delete()
-                .continueWithTask { db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
+                .onSuccessTask { db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
                     .update(mapOf("qrDisabled" to true, "updatedAt" to System.currentTimeMillis())) }
                 .addOnSuccessListener {
                     if (selectedId == vehicle.id) { qrUrl = null; selectedId = null }
@@ -1827,7 +1827,7 @@ class MainActivity : ComponentActivity() {
             if (allowContact) vehicle.getString("contactPhone")?.trim()?.takeIf { it.isNotBlank() }?.let { publicData["contactPhone"] = it }
             db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
                 .update(mapOf("qrToken" to token, "qrDisabled" to false, "updatedAt" to System.currentTimeMillis()))
-                .continueWithTask { db.collection("publicVehicles").document(token).set(publicData) }
+                .onSuccessTask { db.collection("publicVehicles").document(token).set(publicData) }
                 .addOnSuccessListener {
                     selectedId = vehicle.id
                     qrUrl = "https://parkmate-qr.web.app/v/" + token
@@ -2140,7 +2140,9 @@ class MainActivity : ComponentActivity() {
         val garageScrollState = rememberScrollState()
         LaunchedEffect(showForm) {
             if (showForm) {
-                kotlinx.coroutines.delay(120)
+                kotlinx.coroutines.delay(280)
+                garageScrollState.animateScrollTo(garageScrollState.maxValue)
+                kotlinx.coroutines.delay(180)
                 garageScrollState.animateScrollTo(garageScrollState.maxValue)
             }
         }
@@ -2319,7 +2321,7 @@ class MainActivity : ComponentActivity() {
                                 val activeToken = existingVehicle?.getString("qrToken")
                                     ?.takeIf { it.isNotBlank() && existingVehicle.getBoolean("qrDisabled") != true }
                                 collection.document(currentVehicleId).update(data)
-                                    .continueWithTask {
+                                    .onSuccessTask {
                                         if (activeToken.isNullOrBlank()) com.google.android.gms.tasks.Tasks.forResult<Void>(null)
                                         else {
                                             val publicData = hashMapOf<String, Any>(
@@ -2393,7 +2395,7 @@ class MainActivity : ComponentActivity() {
                                     val token = vehicle.getString("qrToken")
                                     val removePublicQr = if (!token.isNullOrBlank()) db.collection("publicVehicles").document(token).delete()
                                         else com.google.android.gms.tasks.Tasks.forResult<Void>(null)
-                                    removePublicQr.continueWithTask {
+                                    removePublicQr.onSuccessTask {
                                         db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id).delete()
                                     }.addOnSuccessListener { message = "Vehicle and its public QR were deleted." }
                                         .addOnFailureListener { message = it.localizedMessage ?: "Could not delete vehicle." }
