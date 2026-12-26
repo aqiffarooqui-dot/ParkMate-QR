@@ -64,9 +64,9 @@ async function dispatch(kind, id, uid, data, ttlSeconds = 86400) {
   }
 }
 async function resolveVehicle(token) {
-  const found = await db.collectionGroup('vehicles').where('qrToken', '==', token).limit(1).get();
-  if (found.empty) return null;
-  const vehicle = found.docs[0];
+  const found = await db.collectionGroup('vehicles').get();
+  const vehicle = found.docs.find(item => item.get('qrToken') === token);
+  if (!vehicle) return null;
   if (vehicle.get('qrDisabled') === true) return null;
   const parts = vehicle.ref.path.split('/');
   if (parts.length < 4 || parts[0] !== 'users') return null;
