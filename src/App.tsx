@@ -52,8 +52,11 @@ export default function App() {
 
   useEffect(() => {
     if (!showVehicleForm) return
-    const frame = window.requestAnimationFrame(() => vehicleFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-    return () => window.cancelAnimationFrame(frame)
+    let secondFrame = 0
+    const frame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => vehicleFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    })
+    return () => { window.cancelAnimationFrame(frame); window.cancelAnimationFrame(secondFrame) }
   }, [showVehicleForm])
 
   useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true) }), [])

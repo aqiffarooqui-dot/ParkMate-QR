@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
 import { auth, db } from './firebase'
-import { resolveAbuseReportOwners, subscribeAbuseReports, updateAbuseReportStatus, type AbuseReport } from './vehicleService'
+import { resolveAbuseReportOwners, subscribeAbuseReports, updateAbuseReportStatus, sendQROwnerAdminAlert, deleteAbuseReport, type AbuseReport } from './vehicleService'
 
 export default function AdminDashboard() {
   const [user, setUser] = useState<User | null>(null)
@@ -81,9 +81,13 @@ export default function AdminDashboard() {
         <div className="admin-report-top"><span className={`admin-status ${report.status ?? 'pending'}`}>{report.status ?? 'pending'}</span><time>{new Date(report.createdAt).toLocaleString()}</time></div>
         <h3>{report.reason}</h3>
         <p className="admin-report-details">{report.details || 'No additional details provided.'}</p>
-        <div className="admin-report-meta"><span>QR token: <code>{report.token}</code></span><a href={`/v/${report.token}`} target="_blank" rel="noreferrer">Open QR page ↗</a></div>{report.owner && <div className="admin-report-meta"><span>Owner: <b>{report.owner.displayName}</b></span><span>Email: <b>{report.owner.email}</b></span><span>UID: <code>{report.owner.uid}</code></span><span>Vehicle: <b>{report.owner.registration}</b>{report.owner.makeModel ? ' · ' + report.owner.makeModel : ''}</span></div>}
-        {!report.status && <div className="admin-report-actions"><button disabled={busyId === report.id} onClick={() => setStatus(report, 'reviewed')}>{busyId === report.id ? 'Saving…' : 'Mark reviewed'}</button><button className="admin-dismiss" disabled={busyId === report.id} onClick={() => setStatus(report, 'dismissed')}>Dismiss</button></div>}
-        {report.status && <p className="admin-reviewed-note">Updated {report.reviewedAt ? new Date(report.reviewedAt).toLocaleString() : ''}</p>}
+        <div className="admin-report-meta"><span>QR token: <code>{report.token}</code></span><span>Reporter: <b>{report.reporterName?.trim() || "Anonymous visitor"}</b></span><a href={`/v/${report.token}`} target="_blank" rel="noreferrer">Open QR page ↗</a></div>{report.owner && <div className="admin-report-meta"><span>Owner: <b>{report.owner.displayName}</b></span><span>Email: <b>{report.owner.email}</b></span><span>UID: <code>{report.owner.uid}</code></span><span>Vehicle: <b>{report.owner.registration}</b>{report.owner.makeModel ? ' · ' + report.owner.makeModel : ''}</span><span>QR name: <b>{report.owner.vehicleDisplayName || report.owner.makeModel || report.owner.registration}</b></span></div>}{report.ownerLookupError && <p className="admin-error">Owner lookup: {report.ownerLookupError}</p>}
+        {!report.status && <div className="admin-report-actions">
+          <button disabled={!report.owner || busyId === 'alert-' + report.id} title={report.owner ? 'Send an administrator alert to this QR owner.' : (report.ownerLookupError || 'Owner details are still being resolved.')} onClick={() => { setBusyId('alert-' + report.id); setError(''); sendQROwnerAdminAlert(report).then(() => setError('Admin alert queued for the QR owner.')).catch(e => setError(e instanceof Error ? e.message : 'Could not send owner alert.')).finally(() => setBusyId('')) }}>{busyId === 'alert-' + report.id ? 'Sending…' : 'Send alert to owner'}</button>
+          <button disabled={busyId === report.id} onClick={() => setStatus(report, 'reviewed')}>{busyId === report.id ? 'Saving…' : 'Mark resolved'}</button>
+          <button className="admin-dismiss" disabled={busyId === report.id} onClick={() => setStatus(report, 'dismissed')}>Dismiss</button>
+        </div>}
+        {report.status && <div className="admin-report-actions"><span className="admin-reviewed-note">Updated {report.reviewedAt ? new Date(report.reviewedAt).toLocaleString() : ''}</span><button className="admin-dismiss" disabled={busyId === 'delete-' + report.id} onClick={() => { if (window.confirm('Delete this resolved report permanently?')) { setBusyId('delete-' + report.id); setError(''); deleteAbuseReport(report.id).then(() => setReports(old => old.filter(item => item.id !== report.id))).catch(e => setError(e instanceof Error ? e.message : 'Could not delete report.')).finally(() => setBusyId('')) } }}>{busyId === 'delete-' + report.id ? 'Deleting…' : 'Delete resolved report'}</button></div>}
       </article>)}
     </section>
     <footer className="admin-footer">ParkMate QR · Private administration</footer>

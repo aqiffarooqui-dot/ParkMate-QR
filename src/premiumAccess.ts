@@ -19,7 +19,7 @@ const PLAN_FEATURES: Record<NonNullable<Subscription['plan']>, PremiumFeatureKey
   free: [],
   basic: ['smartParking', 'qrStudio'],
   plus: ['smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles'],
-  pro: ['smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles', 'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'],
+  pro: ['smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles', 'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization', 'appIcons'],
 }
 
 export function hasPremiumFeature(

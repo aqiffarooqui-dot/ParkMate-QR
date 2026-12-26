@@ -1,4 +1,4 @@
-import { addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where } from 'firebase/firestore'
+import { addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
@@ -15,7 +15,7 @@ export type AbuseReport = {
   createdAt: number
   status?: 'reviewed' | 'resolved' | 'dismissed'
   reviewedAt?: number
-  owner?: { uid: string; email: string; displayName: string; registration: string; makeModel: string; type: string; color: string }
+  owner?: { uid: string; email: string; displayName: string; vehicleDisplayName?: string; registration: string; makeModel: string; type: string; color: string }
   ownerLookupError?: string
 }
 
@@ -28,9 +28,9 @@ function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
   return {
     vehicleId,
     registration: vehicle.registration,
-    type: vehicle.type,
-    makeModel: vehicle.makeModel,
-    color: vehicle.color,
+    type: vehicle.type || 'Car',
+    makeModel: vehicle.makeModel || 'Vehicle',
+    color: vehicle.color || '',
     ...(hasContactAction && vehicle.contactPhone?.trim() ? { contactPhone: vehicle.contactPhone.trim() } : {}),
     showPhone,
     showCall,
@@ -54,27 +54,29 @@ export async function addVehicle(uid: string, input: VehicleInput) {
 
 export async function editVehicle(uid: string, id: string, input: VehicleInput) {
   const vehicleRef = doc(db, 'users', uid, 'vehicles', id)
-  const safeInput = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)) as VehicleInput
-  await updateDoc(vehicleRef, { ...safeInput, updatedAt: Date.now() })
   const saved = await getDoc(vehicleRef)
-  if (saved.exists()) {
-    const vehicle = { id, ...saved.data() } as Vehicle
-    if (vehicle.qrToken && !vehicle.qrDisabled) {
-      await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
-    }
+  if (!saved.exists()) throw new Error('Vehicle was not found. Refresh your Garage and try again.')
+  const safeInput = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)) as VehicleInput
+  const vehicle = { id, ...saved.data(), ...safeInput } as Vehicle
+  const batch = writeBatch(db)
+  batch.update(vehicleRef, { ...safeInput, updatedAt: Date.now() })
+  if (vehicle.qrToken && !vehicle.qrDisabled) {
+    batch.set(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
   }
+  await batch.commit()
 }
 
 export async function updateVehicleContactSettings(uid: string, id: string, settings: Pick<Vehicle, 'contactPhone' | 'showPhone' | 'showCall' | 'showSms' | 'showWhatsApp'>) {
   const vehicleRef = doc(db, 'users', uid, 'vehicles', id)
-  const safeSettings = Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined))
-  await updateDoc(vehicleRef, { ...safeSettings, shareContact: !!(settings.showPhone || settings.showCall || settings.showSms || settings.showWhatsApp), updatedAt: Date.now() })
   const saved = await getDoc(vehicleRef)
-  if (!saved.exists()) throw new Error('Vehicle was not found.')
-  const vehicle = { id, ...saved.data() } as Vehicle
-  if (vehicle.qrToken && !vehicle.qrDisabled) {
-    await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
-  }
+  if (!saved.exists()) throw new Error('Vehicle was not found. Refresh your Garage and try again.')
+  const safeSettings = Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined))
+  const patch = { ...safeSettings, shareContact: !!(settings.showPhone || settings.showCall || settings.showSms || settings.showWhatsApp), updatedAt: Date.now() }
+  const vehicle = { id, ...saved.data(), ...patch } as Vehicle
+  const batch = writeBatch(db)
+  batch.update(vehicleRef, patch)
+  if (vehicle.qrToken && !vehicle.qrDisabled) batch.set(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
+  await batch.commit()
 }
 
 export async function removeVehicle(uid: string, id: string, qrToken?: string) {
@@ -182,6 +184,7 @@ export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<
           uid: resolved.uid,
           email: resolved.email,
           displayName: resolved.displayName,
+          vehicleDisplayName: typeof resolved.vehicle.displayName === 'string' ? resolved.vehicle.displayName : '',
           registration: typeof resolved.vehicle.registration === 'string' ? resolved.vehicle.registration : (typeof publicVehicle.registration === 'string' ? publicVehicle.registration : 'Unknown vehicle'),
           makeModel: typeof resolved.vehicle.makeModel === 'string' ? resolved.vehicle.makeModel : (typeof publicVehicle.makeModel === 'string' ? publicVehicle.makeModel : ''),
           type: typeof resolved.vehicle.type === 'string' ? resolved.vehicle.type : (typeof publicVehicle.type === 'string' ? publicVehicle.type : 'Unknown'),

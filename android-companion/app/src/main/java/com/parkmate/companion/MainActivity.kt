@@ -610,6 +610,7 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen() }
                         AnimatedVisibility(visible = tab == 15, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeRoadSafetyScreen() }
                         AnimatedVisibility(visible = tab == 17, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { signedInUser?.let { NativeAppIconScreen(db, it.uid, Ink, Panel, Lime, Muted) } }
+                        AnimatedVisibility(visible = tab == 18, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { signedInUser?.let { NativeExpenseTrackerScreen(db, it.uid, Ink, Panel, Lime, Muted) } }
                         AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
                         AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrAnalyticsScreen() }
                         AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeVehicleCareScreen() }
@@ -625,6 +626,7 @@ class MainActivity : ComponentActivity() {
                                 onPremium = { tab = 8 },
                                 onTrustedContacts = { tab = 12 },
                                 onVehicleCare = { tab = 14 },
+                                onExpenseTracker = { tab = 18 },
                                 onAnalytics = { tab = 13 },
                                 onAutomation = { tab = 11 },
                                 onCheckUpdates = { launchActivity?.let { OTAUpdateManager.check(it, manual = true) } },
@@ -974,6 +976,7 @@ class MainActivity : ComponentActivity() {
         onPremium: () -> Unit,
         onTrustedContacts: () -> Unit,
         onVehicleCare: () -> Unit,
+        onExpenseTracker: () -> Unit,
         onAnalytics: () -> Unit,
         onAutomation: () -> Unit,
         onCheckUpdates: () -> Unit,
@@ -1052,6 +1055,8 @@ class MainActivity : ComponentActivity() {
                     NativeSettingsAction("Trusted contacts & SOS", "Private emergency contacts and location-ready SOS", "Manage trusted contacts", onTrustedContacts)
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                     NativeSettingsAction("Vehicle care & reminders", "RC, insurance, PUC and service records", "Open vehicle care", onVehicleCare)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    NativeSettingsAction("Vehicle expense tracker", "Fuel, repairs, insurance and monthly running costs", "Track expenses", onExpenseTracker, highlight = true)
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                     NativeSettingsAction("QR analytics", "Review scans and engagement for your vehicle QR", "View analytics", onAnalytics)
                 }
@@ -1212,7 +1217,8 @@ class MainActivity : ComponentActivity() {
                                 ?: profile.getString("email")?.takeIf { it.isNotBlank() } ?: "ParkMate user"
                             val registration = vehicle.getString("registration") ?: "Vehicle"
                             val model = vehicle.getString("makeModel") ?: ""
-                            ownerInfo = ownerInfo + (report.id to Triple(name, listOf(registration, model).filter { it.isNotBlank() }.joinToString(" · "), ownerUid))
+                            val qrName = vehicle.getString("displayName")?.takeIf { it.isNotBlank() } ?: model
+                            ownerInfo = ownerInfo + (report.id to Triple(name, listOf(qrName, registration, model).filter { it.isNotBlank() }.distinct().joinToString(" · "), ownerUid))
                         }
                     }
             }
@@ -1348,7 +1354,7 @@ class MainActivity : ComponentActivity() {
                             val token = report.getString("token") ?: ""
                             val owner = ownerInfo[report.id]
                             Text("QR owner: ${owner?.first ?: "Loading owner details…"}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Vehicle: ${owner?.second ?: "Resolving vehicle…"}", color = Mint, fontSize = 11.sp)
+                            Text("Vehicle / QR name: ${owner?.second ?: "Resolving vehicle…"}", color = Mint, fontSize = 11.sp)
                             Text("QR ID: ${token.ifBlank { "Unknown" }}", color = Muted, fontSize = 10.sp)
                             var alertText by remember(report.id) { mutableStateOf("A complaint has been received for your vehicle QR. Please review it in ParkMate.") }
                             OutlinedTextField(value = alertText, onValueChange = { alertText = it.take(300) }, label = { Text("Alert message to QR owner") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -1788,7 +1794,7 @@ class MainActivity : ComponentActivity() {
             val token = vehicle.getString("qrToken") ?: return
             busy = true
             db.collection("publicVehicles").document(token).delete()
-                .continueWithTask { db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
+                .onSuccessTask { db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
                     .update(mapOf("qrDisabled" to true, "updatedAt" to System.currentTimeMillis())) }
                 .addOnSuccessListener {
                     if (selectedId == vehicle.id) { qrUrl = null; selectedId = null }
@@ -1807,9 +1813,9 @@ class MainActivity : ComponentActivity() {
             busy = true
             val publicData = hashMapOf<String, Any>(
                 "vehicleId" to vehicle.id,
-                                "registration" to (vehicle.getString("registration") ?: ""),
+                                "registration" to (vehicle.getString("registration")?.takeIf { it.isNotBlank() } ?: "Vehicle"),
                 "type" to (vehicle.getString("type") ?: "Car"),
-                "makeModel" to (vehicle.getString("makeModel") ?: ""),
+                "makeModel" to (vehicle.getString("makeModel")?.takeIf { it.isNotBlank() } ?: (vehicle.getString("registration") ?: "Vehicle")),
                 "color" to (vehicle.getString("color") ?: ""),
                 "showPhone" to (vehicle.getBoolean("showPhone") ?: false),
                 "showCall" to (vehicle.getBoolean("showCall") ?: vehicle.getBoolean("shareContact") ?: false),
@@ -1822,7 +1828,7 @@ class MainActivity : ComponentActivity() {
             if (allowContact) vehicle.getString("contactPhone")?.trim()?.takeIf { it.isNotBlank() }?.let { publicData["contactPhone"] = it }
             db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id)
                 .update(mapOf("qrToken" to token, "qrDisabled" to false, "updatedAt" to System.currentTimeMillis()))
-                .continueWithTask { db.collection("publicVehicles").document(token).set(publicData) }
+                .onSuccessTask { db.collection("publicVehicles").document(token).set(publicData) }
                 .addOnSuccessListener {
                     selectedId = vehicle.id
                     qrUrl = "https://parkmate-qr.web.app/v/" + token
@@ -2135,7 +2141,9 @@ class MainActivity : ComponentActivity() {
         val garageScrollState = rememberScrollState()
         LaunchedEffect(showForm) {
             if (showForm) {
-                kotlinx.coroutines.delay(120)
+                kotlinx.coroutines.delay(280)
+                garageScrollState.animateScrollTo(garageScrollState.maxValue)
+                kotlinx.coroutines.delay(180)
                 garageScrollState.animateScrollTo(garageScrollState.maxValue)
             }
         }
@@ -2314,7 +2322,7 @@ class MainActivity : ComponentActivity() {
                                 val activeToken = existingVehicle?.getString("qrToken")
                                     ?.takeIf { it.isNotBlank() && existingVehicle.getBoolean("qrDisabled") != true }
                                 collection.document(currentVehicleId).update(data)
-                                    .continueWithTask {
+                                    .onSuccessTask {
                                         if (activeToken.isNullOrBlank()) com.google.android.gms.tasks.Tasks.forResult<Void>(null)
                                         else {
                                             val publicData = hashMapOf<String, Any>(
@@ -2388,7 +2396,7 @@ class MainActivity : ComponentActivity() {
                                     val token = vehicle.getString("qrToken")
                                     val removePublicQr = if (!token.isNullOrBlank()) db.collection("publicVehicles").document(token).delete()
                                         else com.google.android.gms.tasks.Tasks.forResult<Void>(null)
-                                    removePublicQr.continueWithTask {
+                                    removePublicQr.onSuccessTask {
                                         db.collection("users").document(current.uid).collection("vehicles").document(vehicle.id).delete()
                                     }.addOnSuccessListener { message = "Vehicle and its public QR were deleted." }
                                         .addOnFailureListener { message = it.localizedMessage ?: "Could not delete vehicle." }
@@ -2414,9 +2422,9 @@ class MainActivity : ComponentActivity() {
                                         if (!token.isNullOrBlank() && vehicle.getBoolean("qrDisabled") != true) {
                                             val publicData = hashMapOf<String, Any>(
                                                 "vehicleId" to vehicle.id,
-                                                                                                "registration" to (vehicle.getString("registration") ?: ""),
+                                                                                                "registration" to (vehicle.getString("registration")?.takeIf { it.isNotBlank() } ?: "Vehicle"),
                                                 "type" to (vehicle.getString("type") ?: "Car"),
-                                                "makeModel" to (vehicle.getString("makeModel") ?: ""),
+                                                "makeModel" to (vehicle.getString("makeModel")?.takeIf { it.isNotBlank() } ?: (vehicle.getString("registration") ?: "Vehicle")),
                                                 "color" to (vehicle.getString("color") ?: ""),
                                                 "showPhone" to nextPhone,
                                                 "showCall" to nextCall,
@@ -2766,7 +2774,8 @@ class MainActivity : ComponentActivity() {
                             Triple("QR Studio", 2, Icons.Default.QrCode2),
                             Triple("Parking History", 3, Icons.Default.History),
                             Triple("Parking Alerts", 4, Icons.Default.Notifications),
-                            Triple("Visitor Messages", 5, Icons.Default.Chat)
+                            Triple("Visitor Messages", 5, Icons.Default.Chat),
+                            Triple("Expense Tracker", 18, Icons.Default.Add)
                         )
                         actions.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
