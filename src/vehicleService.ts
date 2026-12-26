@@ -13,7 +13,7 @@ export type AbuseReport = {
   details: string
   reporterName?: string
   createdAt: number
-  status?: 'reviewed' | 'dismissed'
+  status?: 'reviewed' | 'resolved' | 'dismissed'
   reviewedAt?: number
   owner?: { uid: string; email: string; displayName: string; registration: string; makeModel: string; type: string; color: string }
   ownerLookupError?: string

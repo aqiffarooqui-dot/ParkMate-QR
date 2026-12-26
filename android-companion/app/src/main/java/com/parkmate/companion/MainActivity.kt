@@ -1173,9 +1173,10 @@ class MainActivity : ComponentActivity() {
         )
         fun updateStatus(report: com.google.firebase.firestore.DocumentSnapshot, status: String) {
             busyId = report.id
+            val storedStatus = if (status == "resolved") "reviewed" else status
             db.collection("publicAbuseReports").document(report.id)
-                .update(mapOf("status" to status, "reviewedAt" to System.currentTimeMillis()))
-                .addOnSuccessListener { busyId = ""; message = "Report marked $status." }
+                .update(mapOf("status" to storedStatus, "reviewedAt" to System.currentTimeMillis()))
+                .addOnSuccessListener { busyId = ""; message = if (status == "resolved") "Report marked resolved." else "Report marked $status." }
                 .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not update report." }
         }
         val pending = reports.count { it.getString("status").isNullOrBlank() }
