@@ -22,8 +22,14 @@ async function claim(kind, id) {
   return db.runTransaction(async tx => {
     const snap = await tx.get(ref);
     const now = Date.now();
-    if (snap.exists && snap.get('status') === 'sent') return null;
-    if (snap.exists && snap.get('status') === 'processing' && now - (snap.get('claimedAt') || 0) < CLAIM_STALE_MS) return null;
+    if (snap.exists && snap.get('status') === 'sent') {
+      console.log('PUSH_DISPATCH_SKIPPED', JSON.stringify({ kind, eventId: id, reason: 'already_sent', sentTokenCount: Array.isArray(snap.get('sentTokens')) ? snap.get('sentTokens').length : 0 }));
+      return null;
+    }
+    if (snap.exists && snap.get('status') === 'processing' && now - (snap.get('claimedAt') || 0) < CLAIM_STALE_MS) {
+      console.log('PUSH_DISPATCH_SKIPPED', JSON.stringify({ kind, eventId: id, reason: 'processing_recent', ageMs: now - (snap.get('claimedAt') || 0) }));
+      return null;
+    }
     const sentTokens = snap.exists && Array.isArray(snap.get('sentTokens')) ? snap.get('sentTokens') : [];
     tx.set(ref, { kind, eventId: id, status: 'processing', claimedAt: now, attempts: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     return { ref, sentTokens };
@@ -65,7 +71,11 @@ async function sendToOwner(uid, data, alreadySentTokens = [], ttlSeconds = 86400
 }
 async function dispatch(kind, id, uid, data, ttlSeconds = 86400) {
   const marker = await claim(kind, id);
-  if (!marker) return;
+  if (!marker) {
+    console.log('PUSH_DISPATCH_NOT_CLAIMED', JSON.stringify({ kind, eventId: id }));
+    return;
+  }
+  console.log('PUSH_DISPATCH_CLAIMED', JSON.stringify({ kind, eventId: id, pendingPreviouslySentTokens: marker.sentTokens.length }));
   try {
     const result = await sendToOwner(uid, data, marker.sentTokens, ttlSeconds);
     const sentTokens = [...new Set([...marker.sentTokens, ...(result.sentTokens || [])])];
