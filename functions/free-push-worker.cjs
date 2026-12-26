@@ -17,6 +17,13 @@ function eventKey(kind, id) {
 function asString(value, fallback = '') {
   return typeof value === 'string' ? value : fallback;
 }
+function timestampMillis(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (value instanceof Date) return value.getTime();
+  if (value && typeof value.toMillis === 'function') return value.toMillis();
+  if (value && typeof value.toDate === 'function') return value.toDate().getTime();
+  return null;
+}
 async function claim(kind, id) {
   const ref = db.collection('_parkmatePushDispatch').doc(eventKey(kind, id));
   return db.runTransaction(async tx => {
@@ -107,7 +114,9 @@ async function pollChatMessages(cutoff) {
   console.log('PUSH_SCAN_CHAT_START', JSON.stringify({ scanned: snapshot.size }));
   for (const doc of snapshot.docs) {
     const msg = doc.data();
-    if (typeof msg.createdAt !== 'number' || msg.createdAt <= cutoff || msg.senderRole !== 'visitor') continue;
+    const createdAtMs = timestampMillis(msg.createdAt);
+    console.log('PUSH_CHAT_MESSAGE_INSPECT', JSON.stringify({ pathHash: crypto.createHash('sha256').update(doc.ref.path).digest('hex').slice(0, 12), senderRole: asString(msg.senderRole, '<missing>'), createdAtType: msg.createdAt === null || msg.createdAt === undefined ? 'missing' : typeof msg.createdAt, createdAtMs, ageMs: createdAtMs === null ? null : Date.now() - createdAtMs }));
+    if (createdAtMs === null || createdAtMs <= cutoff || msg.senderRole !== 'visitor') continue;
     recentVisitorMessages++;
     const p = doc.ref.path.split('/');
     if (p.length !== 6 || p[0] !== 'publicVehicles' || p[2] !== 'chats' || p[4] !== 'messages') continue;
