@@ -63,7 +63,7 @@ fun NativeNotificationCenterScreen(
             items = emptyList()
             onDispose { }
         } else {
-            val listeners = mutableListOf<ListenerRegistration>()
+            val vehicleListeners = mutableListOf<ListenerRegistration>()
             val collected = linkedMapOf<String, ParkMateInboxItem>()
             fun publish() {
                 items = collected.values.sortedByDescending { it.createdAt }.take(100)
@@ -76,14 +76,14 @@ fun NativeNotificationCenterScreen(
                         loading = false
                         return@addSnapshotListener
                     }
-                    listeners.forEach { it.remove() }
-                    listeners.clear()
+                    vehicleListeners.forEach { it.remove() }
+                    vehicleListeners.clear()
                     collected.keys.removeAll { it.startsWith("report:") || it.startsWith("chat:") }
                     snapshot?.documents.orEmpty().forEach { vehicle ->
                         val token = vehicle.getString("qrToken")
                         if (token.isNullOrBlank() || vehicle.getBoolean("qrDisabled") == true) return@forEach
                         val registration = vehicle.getString("registration") ?: "Your vehicle"
-                        listeners += db.collection("publicVehicles").document(token).collection("reports")
+                        vehicleListeners += db.collection("publicVehicles").document(token).collection("reports")
                             .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
                             .limit(30)
                             .addSnapshotListener { reports, reportError ->
@@ -132,8 +132,7 @@ fun NativeNotificationCenterScreen(
                     }
                     publish()
                 }
-            listeners += vehicleListener
-            listeners += db.collection("adminAlerts").whereEqualTo("uid", uid).limit(50)
+            val adminListener = db.collection("adminAlerts").whereEqualTo("uid", uid).limit(50)
                 .addSnapshotListener { alerts, alertError ->
                     if (alertError != null) {
                         loadError = alertError.localizedMessage ?: "Could not load administrator alerts."
@@ -153,7 +152,7 @@ fun NativeNotificationCenterScreen(
                     }
                     publish()
                 }
-            onDispose { listeners.forEach { it.remove() } }
+            onDispose { vehicleListener.remove(); adminListener.remove(); vehicleListeners.forEach { it.remove() } }
         }
     }
 
