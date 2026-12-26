@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout OTA release branch
         uses: actions/checkout@v4
+        with:
+          ref: ota-release-ready
 
       - name: Set up Node
         uses: actions/setup-node@v4
