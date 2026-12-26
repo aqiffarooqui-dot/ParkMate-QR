@@ -219,6 +219,10 @@ export async function updateAbuseReportStatus(reportId: string, status: 'reviewe
   await updateDoc(doc(db, 'publicAbuseReports', reportId), { status, reviewedAt: Date.now() })
 }
 
+export async function deleteAbuseReport(reportId: string) {
+  await deleteDoc(doc(db, 'publicAbuseReports', reportId))
+}
+
 
 const parkingHistoryCollection = (uid: string, vehicleId: string) =>
   collection(db, 'users', uid, 'vehicles', vehicleId, 'parkingHistory')
