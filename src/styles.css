@@ -712,3 +712,70 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
 @media(max-width:650px){.care-dashboard{padding:16px}.care-heading{align-items:flex-start;flex-direction:column}.care-summary-grid,.care-document-grid{grid-template-columns:1fr}.care-summary-grid article{display:grid;grid-template-columns:1fr auto;align-items:center}.care-summary-grid strong{grid-column:2;grid-row:1/3}.care-form{grid-template-columns:1fr}.care-entry-tabs button{flex:1}.care-next-service{align-items:flex-start;flex-direction:column}}
 
 .care-attachment{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:9px 0;padding:9px;border:1px solid #ffffff12;border-radius:12px;background:#0b1725}.care-attachment>small{color:#9eafbf;font-size:10px}.care-attachment button,.care-attachment-pick{border:1px solid #ffffff20;border-radius:99px;padding:7px 10px;background:#ffffff0a;color:#d8e4ed;font-size:10px;cursor:pointer}.care-attachment-pick input{display:none}.care-attachment .error{color:#ff9999}
+
+
+/* Road Safety Hub */
+.road-safety-hub{margin:24px 0;padding:18px;border:1px solid rgba(148,163,184,.22);border-radius:24px;background:linear-gradient(145deg,rgba(18,35,55,.96),rgba(9,20,35,.96));color:#e8f1fb;box-shadow:0 18px 44px rgba(0,0,0,.16);scroll-margin-top:24px}
+.road-hub-hero{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:24px;border:1px solid rgba(148,163,184,.18);border-radius:19px;background:radial-gradient(circle at 85% 20%,rgba(45,212,191,.16),transparent 36%),linear-gradient(125deg,rgba(29,57,82,.94),rgba(14,31,49,.94))}
+.road-hub-hero h2{margin:6px 0 8px;font-size:clamp(1.55rem,3vw,2.25rem);line-height:1.12;letter-spacing:-.035em;color:#f8fbff}
+.road-hub-hero h2 span{color:#75e3c4}
+.road-hub-hero p:not(.eyebrow){max-width:660px;margin:0;color:#b8c8d9;line-height:1.65}
+.road-hub-mark{display:grid;place-items:center;flex:0 0 76px;width:76px;height:76px;border-radius:24px;background:rgba(110,231,183,.12);border:1px solid rgba(110,231,183,.25);font-size:2.6rem}
+.road-hub-tabs{display:flex;gap:8px;overflow-x:auto;padding:16px 2px 13px;border-bottom:1px solid rgba(148,163,184,.16);scrollbar-width:thin}
+.road-hub-tabs button{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;padding:10px 14px;border:1px solid rgba(148,163,184,.2);border-radius:999px;background:rgba(255,255,255,.035);color:#c7d4e2;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+.road-hub-tabs button span{font-size:1rem}
+.road-hub-tabs button:hover,.road-hub-tabs button.active{background:rgba(52,211,153,.13);border-color:rgba(110,231,183,.45);color:#a7f3d0}
+.road-hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:17px}
+.road-hub-card{min-width:0;padding:20px;border:1px solid rgba(148,163,184,.19);border-radius:18px;background:linear-gradient(145deg,rgba(24,43,64,.92),rgba(13,28,45,.92))}
+.road-hub-card h3{margin:8px 0;font-size:1.15rem;line-height:1.3;color:#f1f6fc}
+.road-hub-card p{color:#b8c7d7;line-height:1.62}
+.road-hub-card button:not(.road-hub-link){padding:10px 14px;border:1px solid rgba(110,231,183,.32);border-radius:999px;background:rgba(52,211,153,.13);color:#a7f3d0;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}
+.road-hub-card button:focus-visible,.road-hub-tabs button:focus-visible,.road-hub-call:focus-visible{outline:2px solid #6ee7b7;outline-offset:3px}
+.road-hub-feature{grid-row:span 2;background:radial-gradient(circle at 90% 5%,rgba(52,211,153,.15),transparent 38%),linear-gradient(145deg,rgba(26,59,73,.98),rgba(14,31,48,.98))}
+.road-hub-icon{display:grid;place-items:center;width:44px;height:44px;border:1px solid rgba(110,231,183,.22);border-radius:14px;background:rgba(52,211,153,.1);font-size:1.45rem}
+.road-hub-link{padding:4px 0;border:0;background:transparent;color:#7ee7c7;font:inherit;font-size:.83rem;font-weight:800;cursor:pointer}
+.road-hub-link:hover{text-decoration:underline}
+.road-hub-disclaimer{grid-column:1/-1;margin:2px 0 0;color:#8fa4b9;font-size:.76rem;line-height:1.55}
+.road-hub-section-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.road-hub-section-heading h3{margin:4px 0}
+.road-hub-section-heading>span{flex:0 0 auto;padding:7px 10px;border:1px solid rgba(110,231,183,.2);border-radius:999px;background:rgba(52,211,153,.08);color:#9ee8cc;font-size:.67rem;font-weight:800;letter-spacing:.08em}
+.road-hub-accordion{border-top:1px solid rgba(148,163,184,.17)}
+.road-hub-accordion button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding:15px 0;border:0;background:transparent;color:#e7f0f9;text-align:left;font:inherit;cursor:pointer}
+.road-hub-accordion button span{color:#79dfbf;font-size:1.25rem}
+.road-hub-accordion p{margin:0 0 15px;padding-right:26px;color:#b7c7d7;line-height:1.65}
+.road-hub-sign-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.road-hub-sign{padding:14px;border:1px solid rgba(148,163,184,.17);border-radius:14px;background:rgba(255,255,255,.035)}
+.road-hub-sign span{display:block;margin-bottom:8px;font-size:1.8rem}
+.road-hub-sign b{display:block;color:#f1f6fc;font-size:.8rem;letter-spacing:.04em}
+.road-hub-sign p{margin:7px 0 0;font-size:.78rem}
+.road-hub-quiz{max-width:760px;margin:18px auto 0}
+.road-hub-progress{height:7px;margin:12px 0 20px;overflow:hidden;border-radius:99px;background:rgba(148,163,184,.18)}
+.road-hub-progress span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#34d399,#67e8f9);transition:width .2s}
+.road-hub-options{display:grid;gap:9px;margin:17px 0}
+.road-hub-options button{width:100%;padding:13px 15px;border:1px solid rgba(148,163,184,.22);border-radius:13px;background:rgba(255,255,255,.04);color:#e5edf7;text-align:left;font:inherit;cursor:pointer}
+.road-hub-options button:hover:not(:disabled){border-color:rgba(110,231,183,.48);background:rgba(52,211,153,.08)}
+.road-hub-options button:disabled{cursor:default;opacity:1}
+.road-hub-options button.correct{border-color:rgba(52,211,153,.6);background:rgba(52,211,153,.12);color:#a7f3d0}
+.road-hub-options button.incorrect{border-color:rgba(248,113,113,.55);background:rgba(248,113,113,.09);color:#fecaca}
+.road-hub-feedback{padding:14px;border:1px solid rgba(110,231,183,.22);border-radius:14px;background:rgba(52,211,153,.07)}
+.road-hub-feedback b{color:#a7f3d0}
+.road-hub-feedback p{margin:7px 0 12px}
+.road-hub-score{margin-bottom:0;font-size:.78rem}
+.road-hub-checklist{display:grid;gap:9px}
+.road-hub-checklist label{display:flex;align-items:flex-start;gap:11px;padding:12px;border:1px solid rgba(148,163,184,.17);border-radius:12px;background:rgba(255,255,255,.035);color:#d9e5f0;line-height:1.5}
+.road-hub-checklist input{flex:0 0 auto;margin-top:4px;accent-color:#34d399}
+.road-hub-checklist input:checked+span{color:#8fa7ba;text-decoration:line-through}
+.road-hub-check-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:15px;color:#aebfd0;font-size:.8rem}
+.road-hub-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.road-hub-tools label{display:grid;gap:7px;color:#c8d6e4;font-size:.82rem;font-weight:700}
+.road-hub-tools input{width:100%;min-width:0;padding:11px 12px;border:1px solid rgba(148,163,184,.25);border-radius:11px;background:rgba(4,14,27,.55);color:#f1f6fc;font:inherit}
+.road-hub-result{display:grid;align-content:center;gap:5px;padding:13px;border:1px solid rgba(110,231,183,.2);border-radius:13px;background:rgba(52,211,153,.07)}
+.road-hub-result small{color:#91a8bd;font-size:.72rem}
+.road-hub-result strong{color:#a7f3d0;font-size:1.25rem}
+.road-hub-emergency{border-color:rgba(251,146,60,.34);background:linear-gradient(145deg,rgba(76,43,33,.5),rgba(22,35,49,.96))}
+.road-hub-emergency ol{padding-left:22px;color:#d8e3ed;line-height:1.72}
+.road-hub-emergency li{padding:3px 0 5px}
+.road-hub-call{display:inline-flex;align-items:center;justify-content:center;margin:8px 0;padding:12px 18px;border:1px solid rgba(251,146,60,.35);border-radius:999px;background:rgba(234,88,12,.2);color:#fed7aa;font-weight:900;text-decoration:none}
+@media(max-width:760px){.road-safety-hub{margin:18px 0;padding:12px;border-radius:18px}.road-hub-hero{padding:17px;border-radius:15px}.road-hub-mark{flex-basis:56px;width:56px;height:56px;border-radius:17px;font-size:2rem}.road-hub-grid{grid-template-columns:1fr}.road-hub-feature{grid-row:auto}.road-hub-sign-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.road-hub-tools{grid-template-columns:1fr}.road-hub-check-footer{align-items:flex-start;flex-direction:column}}
+@media(max-width:440px){.road-hub-hero{align-items:flex-start}.road-hub-mark{flex-basis:46px;width:46px;height:46px;font-size:1.65rem}.road-hub-card{padding:16px}.road-hub-section-heading{align-items:flex-start;flex-direction:column}.road-hub-sign-grid{gap:8px}.road-hub-sign{padding:11px}}
+
