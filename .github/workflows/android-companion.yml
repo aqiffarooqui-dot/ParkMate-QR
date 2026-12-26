@@ -49,6 +49,10 @@ jobs:
       - name: Set up Gradle
         if: steps.firebase-config.outputs.configured == 'true'
         uses: gradle/actions/setup-gradle@v4
+      - name: Run Android unit tests
+        if: steps.firebase-config.outputs.configured == 'true'
+        working-directory: android-companion
+        run: gradle testDebugUnitTest
       - name: Build debug APK
         if: steps.firebase-config.outputs.configured == 'true'
         working-directory: android-companion
