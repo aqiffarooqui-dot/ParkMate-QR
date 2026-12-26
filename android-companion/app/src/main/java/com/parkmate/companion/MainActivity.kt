@@ -610,6 +610,7 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen() }
                         AnimatedVisibility(visible = tab == 15, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeRoadSafetyScreen() }
                         AnimatedVisibility(visible = tab == 17, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { signedInUser?.let { NativeAppIconScreen(db, it.uid, Ink, Panel, Lime, Muted) } }
+                        AnimatedVisibility(visible = tab == 18, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { signedInUser?.let { NativeExpenseTrackerScreen(db, it.uid, Ink, Panel, Lime, Muted) } }
                         AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
                         AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrAnalyticsScreen() }
                         AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeVehicleCareScreen() }
@@ -625,6 +626,7 @@ class MainActivity : ComponentActivity() {
                                 onPremium = { tab = 8 },
                                 onTrustedContacts = { tab = 12 },
                                 onVehicleCare = { tab = 14 },
+                                onExpenseTracker = { tab = 18 },
                                 onAnalytics = { tab = 13 },
                                 onAutomation = { tab = 11 },
                                 onCheckUpdates = { launchActivity?.let { OTAUpdateManager.check(it, manual = true) } },
@@ -974,6 +976,7 @@ class MainActivity : ComponentActivity() {
         onPremium: () -> Unit,
         onTrustedContacts: () -> Unit,
         onVehicleCare: () -> Unit,
+        onExpenseTracker: () -> Unit,
         onAnalytics: () -> Unit,
         onAutomation: () -> Unit,
         onCheckUpdates: () -> Unit,
@@ -1052,6 +1055,8 @@ class MainActivity : ComponentActivity() {
                     NativeSettingsAction("Trusted contacts & SOS", "Private emergency contacts and location-ready SOS", "Manage trusted contacts", onTrustedContacts)
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                     NativeSettingsAction("Vehicle care & reminders", "RC, insurance, PUC and service records", "Open vehicle care", onVehicleCare)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    NativeSettingsAction("Vehicle expense tracker", "Fuel, repairs, insurance and monthly running costs", "Track expenses", onExpenseTracker, highlight = true)
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                     NativeSettingsAction("QR analytics", "Review scans and engagement for your vehicle QR", "View analytics", onAnalytics)
                 }
