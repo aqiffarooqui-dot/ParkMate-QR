@@ -10,6 +10,10 @@ function saveChatThread(token: string, threadId: string) {
   try { window.localStorage.setItem(`parkmate-chat-${token}`, threadId) } catch { /* Chat still works for this page session. */ }
 }
 
+function clearChatThread(token: string) {
+  try { window.localStorage.removeItem(`parkmate-chat-${token}`) } catch { /* Ignore unavailable storage. */ }
+}
+
 type PublicVehicleData = {
   registration: string
   type: string
@@ -85,8 +89,20 @@ export default function PublicVehicle({ token }: { token: string }) {
   useEffect(() => { if (vehicle) void trackQrAnalytics(token, 'page_view') }, [vehicle, token])
 
   useEffect(() => {
-    if (!chatThread) return
-    return watchChatMessages(token, chatThread, setChatMessages, () => setChatError('Could not load this conversation.'))
+    if (!chatThread) { setChatMessages([]); return }
+    return watchChatMessages(token, chatThread, setChatMessages, (reason: Error) => {
+      const code = typeof reason === 'object' && reason && 'code' in reason ? String((reason as Error & { code?: unknown }).code) : ''
+      if (code === 'permission-denied' || code === 'not-found') {
+        // The owner may have deleted this conversation. Its visitor-side localStorage
+        // pointer is now stale, so reset it and let the next message create a fresh thread.
+        clearChatThread(token)
+        setChatThread(null)
+        setChatMessages([])
+        setChatError('This conversation was cleared. Send a new message to start a fresh chat.')
+      } else {
+        setChatError('Could not load this conversation. Please check your connection and try again.')
+      }
+    })
   }, [token, chatThread])
 
   async function sendChat(e: FormEvent) {
@@ -95,8 +111,25 @@ export default function PublicVehicle({ token }: { token: string }) {
     if (!text || !vehicle || chatSending) return
     setChatSending(true); setChatError('')
     try {
-      if (chatThread) await sendChatMessage(token, chatThread, text, 'visitor')
-      else { const id = await startVehicleChat(token, { vehicleId: vehicle.vehicleId!, registration: vehicle.registration }, text); setChatThread(id); saveChatThread(token, id) }
+      if (chatThread) {
+        try {
+          await sendChatMessage(token, chatThread, text, 'visitor')
+        } catch (reason: unknown) {
+          const code = typeof reason === 'object' && reason && 'code' in reason ? String((reason as {code: unknown}).code) : ''
+          if (code !== 'permission-denied' && code !== 'not-found') throw reason
+          // A deleted owner-side conversation leaves old QR-page devices with a stale
+          // thread ID. Start a new conversation instead of exposing a Firestore error.
+          clearChatThread(token)
+          const id = await startVehicleChat(token, { vehicleId: vehicle.vehicleId!, registration: vehicle.registration }, text)
+          setChatThread(id)
+          saveChatThread(token, id)
+        }
+      } else {
+        const id = await startVehicleChat(token, { vehicleId: vehicle.vehicleId!, registration: vehicle.registration }, text)
+        setChatThread(id)
+        saveChatThread(token, id)
+      }
+      setChatError('')
       setChatText('')
     } catch (reason: unknown) {
       const code = typeof reason === 'object' && reason && 'code' in reason ? String((reason as {code: unknown}).code) : ''
