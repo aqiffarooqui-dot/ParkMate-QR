@@ -9,7 +9,7 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout approved web release branch
         uses: actions/checkout@v4
         with:
           ref: ota-release-ready
