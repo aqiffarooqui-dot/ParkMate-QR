@@ -1,6 +1,6 @@
 {
-  "versionName": "1.1.6",
-  "versionCode": 16,
-  "releaseNotes": "Latest main-branch integration: free urgent-alert acknowledgement, owner ACK rules, Google Sign-In, QR visitor improvements, Road Safety Hub, Vehicle Care, trusted contacts, and stability fixes.",
+  "versionName": "1.1.7",
+  "versionCode": 17,
+  "releaseNotes": "Push notification reliability: retry failed FCM devices, improve token registration diagnostics, and fix free push worker delivery handling.",
   "attempt": 1
 }
