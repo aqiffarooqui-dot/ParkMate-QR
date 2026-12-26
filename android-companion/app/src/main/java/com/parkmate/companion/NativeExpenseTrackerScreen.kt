@@ -96,8 +96,12 @@ internal fun NativeExpenseTrackerScreen(db:FirebaseFirestore,uid:String,ink:Colo
         busy=true;status=""
         val data=hashMapOf<String,Any>("category" to category,"amount" to value,"date" to date,"odometer" to km,"vendor" to vendor.trim(),"note" to note.trim(),"updatedAt" to System.currentTimeMillis())
         val col=db.collection("users").document(uid).collection("vehicles").document(vehicleId).collection("vehicleExpenses")
-        val task=if(editId==null){data["createdAt"]=System.currentTimeMillis();col.add(data)}else col.document(editId!!).update(data)
-        task.addOnSuccessListener{busy=false;status="Expense saved.";reset()}.addOnFailureListener{busy=false;status=it.localizedMessage?:"Could not save expense."}
+        if(editId==null){
+            data["createdAt"]=System.currentTimeMillis()
+            col.add(data).addOnSuccessListener{busy=false;status="Expense saved.";reset()}.addOnFailureListener{busy=false;status=it.localizedMessage?:"Could not save expense."}
+        }else{
+            col.document(editId!!).update(data).addOnSuccessListener{busy=false;status="Expense updated.";reset()}.addOnFailureListener{busy=false;status=it.localizedMessage?:"Could not update expense."}
+        }
     }
 
     Column(Modifier.fillMaxSize().background(ink).padding(16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
@@ -109,7 +113,7 @@ internal fun NativeExpenseTrackerScreen(db:FirebaseFirestore,uid:String,ink:Colo
         else if(vehicles.isEmpty()) Text("Add a vehicle in My Garage first.",color=muted)
         else{
             Box{
-                OutlinedTextField(vehicleName,{},{readOnly=true;label={Text("Vehicle")};modifier=Modifier.fillMaxWidth().clickable{vehicleMenu=true}})
+                OutlinedTextField(value=vehicleName,onValueChange={},readOnly=true,label={Text("Vehicle")},modifier=Modifier.fillMaxWidth().clickable{vehicleMenu=true})
                 DropdownMenu(vehicleMenu,{vehicleMenu=false}){vehicles.forEach{v->DropdownMenuItem(text={Text(v.second)},onClick={vehicleId=v.first;vehicleName=v.second;vehicleMenu=false;reset()})}}
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -120,7 +124,7 @@ internal fun NativeExpenseTrackerScreen(db:FirebaseFirestore,uid:String,ink:Colo
                 Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text(if(editId==null)"Add expense" else "Edit expense",color=Color.White,fontWeight=FontWeight.Bold)
                     Box{
-                        OutlinedTextField(category,{},{readOnly=true;label={Text("Category")};modifier=Modifier.fillMaxWidth().clickable{categoryMenu=true}})
+                        OutlinedTextField(value=category,onValueChange={},readOnly=true,label={Text("Category")},modifier=Modifier.fillMaxWidth().clickable{categoryMenu=true})
                         DropdownMenu(categoryMenu,{categoryMenu=false}){categories.forEach{v->DropdownMenuItem(text={Text(v)},onClick={category=v;categoryMenu=false})}}
                     }
                     OutlinedTextField(amount,{amount=it.filter{ch->ch.isDigit()||ch=='.'}.take(10)},label={Text("Amount (₹) *")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,modifier=Modifier.fillMaxWidth())
