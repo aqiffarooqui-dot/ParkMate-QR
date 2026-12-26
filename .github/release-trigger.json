@@ -1,6 +1,6 @@
 {
-  "versionName": "1.1.7",
-  "versionCode": 17,
-  "releaseNotes": "Push notification reliability: retry failed FCM devices, improve token registration diagnostics, and fix free push worker delivery handling.",
-  "attempt": 1
+  "versionName": "1.1.8",
+  "versionCode": 18,
+  "releaseNotes": "Dashboard 2.0 with quick actions and Pro Parking Insights, refreshed Settings navigation, free urgent-alert acknowledgement, Firestore rules sync, and stability improvements.",
+  "attempt": 2
 }
