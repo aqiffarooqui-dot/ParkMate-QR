@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 if (!getApps().length) initializeApp({ credential: applicationDefault(), projectId: 'parkmate-qr' });
 const db = getFirestore();
 const messaging = getMessaging();
-const WINDOW_MS = 20 * 60 * 1000;
+const WINDOW_MS = 24 * 60 * 60 * 1000;
 const CLAIM_STALE_MS = 10 * 60 * 1000;
 
 function eventKey(kind, id) {
@@ -24,15 +24,20 @@ async function claim(kind, id) {
     const now = Date.now();
     if (snap.exists && snap.get('status') === 'sent') return null;
     if (snap.exists && snap.get('status') === 'processing' && now - (snap.get('claimedAt') || 0) < CLAIM_STALE_MS) return null;
-    tx.set(ref, { kind, eventId: id, status: 'processing', claimedAt: now, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    return ref;
+    const sentTokens = snap.exists && Array.isArray(snap.get('sentTokens')) ? snap.get('sentTokens') : [];
+    tx.set(ref, { kind, eventId: id, status: 'processing', claimedAt: now, attempts: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    return { ref, sentTokens };
   });
 }
-async function sendToOwner(uid, data, ttlSeconds = 86400) {
+async function sendToOwner(uid, data, alreadySentTokens = [], ttlSeconds = 86400) {
   const snapshot = await db.collection('users').doc(uid).collection('devices').get();
+  const sent = new Set(alreadySentTokens);
   const devices = snapshot.docs.map(doc => ({ ref: doc.ref, token: doc.get('fcmToken') }))
-    .filter(item => typeof item.token === 'string' && item.token.length > 0);
-  if (!devices.length) throw new Error('No registered FCM device tokens for owner; will retry on next poll.');
+    .filter(item => typeof item.token === 'string' && item.token.length > 0 && !sent.has(item.token));
+  if (!devices.length) {
+    if (alreadySentTokens.length) return { sentTokens: [], failedTokens: [], sent: 0, failed: 0, noPendingDevices: true };
+    throw new Error('No registered FCM device tokens for owner; will retry on next poll.');
+  }
   const response = await messaging.sendEachForMulticast({
     tokens: devices.map(item => item.token),
     data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')])),
@@ -44,22 +49,36 @@ async function sendToOwner(uid, data, ttlSeconds = 86400) {
     if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') invalid.push(devices[index].ref);
   });
   await Promise.all(invalid.map(ref => ref.delete()));
-  const successCount = response.successCount || 0;
-  if (!successCount) {
-    const errors = response.responses.map(r => r.error && r.error.code).filter(Boolean).slice(0, 3);
-    throw new Error('FCM did not accept any device token: ' + errors.join(', '));
-  }
-  return { sent: successCount, failed: response.failureCount || 0 };
+  const sentTokens = [];
+  const failedTokens = [];
+  const failures = [];
+  response.responses.forEach((result, index) => {
+    const token = devices[index].token;
+    if (result.success) sentTokens.push(token);
+    else {
+      failedTokens.push(token);
+      failures.push({ tokenHint: crypto.createHash('sha256').update(token).digest('hex').slice(0, 10), code: result.error?.code || 'unknown', message: String(result.error?.message || '').slice(0, 180) });
+    }
+  });
+  console.log('FCM_BATCH_RESULT', JSON.stringify({ attempted: devices.length, accepted: sentTokens.length, failed: failedTokens.length, failures }));
+  return { sentTokens, failedTokens, sent: sentTokens.length, failed: failedTokens.length };
 }
 async function dispatch(kind, id, uid, data, ttlSeconds = 86400) {
   const marker = await claim(kind, id);
   if (!marker) return;
   try {
-    const result = await sendToOwner(uid, data, ttlSeconds);
-    await marker.set({ status: 'sent', sentAt: Date.now(), result, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    console.log('SENT', kind, id, JSON.stringify(result));
+    const result = await sendToOwner(uid, data, marker.sentTokens, ttlSeconds);
+    const sentTokens = [...new Set([...marker.sentTokens, ...(result.sentTokens || [])])];
+    const status = result.failed > 0 ? 'partial_failed' : 'sent';
+    await marker.ref.set({
+      status, sentTokens, lastResult: { sent: result.sent, failed: result.failed },
+      sentAt: status === 'sent' ? Date.now() : null,
+      lastAttemptAt: Date.now(), error: result.failed ? 'Some devices failed; retrying failed devices on next poll.' : FieldValue.delete(),
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+    console.log(status.toUpperCase(), kind, id, JSON.stringify({ sent: result.sent, failed: result.failed, totalAccepted: sentTokens.length }));
   } catch (error) {
-    await marker.set({ status: 'failed', error: String(error.message || error).slice(0, 500), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await marker.ref.set({ status: 'failed', error: String(error.message || error).slice(0, 500), lastAttemptAt: Date.now(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     console.error('FAILED', kind, id, error);
   }
 }
