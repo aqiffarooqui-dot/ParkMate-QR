@@ -379,10 +379,19 @@ class MainActivity : ComponentActivity() {
         }
         LaunchedEffect(signedInUser?.uid) {
             val uid = signedInUser?.uid ?: return@LaunchedEffect
-            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                db.collection("users").document(uid).collection("devices").document(token)
-                    .set(mapOf("fcmToken" to token, "updatedAt" to System.currentTimeMillis()))
-            }
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { token ->
+                    db.collection("users").document(uid).collection("devices").document(token)
+                        .set(mapOf(
+                            "fcmToken" to token,
+                            "platform" to "android",
+                            "packageName" to context.packageName,
+                            "updatedAt" to System.currentTimeMillis()
+                        ))
+                        .addOnSuccessListener { android.util.Log.i("ParkMatePush", "FCM device token registered for signed-in user.") }
+                        .addOnFailureListener { error -> android.util.Log.e("ParkMatePush", "FCM token registration failed: ${error.message}", error) }
+                }
+                .addOnFailureListener { error -> android.util.Log.e("ParkMatePush", "Unable to obtain FCM registration token: ${error.message}", error) }
             val profileRef = db.collection("userProfiles").document(uid)
             profileRef.get().addOnSuccessListener { profile ->
                 val now = System.currentTimeMillis()
