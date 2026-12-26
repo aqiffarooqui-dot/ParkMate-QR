@@ -43,7 +43,7 @@ private data class NativePlan(val id: String, val title: String, val price: Int,
 private val nativePlans = listOf(
     NativePlan("basic", "Basic", 10, listOf("Smart parking intelligence", "Premium QR Studio and printable stickers")),
     NativePlan("plus", "Plus", 20, listOf("Everything in Basic", "Up to 3 vehicles", "Advanced emergency alerts")),
-    NativePlan("pro", "Pro", 30, listOf("Everything in Plus", "Up to 10 vehicles", "Vehicle care and security tools", "QR analytics and premium personalization"))
+    NativePlan("pro", "Pro", 30, listOf("Everything in Plus", "Up to 10 vehicles", "Vehicle care and security tools", "QR analytics and premium personalization", "Weekly and monthly parking insights with busiest-day trends"))
 )
 
 private fun nativePaymentQr(value: String): Bitmap? = try {
