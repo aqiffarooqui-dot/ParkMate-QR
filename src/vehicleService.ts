@@ -15,7 +15,7 @@ export type AbuseReport = {
   createdAt: number
   status?: 'reviewed' | 'resolved' | 'dismissed'
   reviewedAt?: number
-  owner?: { uid: string; email: string; displayName: string; registration: string; makeModel: string; type: string; color: string }
+  owner?: { uid: string; email: string; displayName: string; vehicleDisplayName?: string; registration: string; makeModel: string; type: string; color: string }
   ownerLookupError?: string
 }
 
@@ -184,6 +184,7 @@ export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<
           uid: resolved.uid,
           email: resolved.email,
           displayName: resolved.displayName,
+          vehicleDisplayName: typeof resolved.vehicle.displayName === 'string' ? resolved.vehicle.displayName : '',
           registration: typeof resolved.vehicle.registration === 'string' ? resolved.vehicle.registration : (typeof publicVehicle.registration === 'string' ? publicVehicle.registration : 'Unknown vehicle'),
           makeModel: typeof resolved.vehicle.makeModel === 'string' ? resolved.vehicle.makeModel : (typeof publicVehicle.makeModel === 'string' ? publicVehicle.makeModel : ''),
           type: typeof resolved.vehicle.type === 'string' ? resolved.vehicle.type : (typeof publicVehicle.type === 'string' ? publicVehicle.type : 'Unknown'),
