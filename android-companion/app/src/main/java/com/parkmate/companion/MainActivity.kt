@@ -1217,7 +1217,8 @@ class MainActivity : ComponentActivity() {
                                 ?: profile.getString("email")?.takeIf { it.isNotBlank() } ?: "ParkMate user"
                             val registration = vehicle.getString("registration") ?: "Vehicle"
                             val model = vehicle.getString("makeModel") ?: ""
-                            ownerInfo = ownerInfo + (report.id to Triple(name, listOf(registration, model).filter { it.isNotBlank() }.joinToString(" · "), ownerUid))
+                            val qrName = vehicle.getString("displayName")?.takeIf { it.isNotBlank() } ?: model
+                            ownerInfo = ownerInfo + (report.id to Triple(name, listOf(qrName, registration, model).filter { it.isNotBlank() }.distinct().joinToString(" · "), ownerUid))
                         }
                     }
             }
@@ -1353,7 +1354,7 @@ class MainActivity : ComponentActivity() {
                             val token = report.getString("token") ?: ""
                             val owner = ownerInfo[report.id]
                             Text("QR owner: ${owner?.first ?: "Loading owner details…"}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Vehicle: ${owner?.second ?: "Resolving vehicle…"}", color = Mint, fontSize = 11.sp)
+                            Text("Vehicle / QR name: ${owner?.second ?: "Resolving vehicle…"}", color = Mint, fontSize = 11.sp)
                             Text("QR ID: ${token.ifBlank { "Unknown" }}", color = Muted, fontSize = 10.sp)
                             var alertText by remember(report.id) { mutableStateOf("A complaint has been received for your vehicle QR. Please review it in ParkMate.") }
                             OutlinedTextField(value = alertText, onValueChange = { alertText = it.take(300) }, label = { Text("Alert message to QR owner") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
