@@ -1,6 +1,6 @@
 {
-  "versionName": "1.1.8",
-  "versionCode": 18,
-  "releaseNotes": "Dashboard 2.0 with quick actions and Pro Parking Insights, refreshed Settings navigation, free urgent-alert acknowledgement, Firestore rules sync, and stability improvements.",
-  "attempt": 2
+  "versionName": "1.1.9",
+  "versionCode": 19,
+  "releaseNotes": "Notification Center, five Pro launcher icons, Pro Vehicle Expense Tracker, improved vehicle edit and QR sync, Add Vehicle scrolling fixes, admin report improvements, QR Studio custom text and theme refinements.",
+  "attempt": 3
 }
