@@ -133,7 +133,7 @@ async function pollUrgentAlerts(cutoff) {
       kind: 'HIGH_LEVEL_ALERT', title: 'Urgent vehicle alert',
       body: 'A visitor needs your immediate attention. Please check your vehicle.',
       registration: vehicle.registration, reportId: doc.id, token,
-    }, 60);
+    }, 3600);
   }
   console.log('PUSH_SCAN_URGENT_RESULT', JSON.stringify({ scanned: snapshot.size, recentUrgentAlerts, matchingPaths, vehiclesResolved }));
 }
