@@ -129,7 +129,12 @@ async function pollChatMessages(cutoff) {
   const snapshot = await db.collectionGroup('messages').get();
   let recentVisitorMessages = 0, matchingPaths = 0, vehiclesResolved = 0;
   console.log('PUSH_SCAN_CHAT_START', JSON.stringify({ scanned: snapshot.size }));
-  for (const doc of snapshot.docs) {
+  // Prioritize the newest visitor messages so a large historical chat collection
+  // cannot make the latest message wait behind older records.
+  const messages = snapshot.docs.slice().sort((a, b) =>
+    (timestampMillis(b.get('createdAt')) ?? 0) - (timestampMillis(a.get('createdAt')) ?? 0)
+  );
+  for (const doc of messages) {
     const msg = doc.data();
     const createdAtMs = timestampMillis(msg.createdAt);
     console.log('PUSH_CHAT_MESSAGE_INSPECT', JSON.stringify({ pathHash: crypto.createHash('sha256').update(doc.ref.path).digest('hex').slice(0, 12), senderRole: asString(msg.senderRole, '<missing>'), createdAtType: msg.createdAt === null || msg.createdAt === undefined ? 'missing' : typeof msg.createdAt, createdAtMs, ageMs: createdAtMs === null ? null : Date.now() - createdAtMs }));
