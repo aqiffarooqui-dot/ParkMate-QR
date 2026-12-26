@@ -33,6 +33,8 @@ import java.util.Locale
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -90,6 +92,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.android.gms.location.LocationServices
@@ -2582,6 +2588,48 @@ class MainActivity : ComponentActivity() {
         var isSignUp by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf("") }
+        val loginHandler = remember { Handler(Looper.getMainLooper()) }
+        var loginTimeout by remember { mutableStateOf<Runnable?>(null) }
+        val context = LocalContext.current
+        val googleSignInClient = remember(context) {
+            val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestIdToken(context.getString(R.string.default_web_client_id))
+                .requestEmail()
+                .build()
+            GoogleSignIn.getClient(context, options)
+        }
+        val googleSignInLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            if (result.resultCode == android.app.Activity.RESULT_OK) {
+                try {
+                    val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                        .getResult(ApiException::class.java)
+                    val idToken = account.idToken
+                    if (idToken.isNullOrBlank()) {
+                        busy = false
+                        error = "Google did not return a sign-in token. Check the Firebase Android OAuth setup."
+                    } else {
+                        busy = true
+                        error = ""
+                        val credential = GoogleAuthProvider.getCredential(idToken, null)
+                        auth.signInWithCredential(credential).addOnCompleteListener { completed ->
+                            busy = false
+                            if (completed.isSuccessful) {
+                                error = ""
+                            } else {
+                                error = "Google sign-in failed: ${completed.exception?.localizedMessage ?: "Firebase authentication failed."}"
+                            }
+                        }
+                    }
+                } catch (exception: ApiException) {
+                    busy = false
+                    error = "Google sign-in failed (code ${exception.statusCode}). Check Google provider and SHA-1 configuration in Firebase."
+                }
+            } else {
+                busy = false
+            }
+        }
         Box(
             modifier = Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color(0xFF172B40), Ink, Ink))
@@ -2629,11 +2677,28 @@ class MainActivity : ComponentActivity() {
                         error = ""
                         val task = if (isSignUp) auth.createUserWithEmailAndPassword(email.trim(), password)
                             else auth.signInWithEmailAndPassword(email.trim(), password)
-                        task.addOnSuccessListener { busy = false }
-                            .addOnFailureListener {
-                                error = it.localizedMessage ?: "Could not sign in. Please try again."
+                        loginTimeout?.let { loginHandler.removeCallbacks(it) }
+                        val timeout = Runnable {
+                            if (busy) {
                                 busy = false
+                                error = "Firebase sign-in is taking too long. Check your internet connection and try again. If this repeats, share this message with support."
                             }
+                        }
+                        loginTimeout = timeout
+                        loginHandler.postDelayed(timeout, 25_000L)
+                        task.addOnCompleteListener { completed ->
+                            loginHandler.removeCallbacks(timeout)
+                            busy = false
+                            if (completed.isSuccessful) {
+                                error = ""
+                            } else {
+                                val cause = completed.exception
+                                val detail = cause?.localizedMessage ?: "Unknown Firebase error"
+                                val code = (cause as? com.google.firebase.FirebaseException)?.message
+                                error = "Sign-in failed: $detail"
+                                if (!code.isNullOrBlank() && code != detail) error += " ($code)"
+                            }
+                        }
                     },
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -2644,6 +2709,19 @@ class MainActivity : ComponentActivity() {
                         if (busy) "Please wait…" else if (isSignUp) "Create account" else "Sign in securely",
                         fontWeight = FontWeight.Bold
                     )
+                }
+                OutlinedButton(
+                    onClick = {
+                        busy = true
+                        error = ""
+                        googleSignInLauncher.launch(googleSignInClient.signInIntent)
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) {
+                    Text(if (busy) "Connecting to Google…" else "G  Sign in with Google", fontWeight = FontWeight.SemiBold)
                 }
                 if (!isSignUp) TextButton(
                     onClick = {
