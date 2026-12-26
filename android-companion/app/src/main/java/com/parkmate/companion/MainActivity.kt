@@ -2773,7 +2773,8 @@ class MainActivity : ComponentActivity() {
                             Triple("QR Studio", 2, Icons.Default.QrCode2),
                             Triple("Parking History", 3, Icons.Default.History),
                             Triple("Parking Alerts", 4, Icons.Default.Notifications),
-                            Triple("Visitor Messages", 5, Icons.Default.Chat)
+                            Triple("Visitor Messages", 5, Icons.Default.Chat),
+                            Triple("Expense Tracker", 18, Icons.Default.ReceiptLong)
                         )
                         actions.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
