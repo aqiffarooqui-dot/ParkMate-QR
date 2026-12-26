@@ -354,10 +354,10 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
-        && request.resource.data.status in ['reviewed', 'dismissed']
+        && request.resource.data.status in ['reviewed', 'resolved', 'dismissed']
         && request.resource.data.reviewedAt is int;
       // Only admins may permanently delete reports after they have been resolved.
-      allow delete: if isAdmin() && resource.data.status in ['reviewed', 'dismissed'];
+      allow delete: if isAdmin() && resource.data.status in ['reviewed', 'resolved', 'dismissed'];
     }
 
     match /{document=**} {
