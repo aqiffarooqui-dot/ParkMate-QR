@@ -110,14 +110,13 @@ export async function getPublicVehicle(token: string) {
   return snapshot.exists() ? snapshot.data() as Omit<Vehicle, 'id' | 'notes'> & { vehicleId: string } : null
 }
 
-export async function migratePublicQrOwnerUid(vehicles: Vehicle[]) {
+export async function migratePublicQrOwnerUid(uid: string, vehicles: Vehicle[]) {
   await Promise.all(vehicles.filter(vehicle => vehicle.qrToken && !vehicle.qrDisabled).map(async vehicle => {
     const ref = publicVehicleDoc(vehicle.qrToken!)
     const snapshot = await getDoc(ref)
-    if (snapshot.exists() && Object.prototype.hasOwnProperty.call(snapshot.data(), 'ownerUid')) {
-      // Replacing the public record removes the legacy Firebase UID field.
-      await setDoc(ref, publicVehicleData(vehicle, vehicle.id))
-    }
+    if (!snapshot.exists() || snapshot.data().ownerUid === uid) return
+    // Firestore rules require the authenticated owner UID on every public QR write.
+    await setDoc(ref, publicVehicleData(vehicle, vehicle.id, uid))
   }))
 }
 
