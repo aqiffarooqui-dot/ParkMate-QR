@@ -267,7 +267,7 @@ service cloud.firestore {
       allow create, update: if isAdmin() && configId == 'featureFlags'
         && request.resource.data.keys().hasOnly(['flags', 'updatedAt'])
         && request.resource.data.flags is map
-        && request.resource.data.flags.keys().hasOnly(['smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles', 'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization'])
+        && request.resource.data.flags.keys().hasOnly(['smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles', 'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization', 'appIcons'])
         && request.resource.data.flags.keys().hasAll(['smartParking', 'emergencyAlerts', 'qrStudio', 'multipleVehicles', 'vehicleCare', 'vehicleSecurity', 'qrAnalytics', 'personalization', 'appIcons'])
         && request.resource.data.flags.smartParking is bool
         && request.resource.data.flags.emergencyAlerts is bool
@@ -277,6 +277,7 @@ service cloud.firestore {
         && request.resource.data.flags.vehicleSecurity is bool
         && request.resource.data.flags.qrAnalytics is bool
         && request.resource.data.flags.personalization is bool
+        && request.resource.data.flags.appIcons is bool
         && request.resource.data.updatedAt is int;
 
       allow list: if false;
