@@ -1,6 +1,6 @@
 {
-  "versionName": "1.1.3",
-  "versionCode": 13,
-  "releaseNotes": "Google Sign-In, reliable QR visitor experience, admin alerts, Road Safety Hub, Vehicle Care, trusted contacts, improved navigation and stability fixes.",
-  "attempt": 2
+  "versionName": "1.1.4",
+  "versionCode": 14,
+  "releaseNotes": "Free urgent-alert acknowledgement, owner ACK permission rule, Google Sign-In, QR visitor improvements, Road Safety Hub, Vehicle Care, trusted contacts and stability fixes.",
+  "attempt": 1
 }
