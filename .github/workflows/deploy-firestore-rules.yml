@@ -1,6 +1,11 @@
 name: Deploy ParkMate Firestore rules
 
 on:
+  push:
+    branches: [ota-release-ready]
+    paths:
+      - 'firestore.rules'
+      - '.github/workflows/deploy-firestore-rules.yml'
   workflow_dispatch:
     inputs:
       confirm_deploy:
@@ -18,7 +23,7 @@ concurrency:
 
 jobs:
   deploy-rules:
-    if: ${{ inputs.confirm_deploy == true }}
+    if: ${{ github.event_name == 'push' || inputs.confirm_deploy == true }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout OTA release branch
