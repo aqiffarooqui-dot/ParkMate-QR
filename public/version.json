@@ -1,10 +1,10 @@
 {
-  "versionName": "1.0.0",
-  "versionCode": 1,
+  "versionName": "1.1.4",
+  "versionCode": 14,
   "minSupportedVersionCode": 1,
   "mandatory": false,
-  "releaseNotes": "OTA service configured; no release is published yet.",
+  "releaseNotes": "Free urgent-alert acknowledgement, owner ACK permission rule, Google Sign-In, QR visitor improvements, Road Safety Hub, Vehicle Care, trusted contacts and stability fixes.",
   "apkUrl": "https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk",
-  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-  "publishedAt": null
+  "sha256": "ca7e2a485e12d6063137ec40d201d38e9fcc0c134044e0db46e88ba42a1b8269",
+  "publishedAt": "2026-12-26T11:37:03.000Z"
 }
