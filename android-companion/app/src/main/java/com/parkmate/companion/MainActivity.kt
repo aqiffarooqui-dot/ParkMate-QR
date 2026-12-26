@@ -969,6 +969,7 @@ class MainActivity : ComponentActivity() {
                 Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Manage your ParkMate account, appearance and membership.", color = Muted, fontSize = 12.sp)
             }
+            SettingsGroupLabel("APP & ACCOUNT")
             CardBlock {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
@@ -1007,7 +1008,6 @@ class MainActivity : ComponentActivity() {
                     Icon(Icons.Default.Settings, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Theme settings")
                 }
             }
-            SettingsGroupLabel("APP & ACCOUNT")
             CardBlock {
                 Text("App updates", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Check manually for new ParkMate versions and review what changed before downloading.", color = Muted, fontSize = 12.sp)
