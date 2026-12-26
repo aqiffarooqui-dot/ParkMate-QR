@@ -35,6 +35,7 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [error, setError] = useState('')
   const [abuseReason, setAbuseReason] = useState('Inappropriate or misleading content')
   const [abuseDetails, setAbuseDetails] = useState('')
+  const [abuseReporterName, setAbuseReporterName] = useState('')
   const [abuseSending, setAbuseSending] = useState(false)
   const [abuseSent, setAbuseSent] = useState(false)
   const [abuseError, setAbuseError] = useState('')
@@ -140,9 +141,10 @@ export default function PublicVehicle({ token }: { token: string }) {
     setAbuseSending(true)
     setAbuseError('')
     try {
-      await submitAbuseReport(token, abuseReason, abuseDetails)
+      await submitAbuseReport(token, abuseReason, abuseDetails, abuseReporterName)
       setAbuseSent(true)
       setAbuseDetails('')
+      setAbuseReporterName('')
     } catch {
       setAbuseError('Your report could not be submitted. Please try again.')
     } finally {
@@ -285,6 +287,9 @@ export default function PublicVehicle({ token }: { token: string }) {
                 <option>QR code misuse</option>
                 <option>Other concern</option>
               </select>
+            </label>
+            <label>Your name <span className="visitor-abuse-optional">optional</span>
+              <input type="text" maxLength={60} value={abuseReporterName} onChange={e => setAbuseReporterName(e.target.value)} placeholder="Your name (optional)" />
             </label>
             <label>Additional details <span className="visitor-abuse-optional">optional</span>
               <textarea rows={3} maxLength={500} value={abuseDetails} onChange={e => setAbuseDetails(e.target.value)} placeholder="Tell us briefly what happened…" />

@@ -11,6 +11,7 @@ export type AbuseReport = {
   token: string
   reason: string
   details: string
+  reporterName?: string
   createdAt: number
   status?: 'reviewed' | 'dismissed'
   reviewedAt?: number
@@ -131,11 +132,12 @@ export function subscribeReports(token: string, callback: (reports: ParkingRepor
   }, onError)
 }
 
-export async function submitAbuseReport(token: string, reason: string, details: string) {
+export async function submitAbuseReport(token: string, reason: string, details: string, reporterName = '') {
   await addDoc(collection(db, 'publicAbuseReports'), {
     token,
     reason,
     details: details.trim(),
+    ...(reporterName.trim() ? { reporterName: reporterName.trim().slice(0, 60) } : {}),
     createdAt: Date.now(),
   })
 }
