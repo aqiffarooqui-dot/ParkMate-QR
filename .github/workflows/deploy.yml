@@ -9,10 +9,10 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout approved web release branch
+      - name: Checkout triggering main commit
         uses: actions/checkout@v4
         with:
-          ref: ota-release-ready
+          ref: ${{ github.sha }}
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
