@@ -142,6 +142,29 @@ private fun applyParkMatePalette(name: String) {
     }
 }
 
+@Composable
+private fun NativeSettingsAction(
+    title: String,
+    description: String,
+    actionLabel: String,
+    onClick: () -> Unit,
+    highlight: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(description, color = Muted, fontSize = 11.sp)
+        }
+        TextButton(onClick = onClick) {
+            Text(actionLabel, color = if (highlight) Lime else Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     var activityResumed by mutableStateOf(false)
         private set
@@ -999,53 +1022,40 @@ class MainActivity : ComponentActivity() {
                     Icon(Icons.Default.Logout, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Sign out")
                 }
             }
-            CardBlock {
-                Text("Appearance", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Choose Midnight, Ocean, Emerald or Sunset theme.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onAppearance, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
-                    Icon(Icons.Default.Settings, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Theme settings")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("PERSONALIZE", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                CardBlock {
+                    NativeSettingsAction("Appearance & themes", "Midnight, Ocean, Emerald and Sunset styles", "Change theme", onAppearance)
                 }
             }
-            CardBlock {
-                Text("App updates", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Check manually for new ParkMate versions and review what changed before downloading.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onCheckUpdates, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.Refresh, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Check for new updates")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("VEHICLE & SAFETY", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                CardBlock {
+                    NativeSettingsAction("Automated parking", "Bluetooth pairing and automatic parking detection", "Configure automation", onAutomation)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    NativeSettingsAction("Trusted contacts & SOS", "Private emergency contacts and location-ready SOS", "Manage trusted contacts", onTrustedContacts)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    NativeSettingsAction("Vehicle care & reminders", "RC, insurance, PUC and service records", "Open vehicle care", onVehicleCare)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    NativeSettingsAction("QR analytics", "Review scans and engagement for your vehicle QR", "View analytics", onAnalytics)
                 }
             }
-            CardBlock {
-                Text("Automated parking", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Configure your vehicle, paired car Bluetooth and automatic parking monitor.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onAutomation, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.Bluetooth, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Automated parking setup")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("MEMBERSHIP", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                CardBlock {
+                    NativeSettingsAction("Plan & subscription", "View benefits, UPI payment requests and membership status", "Manage membership", onPremium, highlight = true)
                 }
             }
-            CardBlock {
-                Text("Trusted contacts & vehicle security", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Keep private emergency contacts ready and prepare an SOS message with your current location.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onTrustedContacts, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.Security, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Trusted contacts")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("APP & ACCOUNT", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                CardBlock {
+                    NativeSettingsAction("App updates", "Manually check for updates; download only when you choose", "Check for updates", onCheckUpdates)
                 }
             }
-            CardBlock {
-                Text("Vehicle Care & Reminders", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Track RC, insurance, PUC expiry dates and vehicle service history.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onVehicleCare, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.DirectionsCar, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Open Vehicle Care")
-                }
-            }
-            CardBlock {
-                Text("Subscription & payments", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("View your current plan, pay using UPI and track payment requests.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onPremium, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
-                    Icon(Icons.Default.Star, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Subscription settings")
-                }
-            }
-            if (isAdmin) CardBlock {
-                Text("Administration", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Admin controls are available only to the authorized administrator account.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onAdmin, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.Security, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Admin panel")
+            if (isAdmin) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ADMINISTRATION", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                CardBlock {
+                    NativeSettingsAction("Admin console", "Restricted tools for the authorized administrator", "Open admin panel", onAdmin)
                 }
             }
         }
@@ -2404,6 +2414,13 @@ class MainActivity : ComponentActivity() {
         var message by remember { mutableStateOf("Sign in to your ParkMate account.") }
         var homePlan by remember { mutableStateOf("FREE") }
         var homePlanExpiry by remember { mutableStateOf<Long?>(null) }
+        var subscriptionDoc by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
+        var globalFeatureFlags by remember { mutableStateOf<Map<String, Any>?>(null) }
+        var userFeatureOverrides by remember { mutableStateOf<Map<String, Any>?>(null) }
+        var parkingSessions7d by remember { mutableStateOf(0) }
+        var parkingSessions30d by remember { mutableStateOf(0) }
+        var busiestParkingDay by remember { mutableStateOf<String?>(null) }
+        var lastParkingSavedAt by remember { mutableStateOf<Long?>(null) }
         val monitorPreferences = remember { getSharedPreferences("parkmate_monitor", MODE_PRIVATE) }
         var monitoring by remember { mutableStateOf(monitorPreferences.getBoolean("monitoring", false)) }
         var showDevices by remember { mutableStateOf(false) }
@@ -2416,12 +2433,53 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             } else {
                 val listener = db.collection("subscriptions").document(uid).addSnapshotListener { snapshot, _ ->
+                    subscriptionDoc = snapshot?.takeIf { it.exists() }
                     val expiry = snapshot?.getLong("expiresAt")
                     val active = snapshot?.getBoolean("active") == true && (expiry ?: 0L) > System.currentTimeMillis()
                     homePlan = if (active) (snapshot?.getString("plan") ?: "premium").uppercase() else "FREE"
                     homePlanExpiry = if (active) expiry else null
                 }
-                onDispose { listener.remove() }
+                val flagsListener = db.collection("appConfig").document("featureFlags").addSnapshotListener { snapshot, _ ->
+                    @Suppress("UNCHECKED_CAST")
+                    globalFeatureFlags = snapshot?.get("flags") as? Map<String, Any> ?: emptyMap()
+                }
+                val overridesListener = db.collection("userFeatureAccess").document(uid).addSnapshotListener { snapshot, _ ->
+                    @Suppress("UNCHECKED_CAST")
+                    userFeatureOverrides = snapshot?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                }
+                onDispose { listener.remove(); flagsListener.remove(); overridesListener.remove() }
+            }
+        }
+
+        DisposableEffect(user?.uid, selectedVehicle?.first) {
+            val uid = user?.uid
+            val vehicleId = selectedVehicle?.first
+            if (uid == null || vehicleId == null) {
+                parkingSessions7d = 0
+                parkingSessions30d = 0
+                busiestParkingDay = null
+                lastParkingSavedAt = null
+                onDispose { }
+            } else {
+                val historyListener = db.collection("users").document(uid).collection("vehicles")
+                    .document(vehicleId).collection("parkingHistory")
+                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .limit(100)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error == null) {
+                            val records = snapshot?.documents.orEmpty()
+                            val now = System.currentTimeMillis()
+                            val cutoff7d = now - 7L * 24L * 60L * 60L * 1000L
+                            val cutoff30d = now - 30L * 24L * 60L * 60L * 1000L
+                            parkingSessions7d = records.count { (it.getLong("createdAt") ?: 0L) >= cutoff7d }
+                            val last30d = records.mapNotNull { it.getLong("createdAt") }.filter { it >= cutoff30d }
+                            parkingSessions30d = last30d.size
+                            busiestParkingDay = last30d.map { SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(it)) }
+                                .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+                            lastParkingSavedAt = records.firstOrNull()?.getLong("createdAt")
+                        }
+                    }
+                onDispose { historyListener.remove() }
             }
         }
 
@@ -2524,6 +2582,25 @@ class MainActivity : ComponentActivity() {
                 contentPadding = PaddingValues(bottom = 18.dp)
             ) {
                 item {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("YOUR DASHBOARD", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Welcome" + (user?.displayName?.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""),
+                                color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold
+                            )
+                            Text("Everything about your parked vehicles, at a glance.", color = Muted, fontSize = 11.sp)
+                        }
+                        Surface(shape = CircleShape, color = if (monitoring) Color(0xFF234B3C) else PanelSoft) {
+                            Row(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(if (monitoring) Lime else Muted))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (monitoring) "ACTIVE" else "STANDBY", color = if (monitoring) Lime else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                item {
                     CardBlock {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2619,31 +2696,79 @@ class MainActivity : ComponentActivity() {
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("QUICK ACCESS", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
-                            listOf(
-                                Triple("QR Studio", 2, Icons.Default.QrCode2),
-                                Triple("Parking History", 3, Icons.Default.History)
-                            ).forEach { (label, destination, icon) ->
-                                Surface(
-                                    onClick = { onNavigate(destination) },
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = Color.White.copy(alpha = 0.07f),
-                                    contentColor = Color.White,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
-                                ) {
-                                    Row(
-                                        Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Text("QUICK ACTIONS", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
+                        val actions = listOf(
+                            Triple("QR Studio", 2, Icons.Default.QrCode2),
+                            Triple("Parking History", 3, Icons.Default.History),
+                            Triple("Parking Alerts", 4, Icons.Default.Notifications),
+                            Triple("Visitor Messages", 5, Icons.Default.Chat)
+                        )
+                        actions.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                pair.forEach { (label, destination, icon) ->
+                                    Surface(
+                                        onClick = { onNavigate(destination) },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = Color.White.copy(alpha = 0.07f),
+                                        contentColor = Color.White,
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
                                     ) {
-                                        Icon(icon, contentDescription = null, tint = Mint, modifier = Modifier.size(18.dp))
-                                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 15.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(icon, contentDescription = null, tint = Mint, modifier = Modifier.size(19.dp))
+                                            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    val insightsUnlocked = nativeHasPremiumFeature("parkingInsights", subscriptionDoc, globalFeatureFlags, userFeatureOverrides)
+                    CardBlock {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("PARKING INSIGHTS", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Your weekly parking snapshot", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Surface(shape = CircleShape, color = Lime.copy(alpha = 0.15f), border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.45f))) {
+                                Text("PRO", color = Lime, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                            }
+                        }
+                        if (insightsUnlocked) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(parkingSessions7d.toString(), color = Lime, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("Saves · 7 days", color = Muted, fontSize = 10.sp)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(parkingSessions30d.toString(), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("Saves · 30 days", color = Muted, fontSize = 10.sp)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(busiestParkingDay ?: "—", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("Busiest day · 30 days", color = Muted, fontSize = 10.sp)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(lastParkingSavedAt?.let { SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(it)) } ?: "—", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("Last saved parking", color = Muted, fontSize = 10.sp)
+                                }
+                            }
+                            Text("Based on your saved parking history only. ParkMate does not continuously track your location.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                        } else {
+                            Text("See your weekly parking activity and your latest saved parking session with Pro.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                            Button(onClick = { onNavigate(8) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
+                                Icon(Icons.Default.Star, contentDescription = null)
+                                Spacer(Modifier.width(7.dp))
+                                Text("Explore Pro insights", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
