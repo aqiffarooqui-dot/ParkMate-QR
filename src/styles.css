@@ -779,3 +779,7 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
 @media(max-width:760px){.road-safety-hub{margin:18px 0;padding:12px;border-radius:18px}.road-hub-hero{padding:17px;border-radius:15px}.road-hub-mark{flex-basis:56px;width:56px;height:56px;border-radius:17px;font-size:2rem}.road-hub-grid{grid-template-columns:1fr}.road-hub-feature{grid-row:auto}.road-hub-sign-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.road-hub-tools{grid-template-columns:1fr}.road-hub-check-footer{align-items:flex-start;flex-direction:column}}
 @media(max-width:440px){.road-hub-hero{align-items:flex-start}.road-hub-mark{flex-basis:46px;width:46px;height:46px;font-size:1.65rem}.road-hub-card{padding:16px}.road-hub-section-heading{align-items:flex-start;flex-direction:column}.road-hub-sign-grid{gap:8px}.road-hub-sign{padding:11px}}
 
+
+/* Keep the vehicle editor visible below the sticky app header when opened on small screens. */
+.form-panel{scroll-margin-top:24px;}
+@media(max-width:760px){.content-grid.form-open{scroll-margin-top:18px}.form-panel{min-width:0;}}
