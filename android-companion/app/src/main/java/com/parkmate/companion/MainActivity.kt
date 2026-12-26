@@ -142,6 +142,29 @@ private fun applyParkMatePalette(name: String) {
     }
 }
 
+@Composable
+private fun NativeSettingsAction(
+    title: String,
+    description: String,
+    actionLabel: String,
+    onClick: () -> Unit,
+    highlight: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(description, color = Muted, fontSize = 11.sp)
+        }
+        TextButton(onClick = onClick) {
+            Text(actionLabel, color = if (highlight) Lime else Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     var activityResumed by mutableStateOf(false)
         private set
@@ -999,53 +1022,40 @@ class MainActivity : ComponentActivity() {
                     Icon(Icons.Default.Logout, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Sign out")
                 }
             }
-            CardBlock {
-                Text("Appearance", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Choose Midnight, Ocean, Emerald or Sunset theme.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onAppearance, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
-                    Icon(Icons.Default.Settings, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Theme settings")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("PERSONALIZE", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                CardBlock {
+                    NativeSettingsAction("Appearance & themes", "Midnight, Ocean, Emerald and Sunset styles", "Change theme", onAppearance)
                 }
             }
-            CardBlock {
-                Text("App updates", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Check manually for new ParkMate versions and review what changed before downloading.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onCheckUpdates, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.Refresh, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Check for new updates")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("VEHICLE & SAFETY", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                CardBlock {
+                    NativeSettingsAction("Automated parking", "Bluetooth pairing and automatic parking detection", "Configure automation", onAutomation)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    NativeSettingsAction("Trusted contacts & SOS", "Private emergency contacts and location-ready SOS", "Manage trusted contacts", onTrustedContacts)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    NativeSettingsAction("Vehicle care & reminders", "RC, insurance, PUC and service records", "Open vehicle care", onVehicleCare)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    NativeSettingsAction("QR analytics", "Review scans and engagement for your vehicle QR", "View analytics", onAnalytics)
                 }
             }
-            CardBlock {
-                Text("Automated parking", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Configure your vehicle, paired car Bluetooth and automatic parking monitor.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onAutomation, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.Bluetooth, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Automated parking setup")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("MEMBERSHIP", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                CardBlock {
+                    NativeSettingsAction("Plan & subscription", "View benefits, UPI payment requests and membership status", "Manage membership", onPremium, highlight = true)
                 }
             }
-            CardBlock {
-                Text("Trusted contacts & vehicle security", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Keep private emergency contacts ready and prepare an SOS message with your current location.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onTrustedContacts, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.Security, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Trusted contacts")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("APP & ACCOUNT", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                CardBlock {
+                    NativeSettingsAction("App updates", "Manually check for updates; download only when you choose", "Check for updates", onCheckUpdates)
                 }
             }
-            CardBlock {
-                Text("Vehicle Care & Reminders", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Track RC, insurance, PUC expiry dates and vehicle service history.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onVehicleCare, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.DirectionsCar, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Open Vehicle Care")
-                }
-            }
-            CardBlock {
-                Text("Subscription & payments", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("View your current plan, pay using UPI and track payment requests.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onPremium, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
-                    Icon(Icons.Default.Star, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Subscription settings")
-                }
-            }
-            if (isAdmin) CardBlock {
-                Text("Administration", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Admin controls are available only to the authorized administrator account.", color = Muted, fontSize = 12.sp)
-                Button(onClick = onAdmin, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Color.White)) {
-                    Icon(Icons.Default.Security, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Admin panel")
+            if (isAdmin) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ADMINISTRATION", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                CardBlock {
+                    NativeSettingsAction("Admin console", "Restricted tools for the authorized administrator", "Open admin panel", onAdmin)
                 }
             }
         }
