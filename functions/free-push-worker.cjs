@@ -32,7 +32,7 @@ async function sendToOwner(uid, data, ttlSeconds = 86400) {
   const snapshot = await db.collection('users').doc(uid).collection('devices').get();
   const devices = snapshot.docs.map(doc => ({ ref: doc.ref, token: doc.get('fcmToken') }))
     .filter(item => typeof item.token === 'string' && item.token.length > 0);
-  if (!devices.length) return { sent: 0, reason: 'no_registered_devices' };
+  if (!devices.length) throw new Error('No registered FCM device tokens for owner; will retry on next poll.');
   const response = await messaging.sendEachForMulticast({
     tokens: devices.map(item => item.token),
     data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')])),
@@ -51,11 +51,11 @@ async function sendToOwner(uid, data, ttlSeconds = 86400) {
   }
   return { sent: successCount, failed: response.failureCount || 0 };
 }
-async function dispatch(kind, id, uid, data) {
+async function dispatch(kind, id, uid, data, ttlSeconds = 86400) {
   const marker = await claim(kind, id);
   if (!marker) return;
   try {
-    const result = await sendToOwner(uid, data);
+    const result = await sendToOwner(uid, data, ttlSeconds);
     await marker.set({ status: 'sent', sentAt: Date.now(), result, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     console.log('SENT', kind, id, JSON.stringify(result));
   } catch (error) {
