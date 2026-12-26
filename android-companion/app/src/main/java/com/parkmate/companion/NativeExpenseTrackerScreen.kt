@@ -133,7 +133,7 @@ internal fun NativeExpenseTrackerScreen(db:FirebaseFirestore,uid:String,ink:Colo
                     OutlinedTextField(vendor,{vendor=it.take(80)},label={Text("Station / workshop")},singleLine=true,modifier=Modifier.fillMaxWidth())
                     OutlinedTextField(note,{note=it.take(300)},label={Text("Notes")},minLines=2,modifier=Modifier.fillMaxWidth())
                     Button(onClick={save()},enabled=!busy&&vehicleId.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=accent,contentColor=ink)){Text(if(busy)"Saving…" else if(editId==null)"Save expense" else "Update expense")}
-                    if(editId!=null) TextButton(onClick={reset}){Text("Cancel edit",color=muted)}
+                    if(editId!=null) TextButton(onClick={reset()}){Text("Cancel edit",color=muted)}
                 }
             }
             if(breakdown.isNotEmpty()) Card(colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text("MONTHLY BREAKDOWN",color=accent,fontSize=10.sp,fontWeight=FontWeight.Bold);breakdown.toList().sortedByDescending{it.second}.forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(row.first,color=Color.White,fontSize=12.sp);Text("₹"+ "%.0f".format(row.second),color=muted,fontSize=12.sp)}}}}
@@ -149,7 +149,7 @@ internal fun NativeExpenseTrackerScreen(db:FirebaseFirestore,uid:String,ink:Colo
                             }
                             Text("₹"+ "%.0f".format(item.amount),color=accent,fontWeight=FontWeight.Bold)
                             IconButton(onClick={editId=item.id;category=item.category;amount=item.amount.toString();date=item.date;odometer=if(item.odometer>0)item.odometer.toString()else"";vendor=item.vendor;note=item.note}){Icon(Icons.Default.Edit,null,tint=accent)}
-                            IconButton(onClick={busy=true;db.collection("users").document(uid).collection("vehicles").document(vehicleId).collection("vehicleExpenses").document(item.id).delete().addOnSuccessListener{busy=false;status="Expense deleted."}.addOnFailureListener{busy=false;status=it.localizedMessage?:"Could not delete expense."},enabled=!busy){Icon(Icons.Default.Delete,null,tint=Color(0xFFFF9999))}
+                            IconButton(onClick={busy=true;db.collection("users").document(uid).collection("vehicles").document(vehicleId).collection("vehicleExpenses").document(item.id).delete().addOnSuccessListener{busy=false;status="Expense deleted."}.addOnFailureListener{busy=false;status=it.localizedMessage?:"Could not delete expense."}},enabled=!busy){Icon(Icons.Default.Delete,null,tint=Color(0xFFFF9999))}
                         }
                     }
                 }
