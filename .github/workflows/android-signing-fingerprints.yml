@@ -2,6 +2,12 @@ name: Show ParkMate Android signing fingerprints
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main, ota-release-ready]
+    paths:
+      - '.github/workflows/android-signing-fingerprints.yml'
+      - 'android-companion/app/google-services.json'
+      - 'android-companion/app/build.gradle.kts'
 
 permissions:
   contents: read
