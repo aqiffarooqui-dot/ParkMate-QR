@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "620520050331-bdqhp22kpn2i4d9rou2u0jpk47mvtk7h.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.parkmate.companion",
+            "certificate_hash": "46d0e934d40fa3ee96b06a4108a9ff61ba8a731c"
+          }
+        },
+        {
           "client_id": "620520050331-21h0t0vu6krmljgb5q61q0ibhdfdl11l.apps.googleusercontent.com",
           "client_type": 3
         }
