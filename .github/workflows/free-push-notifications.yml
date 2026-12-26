@@ -48,3 +48,5 @@ jobs:
 
       - name: Poll Firestore and send FCM
         run: node functions/free-push-worker.cjs
+
+# Trigger a fresh validation after the worker query fix.
