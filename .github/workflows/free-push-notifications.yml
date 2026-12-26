@@ -1,0 +1,46 @@
+name: ParkMate Free Push Notification Worker
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parkmate-free-push-worker
+  cancel-in-progress: false
+
+jobs:
+  send-push-notifications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout notification worker source
+        uses: actions/checkout@v4
+        with:
+          ref: ota-release-ready
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Configure Firebase service account
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || (echo "::error::Missing FIREBASE_SERVICE_ACCOUNT repository secret" && exit 1)
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/parkmate-firebase-service-account.json"
+          node -e "const s=require(process.argv[1]); if(s.project_id!=='parkmate-qr' || !s.client_email || !s.private_key) process.exit(1)" "$RUNNER_TEMP/parkmate-firebase-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/parkmate-firebase-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Install worker dependencies
+        run: npm install --prefix functions --omit=dev --no-audit --no-fund
+
+      - name: Validate worker syntax
+        run: node --check functions/free-push-worker.cjs
+
+      - name: Poll Firestore and send FCM
+        run: node functions/free-push-worker.cjs
