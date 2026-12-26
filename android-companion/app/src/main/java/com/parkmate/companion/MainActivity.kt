@@ -542,6 +542,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             val destinations = buildList {
                                 add(Triple(0, "Home", Icons.Default.Home))
+                                add(Triple(16, "Inbox", Icons.Default.Notifications))
                                 add(Triple(1, "Garage", Icons.Default.DirectionsCar))
                                 add(Triple(4, "Alerts", Icons.Default.Notifications))
                                 add(Triple(5, "Chat", Icons.Default.Chat))
@@ -599,6 +600,9 @@ class MainActivity : ComponentActivity() {
                         NativeLoginScreen(auth)
                     } else {
                         AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen(onNavigate = { destination -> tab = destination }) }
+                        AnimatedVisibility(visible = tab == 16, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
+                            NativeNotificationCenterScreen(ink = Ink, panel = Panel, accent = Lime, muted = Muted, onOpenAlerts = { tab = 4 }, onOpenChat = { tab = 5 })
+                        }
                         AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen(onNavigate = { destination -> tab = destination }) }
                         AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
                         AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
