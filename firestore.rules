@@ -1,3 +1,4 @@
+// Production rule sync: owner urgent-alert acknowledgement is restricted to the owning QR account.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
