@@ -83,7 +83,7 @@ export default function App() {
   }, [user])
   useEffect(() => {
     if (!user || !vehicles.length) return
-    migratePublicQrOwnerUid(user.uid, vehicles).catch(e => setError(e instanceof Error ? e.message : 'Could not secure legacy QR records.'))
+    migratePublicQrOwnerUid(vehicles).catch(e => setError(e instanceof Error ? e.message : 'Could not secure legacy QR records.'))
   }, [user, vehicles])
   useEffect(() => {
     if (!vehicles.length) { setSelectedVehicleId(''); return }
