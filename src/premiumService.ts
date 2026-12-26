@@ -9,7 +9,7 @@ export type PaymentConfig = { upiId?: string; payeeName?: string; instructions?:
 export const PREMIUM_PLANS = {
   basic: { name: 'Basic', amount: 10, features: ['Extended parking history (10 saved locations)', 'Enhanced parking alerts', 'Basic QR customisation'] },
   plus: { name: 'Plus', amount: 20, features: ['Everything in Basic', 'Up to 3 vehicles', 'Priority alerts', 'Advanced parking history'] },
-  pro: { name: 'Pro', amount: 30, features: ['Everything in Plus', 'Up to 10 vehicles', 'Premium app themes', 'Advanced activity reports'] },
+  pro: { name: 'Pro', amount: 30, features: ['Everything in Plus', 'Up to 10 vehicles', 'Vehicle Care & Expense Tracker', 'Five premium launcher icons', 'Premium app themes', 'Advanced activity reports'] },
 } as const
 
 export function subscribeMyPremium(uid: string, callback: (value: Subscription | null) => void, onError: (error: Error) => void) {
