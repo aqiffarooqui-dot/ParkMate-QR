@@ -356,7 +356,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
         && request.resource.data.status in ['reviewed', 'dismissed']
         && request.resource.data.reviewedAt is int;
-      allow delete: if false;
+      // Only admins may permanently delete reports after they have been resolved.
+      allow delete: if isAdmin() && resource.data.status in ['reviewed', 'dismissed'];
     }
 
     match /{document=**} {
