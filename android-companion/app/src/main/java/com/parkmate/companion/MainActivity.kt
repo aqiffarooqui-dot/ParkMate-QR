@@ -120,24 +120,31 @@ private var PanelSoft by mutableStateOf(Color(0xCC263D60))
 private var Lime by mutableStateOf(Color(0xFFC7F36B))
 private var Mint by mutableStateOf(Color(0xFF62DFFF))
 private var Muted by mutableStateOf(Color(0xFF9BAABD))
+private var ThemeCardRadius by mutableStateOf(22.dp)
+private var ThemeHeroColors by mutableStateOf(listOf(Color(0xFF31495E), Color(0xFF172B3E), Color(0xFF183D3C)))
+private var ThemeSurfaceBorder by mutableStateOf(Color(0x665CAEFF))
 
 private fun applyParkMatePalette(name: String) {
     when (name) {
         "Ocean" -> {
             Ink = Color(0xFF071B2B); Panel = Color(0xFF102D43); PanelSoft = Color(0xFF19415A)
             Lime = Color(0xFF59C7FF); Mint = Color(0xFF8CE5FF); Muted = Color(0xFFA7C4D6)
+            ThemeCardRadius = 28.dp; ThemeHeroColors = listOf(Color(0xFF164A68), Color(0xFF0D2E48), Color(0xFF1A5B70)); ThemeSurfaceBorder = Color(0x6659C7FF)
         }
         "Emerald" -> {
             Ink = Color(0xFF081D19); Panel = Color(0xFF12352B); PanelSoft = Color(0xFF1B493B)
             Lime = Color(0xFF7DE2A8); Mint = Color(0xFF9AF0C2); Muted = Color(0xFFA8C8B8)
+            ThemeCardRadius = 18.dp; ThemeHeroColors = listOf(Color(0xFF245B43), Color(0xFF12352B), Color(0xFF1B493B)); ThemeSurfaceBorder = Color(0x667DE2A8)
         }
         "Sunset" -> {
             Ink = Color(0xFF24131A); Panel = Color(0xFF3A2029); PanelSoft = Color(0xFF512D37)
             Lime = Color(0xFFFFB36B); Mint = Color(0xFFFFD0A3); Muted = Color(0xFFD5B5B4)
+            ThemeCardRadius = 14.dp; ThemeHeroColors = listOf(Color(0xFF6A3440), Color(0xFF3A2029), Color(0xFF5A352B)); ThemeSurfaceBorder = Color(0x66FFB36B)
         }
         else -> {
             Ink = Color(0xFF080F1D); Panel = Color(0xB31A2B48); PanelSoft = Color(0xCC263D60)
             Lime = Color(0xFFC7F36B); Mint = Color(0xFF62DFFF); Muted = Color(0xFF9BAABD)
+            ThemeCardRadius = 22.dp; ThemeHeroColors = listOf(Color(0xFF31495E), Color(0xFF172B3E), Color(0xFF183D3C)); ThemeSurfaceBorder = Color(0x665CAEFF)
         }
     }
 }
@@ -585,7 +592,7 @@ class MainActivity : ComponentActivity() {
             ) { padding ->
                 Box(
                     Modifier.fillMaxSize()
-                        .background(Brush.verticalGradient(listOf(Color(0xFF101D34), Ink, Color(0xFF090F1D))))
+                        .background(Brush.verticalGradient(listOf(ThemeHeroColors.first().copy(alpha = 0.55f), Ink, ThemeHeroColors.last().copy(alpha = 0.24f))))
                         .padding(padding)
                 ) {
                     if (signedInUser == null) {
@@ -1721,6 +1728,10 @@ class MainActivity : ComponentActivity() {
         var globalFeatureFlags by remember { mutableStateOf<Map<String, Any>?>(null) }
         var userFeatureOverrides by remember { mutableStateOf<Map<String, Any>?>(null) }
         var premiumStickerStyle by remember { mutableStateOf("Ocean") }
+        var customTopText by remember { mutableStateOf("") }
+        var customBottomText by remember { mutableStateOf("") }
+        var customTextSize by remember { mutableStateOf(24f) }
+        var customTextColor by remember { mutableStateOf("White") }
         val canUsePremiumQrStudio = nativeHasPremiumFeature("qrStudio", subscriptionDoc, globalFeatureFlags, userFeatureOverrides)
         val effectiveStickerStyle = if (premiumStickerStyle == "Aurora" && canUsePremiumQrStudio) "Aurora" else "Ocean"
         DisposableEffect(auth) {
@@ -1817,7 +1828,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val stickerBitmap = remember(bitmap, selectedId, vehicles, effectiveStickerStyle) {
+        val stickerBitmap = remember(bitmap, selectedId, vehicles, effectiveStickerStyle, customTopText, customBottomText, customTextSize, customTextColor) {
             bitmap?.let { qr ->
                 runCatching {
                     // Premium 3.5-inch square windshield decal, matching the web sticker palette.
@@ -1905,18 +1916,29 @@ class MainActivity : ComponentActivity() {
                     textPaint.letterSpacing = 0f
                     canvas.drawText((selected?.getString("registration") ?: "Vehicle").take(26), 500f, 242f, textPaint)
 
+                    val customColor = when (customTextColor) { "Mint" -> mint; "Amber" -> android.graphics.Color.rgb(255, 190, 120); else -> white }
+                    textPaint.color = customColor
+                    textPaint.textAlign = android.graphics.Paint.Align.CENTER
+                    textPaint.textSize = customTextSize.coerceIn(14f, 34f)
+                    textPaint.letterSpacing = 0f
+                    if (customTopText.isNotBlank()) canvas.drawText(customTopText.trim().take(36), 500f, 278f, textPaint)
+
                     val qrPanelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         color = android.graphics.Color.WHITE
                     }
-                    canvas.drawRoundRect(174f, 270f, 826f, 922f, 28f, 28f, qrPanelPaint)
+                    canvas.drawRoundRect(174f, 292f, 826f, 882f, 28f, 28f, qrPanelPaint)
                     val qrBorderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         color = mint
                         style = android.graphics.Paint.Style.STROKE
                         strokeWidth = 7f
                     }
-                    canvas.drawRoundRect(174f, 270f, 826f, 922f, 28f, 28f, qrBorderPaint)
-                    canvas.drawBitmap(qr, null, android.graphics.Rect(204, 300, 796, 892), null)
+                    canvas.drawRoundRect(174f, 292f, 826f, 882f, 28f, 28f, qrBorderPaint)
+                    canvas.drawBitmap(qr, null, android.graphics.Rect(224, 322, 776, 852), null)
 
+                    textPaint.color = customColor
+                    textPaint.textSize = customTextSize.coerceIn(14f, 34f)
+                    textPaint.letterSpacing = 0f
+                    if (customBottomText.isNotBlank()) canvas.drawText(customBottomText.trim().take(36), 500f, 912f, textPaint)
                     textPaint.color = white
                     textPaint.textSize = 22f
                     textPaint.letterSpacing = 0.06f
@@ -2002,6 +2024,17 @@ class MainActivity : ComponentActivity() {
                                     Text(if (effectiveStickerStyle == "Aurora") "✓ Aurora · Premium" else "Aurora · Premium")
                                 }
                             }
+                            Text("CUSTOM STICKER TEXT", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            OutlinedTextField(value = customTopText, onValueChange = { customTopText = it.take(36) }, modifier = Modifier.fillMaxWidth(), label = { Text("Text above QR") }, placeholder = { Text("e.g. Please scan for parking help") }, singleLine = true, colors = fieldColors())
+                            OutlinedTextField(value = customBottomText, onValueChange = { customBottomText = it.take(36) }, modifier = Modifier.fillMaxWidth(), label = { Text("Text below QR") }, placeholder = { Text("e.g. Thank you for keeping this spot clear") }, singleLine = true, colors = fieldColors())
+                            Text("Text size · ${customTextSize.toInt()} px", color = Muted, fontSize = 12.sp)
+                            Slider(value = customTextSize, onValueChange = { customTextSize = it }, valueRange = 14f..34f)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("White", "Mint", "Amber").forEach { option ->
+                                    FilterChip(selected = customTextColor == option, onClick = { customTextColor = option }, label = { Text(option) })
+                                }
+                            }
+                            Text("Your custom text is printed into the sticker image. It does not change the permanent QR destination.", color = Muted, fontSize = 11.sp)
                             Image(bitmap = stickerBitmap.asImageBitmap(), contentDescription = "Printable ParkMate vehicle QR sticker", modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Color.White))
                             Button(onClick = { saveOrShareSticker(false) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
                                 Text("Save printable sticker to Gallery")
@@ -2672,7 +2705,7 @@ class MainActivity : ComponentActivity() {
                     Column(
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(26.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF31495E).copy(alpha = 0.92f), Color(0xFF172B3E).copy(alpha = 0.94f), Color(0xFF183D3C).copy(alpha = 0.90f))))
+                            .background(Brush.linearGradient(ThemeHeroColors.map { it.copy(alpha = 0.94f) }))
                             .padding(22.dp)
                     ) {
                         Text("YOUR PARKING, SIMPLIFIED", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
@@ -3172,8 +3205,8 @@ class MainActivity : ComponentActivity() {
         Card(
             modifier = modifier.animateContentSize(),
             colors = CardDefaults.cardColors(containerColor = Color(0x991C3152)),
-            shape = RoundedCornerShape(20.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x555CAEFF))
+            shape = RoundedCornerShape(ThemeCardRadius),
+            border = androidx.compose.foundation.BorderStroke(1.dp, ThemeSurfaceBorder)
         ) {
             Column(Modifier.padding(15.dp)) {
                 Icon(icon, contentDescription = null, tint = Mint, modifier = Modifier.size(19.dp))
@@ -3188,9 +3221,9 @@ class MainActivity : ComponentActivity() {
     private fun CardBlock(content: @Composable ColumnScope.() -> Unit) {
         Column(
             Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.78f), Panel.copy(alpha = 0.58f), PanelSoft.copy(alpha = 0.68f))))
-                .border(1.dp, Color(0x665CAEFF), RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(ThemeCardRadius))
+                .background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.90f), Panel.copy(alpha = 0.58f), PanelSoft.copy(alpha = 0.82f))))
+                .border(1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
                 .padding(18.dp)
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
