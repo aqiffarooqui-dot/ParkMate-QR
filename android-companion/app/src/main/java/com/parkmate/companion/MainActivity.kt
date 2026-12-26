@@ -1378,7 +1378,6 @@ class MainActivity : ComponentActivity() {
         var subscriptionDoc by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
         var globalFeatureFlags by remember { mutableStateOf<Map<String, Any>?>(null) }
         var userFeatureOverrides by remember { mutableStateOf<Map<String, Any>?>(null) }
-        val advancedAlertsEnabled = nativeHasPremiumFeature("emergencyAlerts", subscriptionDoc, globalFeatureFlags, userFeatureOverrides)
 
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
@@ -1492,7 +1491,7 @@ class MainActivity : ComponentActivity() {
                                 val acknowledged = report.getBoolean("acknowledgedByOwner") == true
                                 if (urgent) {
                                     Text(if (acknowledged) "Acknowledged" else "Awaiting acknowledgement", color = if (acknowledged) Mint else Color(0xFFFFB36B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                    if (!acknowledged && advancedAlertsEnabled) {
+                                    if (!acknowledged) {
                                         OutlinedButton(
                                             onClick = {
                                                 busy = true
@@ -1508,8 +1507,6 @@ class MainActivity : ComponentActivity() {
                                             },
                                             enabled = !busy
                                         ) { Text("Acknowledge alert") }
-                                    } else if (!acknowledged) {
-                                        Text("Advanced acknowledgement is included with Plus and Pro plans.", color = Muted, fontSize = 11.sp)
                                     }
                                 }
                             }
