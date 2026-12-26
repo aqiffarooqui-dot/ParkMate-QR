@@ -1,6 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getPublicVehicle, submitParkingReport, submitAbuseReport, trackQrAnalytics } from './vehicleService'
-import { ensureChatIdentity, sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
+import { sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
+
+function readChatThread(token: string): string | null {
+  try { return window.localStorage.getItem(`parkmate-chat-${token}`) } catch { return null }
+}
+
+function saveChatThread(token: string, threadId: string) {
+  try { window.localStorage.setItem(`parkmate-chat-${token}`, threadId) } catch { /* Chat still works for this page session. */ }
+}
 
 type PublicVehicleData = {
   registration: string
@@ -18,6 +26,8 @@ type PublicVehicleData = {
 export default function PublicVehicle({ token }: { token: string }) {
   const [vehicle, setVehicle] = useState<PublicVehicleData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [category, setCategory] = useState('Please move your vehicle')
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
@@ -32,22 +42,44 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [highSent, setHighSent] = useState(false)
   const [highError, setHighError] = useState('')
   const [chatText, setChatText] = useState('')
-  const [chatReady, setChatReady] = useState(false)
-  const [chatThread, setChatThread] = useState<string | null>(() => window.localStorage.getItem(`parkmate-chat-${token}`))
+  const [chatThread, setChatThread] = useState<string | null>(() => readChatThread(token))
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
   const [chatSending, setChatSending] = useState(false)
   const [chatError, setChatError] = useState('')
 
   useEffect(() => {
-    ensureChatIdentity().then(() => setChatReady(true)).catch((reason: unknown) => {
-      const detail = reason instanceof Error ? reason.message : String(reason)
-      setChatError(`Visitor sign-in failed: ${detail}`)
-    })
-  }, [])
+    let active = true
+    let timedOut = false
+    setLoading(true)
+    setLoadError('')
+    const timeout = window.setTimeout(() => {
+      if (!active) return
+      timedOut = true
+      setLoading(false)
+      setLoadError('The vehicle server is taking too long to respond. Check your internet connection and try again.')
+    }, 12000)
 
-  useEffect(() => {
-    getPublicVehicle(token).then(data => setVehicle(data)).catch(() => setError('Could not load this vehicle. Please try again.')).finally(() => setLoading(false))
-  }, [token])
+    getPublicVehicle(token)
+      .then(data => {
+        if (!active || timedOut) return
+        setVehicle(data)
+        if (!data) setLoadError('This QR is invalid, disabled, or no longer available.')
+      })
+      .catch((reason: unknown) => {
+        if (!active || timedOut) return
+        const detail = reason instanceof Error ? reason.message : 'Please check your internet connection.'
+        setLoadError(`Could not load this vehicle. ${detail}`)
+      })
+      .finally(() => {
+        if (active && !timedOut) setLoading(false)
+        window.clearTimeout(timeout)
+      })
+
+    return () => {
+      active = false
+      window.clearTimeout(timeout)
+    }
+  }, [token, loadAttempt])
 
   useEffect(() => { if (vehicle) void trackQrAnalytics(token, 'page_view') }, [vehicle, token])
 
@@ -59,11 +91,11 @@ export default function PublicVehicle({ token }: { token: string }) {
   async function sendChat(e: FormEvent) {
     e.preventDefault()
     const text = chatText.trim()
-    if (!text || !vehicle || chatSending || !chatReady) return
+    if (!text || !vehicle || chatSending) return
     setChatSending(true); setChatError('')
     try {
       if (chatThread) await sendChatMessage(token, chatThread, text, 'visitor')
-      else { const id = await startVehicleChat(token, { vehicleId: vehicle.vehicleId!, registration: vehicle.registration }, text); setChatThread(id); window.localStorage.setItem(`parkmate-chat-${token}`, id) }
+      else { const id = await startVehicleChat(token, { vehicleId: vehicle.vehicleId!, registration: vehicle.registration }, text); setChatThread(id); saveChatThread(token, id) }
       setChatText('')
     } catch (reason: unknown) {
       const code = typeof reason === 'object' && reason && 'code' in reason ? String((reason as {code: unknown}).code) : ''
@@ -135,8 +167,9 @@ export default function PublicVehicle({ token }: { token: string }) {
       </section> : !vehicle ? <section className="visitor-state-card">
         <div className="visitor-state-icon">!</div>
         <p className="visitor-kicker">PARKMATE QR</p>
-        <h1>QR not found</h1>
-        <p>This QR may be invalid or may no longer be active. Please contact the vehicle owner directly if needed.</p>
+        <h1>{loadError ? 'Unable to open this QR' : 'QR not found'}</h1>
+        <p>{loadError || 'This QR may be invalid or may no longer be active. Please contact the vehicle owner directly if needed.'}</p>
+        <button type="button" className="visitor-submit-button" onClick={() => { setVehicle(null); setLoadAttempt(value => value + 1) }}>Try again</button>
       </section> : <>
         <section className="visitor-intro">
           <div>
@@ -162,6 +195,18 @@ export default function PublicVehicle({ token }: { token: string }) {
           </div>
         </section>
 
+        <section className="visitor-app-download-card" aria-label="Download ParkMate Android app">
+          <div className="visitor-app-download-copy">
+            <span className="visitor-app-download-kicker">GET THE FULL PARKMATE EXPERIENCE</span>
+            <h2>Manage your vehicle with the ParkMate app</h2>
+            <p>Install the Android app for Bluetooth parking monitoring, instant alerts and your complete vehicle dashboard.</p>
+          </div>
+          <a className="visitor-app-download-button" href="https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk" target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">↓</span> Download Android App
+          </a>
+          <small>Official ParkMate APK · Latest available release</small>
+        </section>
+
         {vehicle.contactPhone && <section className="visitor-contact-section">
           <div className="visitor-section-heading">
             <div><p className="visitor-kicker">DIRECT CONTACT</p><h2>Reach the owner</h2></div>
@@ -184,7 +229,7 @@ export default function PublicVehicle({ token }: { token: string }) {
         <section className="visitor-report-card visitor-chat-card">
           <div className="visitor-report-heading"><div className="visitor-report-icon">✉</div><div><p className="visitor-kicker">PRIVATE IN-APP CHAT</p><h2>Chat with the owner</h2><p>Send a message without sharing your phone number. Replies appear here.</p></div></div>
           {chatThread && <div className="visitor-chat-messages" aria-live="polite">{chatMessages.map(item => <div key={item.id} className={item.senderRole === "visitor" ? "visitor-chat-bubble mine" : "visitor-chat-bubble"}><small>{item.senderRole === "visitor" ? "You" : "Vehicle owner"}</small><p>{item.text}</p></div>)}</div>}
-          <form className="visitor-form" onSubmit={sendChat}><label>Your message<textarea rows={3} maxLength={1000} value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Hi, I’m contacting you about your vehicle…" required /></label>{chatError && <p className="error">{chatError}</p>}<button className="visitor-submit-button" disabled={chatSending || !chatReady || !chatText.trim()}>{!chatReady ? "Connecting securely…" : chatSending ? "Sending…" : chatThread ? "Send message" : "Start chat"} <span>→</span></button></form>
+          <form className="visitor-form" onSubmit={sendChat}><label>Your message<textarea rows={3} maxLength={1000} value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Hi, I’m contacting you about your vehicle…" required /></label>{chatError && <p className="error">{chatError}</p>}<button className="visitor-submit-button" disabled={chatSending || !chatText.trim()}>{chatSending ? "Sending…" : chatThread ? "Send message" : "Start chat"} <span>→</span></button></form>
           <small className="visitor-chat-privacy">Your chat is linked to this QR. Your phone number is not shared.</small>
         </section>
         <section className="visitor-report-card high-alert-card">
