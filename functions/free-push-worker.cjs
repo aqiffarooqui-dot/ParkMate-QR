@@ -73,10 +73,10 @@ async function resolveVehicle(token) {
   return { uid: parts[1], registration: asString(vehicle.get('registration'), 'Your vehicle') };
 }
 async function pollChatMessages(cutoff) {
-  const snapshot = await db.collectionGroup('messages').where('createdAt', '>', cutoff).get();
+  const snapshot = await db.collectionGroup('messages').get();
   for (const doc of snapshot.docs) {
     const msg = doc.data();
-    if (msg.senderRole !== 'visitor') continue;
+    if (typeof msg.createdAt !== 'number' || msg.createdAt <= cutoff || msg.senderRole !== 'visitor') continue;
     const p = doc.ref.path.split('/');
     if (p.length !== 6 || p[0] !== 'publicVehicles' || p[2] !== 'chats' || p[4] !== 'messages') continue;
     const token = p[1], threadId = p[3];
@@ -90,10 +90,10 @@ async function pollChatMessages(cutoff) {
   }
 }
 async function pollUrgentAlerts(cutoff) {
-  const snapshot = await db.collectionGroup('reports').where('createdAt', '>', cutoff).get();
+  const snapshot = await db.collectionGroup('reports').get();
   for (const doc of snapshot.docs) {
     const report = doc.data();
-    if (report.category !== 'HIGH_LEVEL_ALERT') continue;
+    if (typeof report.createdAt !== 'number' || report.createdAt <= cutoff || report.category !== 'HIGH_LEVEL_ALERT') continue;
     const p = doc.ref.path.split('/');
     if (p.length !== 4 || p[0] !== 'publicVehicles' || p[2] !== 'reports') continue;
     const token = p[1];
