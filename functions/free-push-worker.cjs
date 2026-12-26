@@ -93,40 +93,53 @@ async function resolveVehicle(token) {
 }
 async function pollChatMessages(cutoff) {
   const snapshot = await db.collectionGroup('messages').get();
+  let recentVisitorMessages = 0, matchingPaths = 0, vehiclesResolved = 0;
+  console.log('PUSH_SCAN_CHAT_START', JSON.stringify({ scanned: snapshot.size }));
   for (const doc of snapshot.docs) {
     const msg = doc.data();
     if (typeof msg.createdAt !== 'number' || msg.createdAt <= cutoff || msg.senderRole !== 'visitor') continue;
+    recentVisitorMessages++;
     const p = doc.ref.path.split('/');
     if (p.length !== 6 || p[0] !== 'publicVehicles' || p[2] !== 'chats' || p[4] !== 'messages') continue;
+    matchingPaths++;
     const token = p[1], threadId = p[3];
     const vehicle = await resolveVehicle(token);
-    if (!vehicle) continue;
+    if (!vehicle) { console.warn('PUSH_CHAT_OWNER_LOOKUP_MISS', JSON.stringify({ path: doc.ref.path, tokenHint: crypto.createHash('sha256').update(token).digest('hex').slice(0, 10) })); continue; }
+    vehiclesResolved++;
     await dispatch('CHAT_MESSAGE', doc.ref.path, vehicle.uid, {
       kind: 'CHAT_MESSAGE', title: 'New ParkMate message',
       body: asString(msg.text, 'A visitor sent you a message.').slice(0, 160),
       registration: vehicle.registration, token, threadId,
     });
   }
+  console.log('PUSH_SCAN_CHAT_RESULT', JSON.stringify({ scanned: snapshot.size, recentVisitorMessages, matchingPaths, vehiclesResolved }));
 }
 async function pollUrgentAlerts(cutoff) {
   const snapshot = await db.collectionGroup('reports').get();
+  let recentUrgentAlerts = 0, matchingPaths = 0, vehiclesResolved = 0;
+  console.log('PUSH_SCAN_URGENT_START', JSON.stringify({ scanned: snapshot.size }));
   for (const doc of snapshot.docs) {
     const report = doc.data();
     if (typeof report.createdAt !== 'number' || report.createdAt <= cutoff || report.category !== 'HIGH_LEVEL_ALERT') continue;
+    recentUrgentAlerts++;
     const p = doc.ref.path.split('/');
     if (p.length !== 4 || p[0] !== 'publicVehicles' || p[2] !== 'reports') continue;
+    matchingPaths++;
     const token = p[1];
     const vehicle = await resolveVehicle(token);
-    if (!vehicle) continue;
+    if (!vehicle) { console.warn('PUSH_ALERT_OWNER_LOOKUP_MISS', JSON.stringify({ path: doc.ref.path, tokenHint: crypto.createHash('sha256').update(token).digest('hex').slice(0, 10) })); continue; }
+    vehiclesResolved++;
     await dispatch('HIGH_LEVEL_ALERT', doc.ref.path, vehicle.uid, {
       kind: 'HIGH_LEVEL_ALERT', title: 'Urgent vehicle alert',
       body: 'A visitor needs your immediate attention. Please check your vehicle.',
       registration: vehicle.registration, reportId: doc.id, token,
     }, 60);
   }
+  console.log('PUSH_SCAN_URGENT_RESULT', JSON.stringify({ scanned: snapshot.size, recentUrgentAlerts, matchingPaths, vehiclesResolved }));
 }
 async function pollAdminAlerts(cutoff) {
   const snapshot = await db.collection('adminAlerts').where('createdAt', '>', cutoff).get();
+  console.log('PUSH_SCAN_ADMIN_RESULT', JSON.stringify({ recentAlerts: snapshot.size }));
   for (const doc of snapshot.docs) {
     const alert = doc.data();
     if (!alert.uid || !alert.body) continue;
@@ -140,6 +153,7 @@ async function pollAdminAlerts(cutoff) {
 }
 async function main() {
   const cutoff = Date.now() - WINDOW_MS;
+  console.log('PUSH_POLL_STARTED', JSON.stringify({ projectId: 'parkmate-qr', cutoff }));
   await pollChatMessages(cutoff);
   await pollUrgentAlerts(cutoff);
   await pollAdminAlerts(cutoff);
