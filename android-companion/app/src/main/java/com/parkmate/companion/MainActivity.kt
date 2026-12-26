@@ -2775,7 +2775,7 @@ class MainActivity : ComponentActivity() {
                             Triple("Parking History", 3, Icons.Default.History),
                             Triple("Parking Alerts", 4, Icons.Default.Notifications),
                             Triple("Visitor Messages", 5, Icons.Default.Chat),
-                            Triple("Expense Tracker", 18, Icons.Default.ShoppingCart)
+                            Triple("Expense Tracker", 18, Icons.Default.Add)
                         )
                         actions.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
