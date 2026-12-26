@@ -27,6 +27,7 @@ internal fun NativeAppIconScreen(db: FirebaseFirestore, uid: String, ink: Color,
     var selected by remember { mutableStateOf(prefs.getString("launcher_icon", "default") ?: "default") }
     var entitled by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
+    var accessVerified by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     LaunchedEffect(uid) {
         val requests = listOf(
@@ -41,6 +42,7 @@ internal fun NativeAppIconScreen(db: FirebaseFirestore, uid: String, ink: Color,
                 @Suppress("UNCHECKED_CAST")
                 val overrides = docs[2].get("overrides") as? Map<String, Any> ?: emptyMap()
                 entitled = nativeHasPremiumFeature("appIcons", docs[0], flags, overrides)
+                accessVerified = true
                 loaded = true
             }
             .addOnFailureListener { loaded = true; message = "Could not verify your membership. Please try again." }
@@ -61,6 +63,21 @@ internal fun NativeAppIconScreen(db: FirebaseFirestore, uid: String, ink: Color,
         "emerald" to "com.parkmate.companion.LauncherEmerald",
         "carbon" to "com.parkmate.companion.LauncherCarbon"
     )
+    LaunchedEffect(accessVerified, entitled, selected) {
+        if (accessVerified && !entitled && selected != "default") {
+            val defaultAlias = aliases.getValue("default")
+            aliases.values.forEach { className ->
+                context.packageManager.setComponentEnabledSetting(
+                    ComponentName(context.packageName, className),
+                    if (className == defaultAlias) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+            selected = "default"
+            prefs.edit().putString("launcher_icon", "default").apply()
+            message = "Your Pro access has ended. ParkMate has switched back to the default icon."
+        }
+    }
     Column(Modifier.fillMaxSize().background(ink).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("APP ICON STUDIO", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Text("Make ParkMate yours", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
