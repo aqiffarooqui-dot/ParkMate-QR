@@ -6,15 +6,15 @@ on:
       version_name:
         description: Release version name
         required: true
-        default: '1.1.5'
+        default: '1.1.8'
       version_code:
         description: Android versionCode (must be greater than the current manifest)
         required: true
-        default: '15'
+        default: '18'
       release_notes:
         description: What's new in this APK (shown to users before download and after update)
         required: false
-        default: 'Free urgent-alert acknowledgement, owner ACK rules, Google Sign-In, QR visitor improvements, Road Safety Hub, Vehicle Care, trusted contacts, and stability fixes.'
+        default: 'Dashboard 2.0, Pro Parking Insights, refreshed Settings navigation, free urgent-alert acknowledgement, and stability improvements.'
 
   push:
     branches: [main]
