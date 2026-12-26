@@ -19,7 +19,7 @@ export type AbuseReport = {
   ownerLookupError?: string
 }
 
-function publicVehicleData(vehicle: Vehicle, vehicleId: string, ownerUid: string) {
+function publicVehicleData(vehicle: Vehicle, vehicleId: string) {
   const showPhone = vehicle.showPhone ?? false
   const showCall = vehicle.showCall ?? vehicle.shareContact ?? false
   const showSms = vehicle.showSms ?? vehicle.shareContact ?? false
@@ -27,7 +27,6 @@ function publicVehicleData(vehicle: Vehicle, vehicleId: string, ownerUid: string
   const hasContactAction = showPhone || showCall || showSms || showWhatsApp
   return {
     vehicleId,
-    ownerUid,
     registration: vehicle.registration,
     type: vehicle.type,
     makeModel: vehicle.makeModel,
@@ -61,7 +60,7 @@ export async function editVehicle(uid: string, id: string, input: VehicleInput) 
   if (saved.exists()) {
     const vehicle = { id, ...saved.data() } as Vehicle
     if (vehicle.qrToken && !vehicle.qrDisabled) {
-      await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id, uid))
+      await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
     }
   }
 }
@@ -74,7 +73,7 @@ export async function updateVehicleContactSettings(uid: string, id: string, sett
   if (!saved.exists()) throw new Error('Vehicle was not found.')
   const vehicle = { id, ...saved.data() } as Vehicle
   if (vehicle.qrToken && !vehicle.qrDisabled) {
-    await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id, uid))
+    await setDoc(publicVehicleDoc(vehicle.qrToken), publicVehicleData(vehicle, id))
   }
 }
 
@@ -88,7 +87,7 @@ export async function removeVehicle(uid: string, id: string, qrToken?: string) {
 export async function createVehicleQR(uid: string, vehicle: Vehicle) {
   const token = vehicle.qrToken || crypto.randomUUID().replace(/-/g, '')
   await updateDoc(doc(db, 'users', uid, 'vehicles', vehicle.id), { qrToken: token, qrDisabled: false, updatedAt: Date.now() })
-  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id, uid))
+  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id))
   return token
 }
 
@@ -102,7 +101,7 @@ export async function regenerateVehicleQR(uid: string, vehicle: Vehicle) {
   const token = crypto.randomUUID().replace(/-/g, '')
   if (vehicle.qrToken && !vehicle.qrDisabled) await deleteDoc(publicVehicleDoc(vehicle.qrToken))
   await updateDoc(doc(db, 'users', uid, 'vehicles', vehicle.id), { qrToken: token, qrDisabled: false, updatedAt: Date.now() })
-  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id, uid))
+  await setDoc(publicVehicleDoc(token), publicVehicleData({ ...vehicle, qrToken: token }, vehicle.id))
   return token
 }
 
@@ -111,13 +110,14 @@ export async function getPublicVehicle(token: string) {
   return snapshot.exists() ? snapshot.data() as Omit<Vehicle, 'id' | 'notes'> & { vehicleId: string } : null
 }
 
-export async function migratePublicQrOwnerUid(uid: string, vehicles: Vehicle[]) {
+export async function migratePublicQrOwnerUid(vehicles: Vehicle[]) {
   await Promise.all(vehicles.filter(vehicle => vehicle.qrToken && !vehicle.qrDisabled).map(async vehicle => {
     const ref = publicVehicleDoc(vehicle.qrToken!)
     const snapshot = await getDoc(ref)
-    if (!snapshot.exists() || snapshot.data().ownerUid === uid) return
-    // Firestore rules require the authenticated owner UID on every public QR write.
-    await setDoc(ref, publicVehicleData(vehicle, vehicle.id, uid))
+    if (snapshot.exists() && Object.prototype.hasOwnProperty.call(snapshot.data(), 'ownerUid')) {
+      // Remove the legacy Firebase UID from publicly readable QR documents.
+      await setDoc(ref, publicVehicleData(vehicle, vehicle.id))
+    }
   }))
 }
 
