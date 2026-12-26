@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/free-push-notifications.yml'
+      - 'functions/free-push-worker.cjs'
+      - 'functions/package.json'
+      - 'functions/package-lock.json'
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
@@ -24,12 +27,12 @@ jobs:
       - name: Checkout notification worker source
         uses: actions/checkout@v4
         with:
-          ref: ota-release-ready
+          ref: main
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
 
       - name: Configure Firebase service account
         env:
@@ -49,6 +52,3 @@ jobs:
       - name: Poll Firestore and send FCM
         run: node functions/free-push-worker.cjs
 
-# Trigger a fresh validation after the worker query fix.
-
-# Re-run validation for the latest worker update.
