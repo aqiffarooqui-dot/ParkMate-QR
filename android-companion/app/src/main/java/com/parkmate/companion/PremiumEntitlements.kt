@@ -19,7 +19,7 @@ internal fun nativeHasPremiumFeature(
     val features = when (plan) {
         "basic" -> setOf("smartParking", "qrStudio")
         "plus" -> setOf("smartParking", "emergencyAlerts", "qrStudio", "multipleVehicles")
-        "pro" -> setOf("smartParking", "emergencyAlerts", "qrStudio", "multipleVehicles", "vehicleCare", "vehicleSecurity", "qrAnalytics", "personalization")
+        "pro" -> setOf("smartParking", "emergencyAlerts", "qrStudio", "multipleVehicles", "vehicleCare", "vehicleSecurity", "qrAnalytics", "personalization", "parkingInsights")
         else -> emptySet()
     }
     return feature in features
