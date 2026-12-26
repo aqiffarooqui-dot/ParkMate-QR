@@ -54,7 +54,7 @@ fun NativeNotificationCenterScreen(
     val prefs = remember(user?.uid) {
         context.getSharedPreferences("parkmate_notification_center_${user?.uid ?: "signed_out"}", android.content.Context.MODE_PRIVATE)
     }
-    var readIds by remember { mutableStateOf(prefs.getStringSet("read_ids", emptySet())?.toSet() ?: emptySet()) }
+    var readIds by remember(user?.uid) { mutableStateOf(prefs.getStringSet("read_ids", emptySet())?.toSet() ?: emptySet()) }
 
     DisposableEffect(user?.uid) {
         val uid = user?.uid
