@@ -4,13 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       confirm_deploy:
-        description: Confirm deployment of firestore.rules to the production ParkMate Firebase project
+        description: Confirm deployment of Firestore rules to the production ParkMate Firebase project
         required: true
         type: boolean
         default: false
 
 permissions:
   contents: read
+
+concurrency:
+  group: parkmate-firestore-rules-production
+  cancel-in-progress: false
 
 jobs:
   deploy-rules:
@@ -29,17 +33,13 @@ jobs:
 
       - name: Validate Firebase deployment credentials
         env:
-          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           set -euo pipefail
-          test -n "$FIREBASE_PROJECT_ID" || (echo "::error::Missing FIREBASE_PROJECT_ID secret" && exit 1)
-          test -n "$FIREBASE_SERVICE_ACCOUNT" || (echo "::error::Missing FIREBASE_SERVICE_ACCOUNT secret" && exit 1)
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || (echo "::error::Missing FIREBASE_SERVICE_ACCOUNT repository secret" && exit 1)
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           node -e "const c=require(process.env.RUNNER_TEMP + '/firebase-service-account.json'); if (c.type !== 'service_account' || !c.client_email || !c.private_key) process.exit(1)"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
 
       - name: Deploy Firestore rules only
-        env:
-          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-        run: npx --yes firebase-tools deploy --only firestore:rules --project "$FIREBASE_PROJECT_ID"
+        run: npx --yes firebase-tools deploy --only firestore:rules --project parkmate-qr
