@@ -2408,6 +2408,8 @@ class MainActivity : ComponentActivity() {
         var globalFeatureFlags by remember { mutableStateOf<Map<String, Any>?>(null) }
         var userFeatureOverrides by remember { mutableStateOf<Map<String, Any>?>(null) }
         var parkingSessions7d by remember { mutableStateOf(0) }
+        var parkingSessions30d by remember { mutableStateOf(0) }
+        var busiestParkingDay by remember { mutableStateOf<String?>(null) }
         var lastParkingSavedAt by remember { mutableStateOf<Long?>(null) }
         val monitorPreferences = remember { getSharedPreferences("parkmate_monitor", MODE_PRIVATE) }
         var monitoring by remember { mutableStateOf(monitorPreferences.getBoolean("monitoring", false)) }
@@ -2444,6 +2446,8 @@ class MainActivity : ComponentActivity() {
             val vehicleId = selectedVehicle?.first
             if (uid == null || vehicleId == null) {
                 parkingSessions7d = 0
+                parkingSessions30d = 0
+                busiestParkingDay = null
                 lastParkingSavedAt = null
                 onDispose { }
             } else {
@@ -2454,8 +2458,14 @@ class MainActivity : ComponentActivity() {
                     .addSnapshotListener { snapshot, error ->
                         if (error == null) {
                             val records = snapshot?.documents.orEmpty()
-                            val cutoff = System.currentTimeMillis() - 7L * 24L * 60L * 60L * 1000L
-                            parkingSessions7d = records.count { (it.getLong("createdAt") ?: 0L) >= cutoff }
+                            val now = System.currentTimeMillis()
+                            val cutoff7d = now - 7L * 24L * 60L * 60L * 1000L
+                            val cutoff30d = now - 30L * 24L * 60L * 60L * 1000L
+                            parkingSessions7d = records.count { (it.getLong("createdAt") ?: 0L) >= cutoff7d }
+                            val last30d = records.mapNotNull { it.getLong("createdAt") }.filter { it >= cutoff30d }
+                            parkingSessions30d = last30d.size
+                            busiestParkingDay = last30d.map { SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(it)) }
+                                .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
                             lastParkingSavedAt = records.firstOrNull()?.getLong("createdAt")
                         }
                     }
@@ -2724,15 +2734,25 @@ class MainActivity : ComponentActivity() {
                         if (insightsUnlocked) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(parkingSessions7d.toString(), color = Lime, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text("Parking saves · 7 days", color = Muted, fontSize = 10.sp)
+                                    Text(parkingSessions7d.toString(), color = Lime, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("Saves · 7 days", color = Muted, fontSize = 10.sp)
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text(lastParkingSavedAt?.let { SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(it)) } ?: "—", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Text(parkingSessions30d.toString(), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("Saves · 30 days", color = Muted, fontSize = 10.sp)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(busiestParkingDay ?: "—", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("Busiest day · 30 days", color = Muted, fontSize = 10.sp)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(lastParkingSavedAt?.let { SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(it)) } ?: "—", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     Text("Last saved parking", color = Muted, fontSize = 10.sp)
                                 }
                             }
-                            Text("Insights are calculated from your saved parking history. Location is not continuously tracked.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                            Text("Based on your saved parking history only. ParkMate does not continuously track your location.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                         } else {
                             Text("See your weekly parking activity and your latest saved parking session with Pro.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                             Button(onClick = { onNavigate(8) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
