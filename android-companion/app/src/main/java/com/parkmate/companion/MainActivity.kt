@@ -609,6 +609,7 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
                         AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen() }
                         AnimatedVisibility(visible = tab == 15, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeRoadSafetyScreen() }
+                        AnimatedVisibility(visible = tab == 17, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { signedInUser?.let { NativeAppIconScreen(db, it.uid, Ink, Panel, Lime, Muted) } }
                         AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
                         AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrAnalyticsScreen() }
                         AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeVehicleCareScreen() }
@@ -620,6 +621,7 @@ class MainActivity : ComponentActivity() {
                                 email = signedInUser?.email ?: "",
                                 isAdmin = isAdmin,
                                 onAppearance = { tab = 10 },
+                                onAppIcons = { tab = 17 },
                                 onPremium = { tab = 8 },
                                 onTrustedContacts = { tab = 12 },
                                 onVehicleCare = { tab = 14 },
@@ -968,6 +970,7 @@ class MainActivity : ComponentActivity() {
         email: String,
         isAdmin: Boolean,
         onAppearance: () -> Unit,
+        onAppIcons: () -> Unit,
         onPremium: () -> Unit,
         onTrustedContacts: () -> Unit,
         onVehicleCare: () -> Unit,
@@ -1037,6 +1040,8 @@ class MainActivity : ComponentActivity() {
                 Text("PERSONALIZE", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 CardBlock {
                     NativeSettingsAction("Appearance & themes", "Midnight, Ocean, Emerald and Sunset styles", "Change theme", onAppearance)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    NativeSettingsAction("Premium app icons", "Five exclusive launcher styles for Pro members", "Customize icon", onAppIcons, highlight = true)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
