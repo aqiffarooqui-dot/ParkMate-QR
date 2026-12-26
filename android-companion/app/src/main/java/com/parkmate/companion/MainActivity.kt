@@ -1813,9 +1813,9 @@ class MainActivity : ComponentActivity() {
             busy = true
             val publicData = hashMapOf<String, Any>(
                 "vehicleId" to vehicle.id,
-                                "registration" to (vehicle.getString("registration") ?: ""),
+                                "registration" to (vehicle.getString("registration")?.takeIf { it.isNotBlank() } ?: "Vehicle"),
                 "type" to (vehicle.getString("type") ?: "Car"),
-                "makeModel" to (vehicle.getString("makeModel") ?: ""),
+                "makeModel" to (vehicle.getString("makeModel")?.takeIf { it.isNotBlank() } ?: (vehicle.getString("registration") ?: "Vehicle")),
                 "color" to (vehicle.getString("color") ?: ""),
                 "showPhone" to (vehicle.getBoolean("showPhone") ?: false),
                 "showCall" to (vehicle.getBoolean("showCall") ?: vehicle.getBoolean("shareContact") ?: false),
@@ -2422,9 +2422,9 @@ class MainActivity : ComponentActivity() {
                                         if (!token.isNullOrBlank() && vehicle.getBoolean("qrDisabled") != true) {
                                             val publicData = hashMapOf<String, Any>(
                                                 "vehicleId" to vehicle.id,
-                                                                                                "registration" to (vehicle.getString("registration") ?: ""),
+                                                                                                "registration" to (vehicle.getString("registration")?.takeIf { it.isNotBlank() } ?: "Vehicle"),
                                                 "type" to (vehicle.getString("type") ?: "Car"),
-                                                "makeModel" to (vehicle.getString("makeModel") ?: ""),
+                                                "makeModel" to (vehicle.getString("makeModel")?.takeIf { it.isNotBlank() } ?: (vehicle.getString("registration") ?: "Vehicle")),
                                                 "color" to (vehicle.getString("color") ?: ""),
                                                 "showPhone" to nextPhone,
                                                 "showCall" to nextCall,
