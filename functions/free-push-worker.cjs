@@ -53,8 +53,25 @@ async function sendToOwner(uid, data, alreadySentTokens = [], ttlSeconds = 86400
   }
   const response = await messaging.sendEachForMulticast({
     tokens: devices.map(item => item.token),
+    // Include a native notification payload as a background-delivery fallback.
+    // Android displays this when the app is backgrounded; data remains available
+    // to ParkMateMessagingService for foreground handling and deep-link metadata.
+    notification: {
+      title: String(data.title || 'ParkMate notification'),
+      body: String(data.body || 'You have a new ParkMate update.'),
+    },
     data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')])),
-    android: { priority: 'high', ttl: ttlSeconds * 1000 },
+    android: {
+      priority: 'high',
+      ttl: ttlSeconds * 1000,
+      notification: {
+        channelId: data.kind === 'CHAT_MESSAGE'
+          ? 'parkmate_chat_messages_v3'
+          : 'parkmate_high_level_alerts_v2',
+        sound: 'default',
+        priority: 'max',
+      },
+    },
   });
   const invalid = [];
   response.responses.forEach((result, index) => {
