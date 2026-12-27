@@ -1244,7 +1244,7 @@ class MainActivity : ComponentActivity() {
                             ownerLookupErrors = ownerLookupErrors - report.id
                         }
                         .addOnFailureListener { error ->
-                            ownerLookupErrors = ownerLookupErrors + (report.id to "Vehicle owner found, but profile lookup failed: \${error.localizedMessage ?: "Firestore read denied"}.")
+                            ownerLookupErrors = ownerLookupErrors + (report.id to "Vehicle owner found, but profile lookup failed: ${error.localizedMessage ?: "Firestore read denied"}.")
                         }
                 }
                 val exactMatch = qrInventory.firstOrNull {
@@ -1264,7 +1264,7 @@ class MainActivity : ComponentActivity() {
                             resolveVehicle(mappedVehicle)
                         }
                         .addOnFailureListener { error ->
-                            ownerLookupErrors = ownerLookupErrors + (report.id to "QR owner lookup failed: \${error.localizedMessage ?: "Firestore read denied"}.")
+                            ownerLookupErrors = ownerLookupErrors + (report.id to "QR owner lookup failed: ${error.localizedMessage ?: "Firestore read denied"}.")
                         }
                 }
             }
