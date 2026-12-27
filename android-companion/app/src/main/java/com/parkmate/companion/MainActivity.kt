@@ -3227,6 +3227,7 @@ class MainActivity : ComponentActivity() {
                                     "not_configured" -> "not configured — add Resend secrets"
                                     "failed" -> "failed: ${selected?.get("emailError") ?: "check worker logs"}"
                                     "no_owner_email" -> "owner email unavailable"
+                                    "cancelled" -> "cancelled because chat was resolved"
                                     else -> "status pending"
                                 },
                                 color = if (emailStatus == "sent") Mint else Muted,
