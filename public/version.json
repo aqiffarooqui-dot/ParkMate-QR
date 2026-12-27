@@ -1,10 +1,10 @@
 {
-  "versionName": "1.1.9",
-  "versionCode": 19,
+  "versionName": "1.2.8",
+  "versionCode": 28,
   "minSupportedVersionCode": 1,
   "mandatory": false,
-  "releaseNotes": "Notification Center, five Pro launcher icons, Pro Vehicle Expense Tracker, improved vehicle edit and QR sync, Add Vehicle scrolling fixes, admin report improvements, QR Studio custom text and theme refinements.",
+  "releaseNotes": "Admin user access controls are now visible in Active Users and Premium Admin. Reports can be deleted in every status. Only Admin can delete support chats; deleting one also removes it from the owner's Inbox. Stability improvements.",
   "apkUrl": "https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk",
-  "sha256": "f30f156ca9f122b64034de4d3170103b1d2e876bc8f4122eee770329f30df0fa",
-  "publishedAt": "2026-12-26T21:15:46.000Z"
+  "sha256": "fd8b34d41d5b8f149652933cc075eb34a5c5f4b419d23f809e6910b12b7d39f2",
+  "publishedAt": "2026-12-27T10:17:38.000Z"
 }
