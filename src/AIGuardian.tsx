@@ -173,17 +173,17 @@ export default function AIGuardian({ vehicle, uid }: Props) {
   }
 
   const modules = [
-    { icon: '✦', title: 'Vehicle Copilot', detail: 'Record-aware guided answers for expiry, service history and vehicle details.', status: 'Smart guided logic' },
-    { icon: '⌁', title: 'Predictive Maintenance', detail: 'Usage-rate estimate from saved odometer history and your next-service target.', status: 'Estimate available' },
-    { icon: '◈', title: 'Damage Photo Review', detail: 'Private photo preview for manual inspection; no automated damage detection.', status: 'Visual aid only' },
+    { icon: '✦', title: 'Vehicle Copilot', detail: 'Record-aware answers for document expiry, service history and vehicle details.', status: 'Record-aware assistant' },
+    { icon: '⌁', title: 'Predictive Maintenance', detail: 'Usage-rate estimate plus proactive alerts from saved document and service records.', status: 'Rule-based insights' },
+    { icon: '◈', title: 'Damage Photo Review', detail: 'Private photo preview for manual inspection; automated model integration is still pending.', status: 'Model integration pending' },
     { icon: '🎙', title: 'Voice Input', detail: 'Hindi and English speech-to-text where supported by the browser.', status: 'Browser dependent' },
     { icon: '▤', title: 'Vehicle Life Timeline', detail: 'Timeline of saved care documents and service records.', status: 'Record-based' },
-    { icon: '⌖', title: 'Community Road Hazards', detail: 'Signed-in community hazard reports and map links.', status: 'Reporting available' },
+    { icon: '⌖', title: 'Community Road Hazards', detail: 'Signed-in reports with category/status filters and map links.', status: 'Filtered reports' },
   ]
 
   return <section className="ai-guardian" aria-labelledby="ai-guardian-title">
     <div className="ai-guardian-hero">
-      <div><p className="eyebrow">PARKMATE INTELLIGENCE</p><h2 id="ai-guardian-title">AI Vehicle Guardian</h2><p>Your private vehicle assistant for care, safety and useful insights.</p></div>
+      <div><p className="eyebrow">PARKMATE INTELLIGENCE</p><h2 id="ai-guardian-title">AI Vehicle Guardian</h2><p>Your private vehicle assistant for care, safety, proactive alerts and useful insights.</p></div>
       <span className="ai-guardian-mark" aria-hidden="true">✦</span>
     </div>
     <div className="ai-guardian-context"><span>ACTIVE VEHICLE</span><strong>{vehicle ? vehicle.makeModel : 'No vehicle selected'}</strong><small>{vehicle ? vehicle.registration : 'Add a vehicle to unlock vehicle-specific insights.'}</small></div>
