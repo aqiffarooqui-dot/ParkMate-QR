@@ -158,6 +158,8 @@ fun NativeNotificationCenterScreen(
                                 destination = 5,
                                 conversationId = "legacy_${alert.id}"
                             )
+                        } else {
+                            collected.remove("admin:${alert.id}")
                         }
                     }
                     publish()
