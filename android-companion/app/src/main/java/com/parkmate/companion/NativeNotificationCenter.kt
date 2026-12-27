@@ -147,7 +147,7 @@ fun NativeNotificationCenterScreen(
                             registration = alert.getString("registration") ?: "Account notice",
                             createdAt = alert.getLong("createdAt") ?: 0L,
                             type = "Admin",
-                            destination = 4
+                            destination = 5
                         )
                     }
                     publish()
