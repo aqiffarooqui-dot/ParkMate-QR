@@ -1,6 +1,6 @@
 {
-  "versionName": "1.2.6",
-  "versionCode": 26,
-  "releaseNotes": "Native inbox deletion for administrator alerts, support conversations and parking alerts; admin report deletion for pending, reviewed, resolved and dismissed reports; Firestore permission fixes and stability improvements.",
+  "versionName": "1.2.7",
+  "versionCode": 27,
+  "releaseNotes": "Admin can now mark dismissed reports as resolved. Added per-user account enable/disable controls with live sign-out and Firestore access enforcement across web and Android.",
   "attempt": 1
 }
