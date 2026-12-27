@@ -89,18 +89,28 @@ export default function AIGuardian({ vehicle, uid }: Props) {
   }, [uid, vehicle?.id])
 
   const maintenanceForecast = useMemo(() => {
-    const ordered = [...services].filter(s => Number.isFinite(s.odometer) && s.odometer >= 0 && Number.isFinite(new Date(s.date).getTime())).sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    const ordered = [...services]
+      .filter(s => Number.isFinite(s.odometer) && s.odometer >= 0 && /^\\d{4}-\\d{2}-\\d{2}$/.test(s.date) && Number.isFinite(new Date(s.date + 'T00:00:00').getTime()))
+      .sort((a,b) => a.date.localeCompare(b.date))
     if (ordered.length < 2) return null
+    // Reject the whole trend if dated readings move backwards or repeat; a false trend is worse than no estimate.
+    for (let i = 1; i < ordered.length; i++) {
+      if (ordered[i].odometer <= ordered[i-1].odometer) return null
+    }
     const first = ordered[0], last = ordered[ordered.length - 1]
-    const elapsedDays = (new Date(last.date + 'T00:00:00').getTime() - new Date(first.date + 'T00:00:00').getTime()) / 86400000
+    const firstTime = new Date(first.date + 'T00:00:00').getTime()
+    const lastTime = new Date(last.date + 'T00:00:00').getTime()
+    const baselineDays = (lastTime - firstTime) / 86400000
     const distance = last.odometer - first.odometer
-    if (elapsedDays <= 0 || distance <= 0) return null
-    const kmPerDay = distance / elapsedDays
-    const target = last.nextOdometer
-    const kmRemaining = typeof target === 'number' && target > last.odometer ? target - last.odometer : null
+    if (baselineDays < 14 || distance <= 0) return null
+    const kmPerDay = distance / baselineDays
+    const kmRemaining = typeof last.nextOdometer === 'number' && last.nextOdometer > last.odometer
+      ? last.nextOdometer - last.odometer : null
     const estimatedDays = kmRemaining === null ? null : Math.ceil(kmRemaining / kmPerDay)
-    const dueDate = estimatedDays === null ? null : new Date(Date.now() + estimatedDays * 86400000).toLocaleDateString()
-    return { kmPerDay, kmRemaining, estimatedDays, dueDate, baselineCount: ordered.length }
+    const estimatedDate = estimatedDays === null ? null : new Date(Date.now() + estimatedDays * 86400000).toLocaleDateString()
+    const ageDays = Math.max(0, Math.floor((Date.now() - lastTime) / 86400000))
+    const quality = ordered.length >= 3 && baselineDays >= 60 && ageDays <= 120 ? 'Moderate' : 'Low'
+    return { kmPerDay, kmRemaining, estimatedDays, estimatedDate, baselineDays: Math.round(baselineDays), ageDays, quality, nextDate: last.nextDate || null }
   }, [services])
 
   const guardianInsights = useMemo(() => {
@@ -223,9 +233,9 @@ export default function AIGuardian({ vehicle, uid }: Props) {
     {vehicle && <div className="ai-guardian-copilot">
       <div className="ai-guardian-section-heading"><div><p className="eyebrow">MAINTENANCE INSIGHTS</p><h3>Service outlook</h3></div><span>BASED ON SAVED DATA</span></div>
       {services.length ? <div className="ai-guardian-records">{services.slice(0,3).map(s => <span key={s.id}>{s.nextDate ? 'Next date: '+s.nextDate : 'No next date'}{s.nextOdometer ? ' · '+s.nextOdometer.toLocaleString()+' km' : ''}</span>)}</div> : <p className="ai-guardian-disclaimer">Add service entries and next-service targets in Vehicle Care to build a maintenance outlook. ParkMate will not invent manufacturer-specific service intervals.</p>}
-      {maintenanceForecast && maintenanceForecast.kmRemaining !== null && <div className="ai-guardian-records"><span>Observed usage: about {maintenanceForecast.kmPerDay.toFixed(1)} km/day</span><span>Estimated distance to saved target: {maintenanceForecast.kmRemaining.toLocaleString()} km</span><span>Estimated target date: {maintenanceForecast.dueDate} (about {maintenanceForecast.estimatedDays} days)</span></div>}
-      {services.length >= 2 && !maintenanceForecast && <p className="ai-guardian-disclaimer">Not enough increasing odometer/date history to estimate usage reliably. Keep odometer readings accurate and increasing.</p>}
-      <p className="ai-guardian-disclaimer">Forecasts use only the odometer readings and next-service target you entered. They are estimates, not manufacturer recommendations; confirm intervals in your owner's manual.</p>
+      {maintenanceForecast && <div className="ai-guardian-records"><span>Observed usage: about {maintenanceForecast.kmPerDay.toFixed(1)} km/day</span><span>Trend confidence: {maintenanceForecast.quality} · {services.length} records over {maintenanceForecast.baselineDays} days</span><span>Latest reading: {maintenanceForecast.ageDays} day(s) ago</span>{maintenanceForecast.kmRemaining !== null && <span>Distance to your saved service target: {maintenanceForecast.kmRemaining.toLocaleString()} km · estimated date {maintenanceForecast.estimatedDate} (about {maintenanceForecast.estimatedDays} days)</span>}{maintenanceForecast.nextDate && <span>Your manually saved service date: {maintenanceForecast.nextDate}</span>}</div>}
+      {services.length >= 2 && !maintenanceForecast && <p className="ai-guardian-disclaimer">A reliable usage trend is not available. ParkMate needs at least two dated, increasing odometer readings spanning 14 days; repeated, decreasing or invalid readings are excluded to avoid misleading estimates.</p>}
+      <p className="ai-guardian-disclaimer">Forecasts use only your saved odometer readings and next-service target. Confidence is an indicative data-quality label, not a statistical guarantee. Estimates are not manufacturer recommendations; confirm intervals in your owner's manual. A saved service date is shown separately and is never replaced by the estimate.</p>
       <div className="ai-guardian-section-heading"><div><p className="eyebrow">VEHICLE LIFE TIMELINE</p><h3>Your saved milestones</h3></div><span>{docs.length+services.length+(vehicle.createdAt?1:0)} EVENTS</span></div>
       <div className="ai-guardian-timeline">{[...(vehicle.createdAt ? [{key:'vehicle-created',date:vehicle.createdAt,title:'Vehicle added to ParkMate',detail:vehicle.makeModel+' · '+vehicle.registration}] : []),...docs.map(d=>({key:'doc-'+d.id,date:d.createdAt||new Date(d.expiryDate+'T12:00:00').getTime(),title:d.type+' document added',detail:'Expiry '+d.expiryDate})),...services.map(s=>({key:'service-'+s.id,date:new Date(s.date+'T12:00:00').getTime(),title:'Service recorded',detail:s.odometer.toLocaleString()+' km · '+s.details}))].sort((a,b)=>b.date-a.date).map(item=><article key={item.key}><b>{item.title}</b><small>{new Date(item.date).toLocaleDateString()} · {item.detail}</small></article>)}</div>
     </div>}
