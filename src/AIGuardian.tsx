@@ -90,7 +90,7 @@ export default function AIGuardian({ vehicle, uid }: Props) {
 
   const maintenanceForecast = useMemo(() => {
     const ordered = [...services]
-      .filter(s => Number.isFinite(s.odometer) && s.odometer >= 0 && /^\\d{4}-\\d{2}-\\d{2}$/.test(s.date) && Number.isFinite(new Date(s.date + 'T00:00:00').getTime()))
+      .filter(s => Number.isFinite(s.odometer) && s.odometer >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(s.date) && Number.isFinite(new Date(s.date + 'T00:00:00').getTime()))
       .sort((a,b) => a.date.localeCompare(b.date))
     if (ordered.length < 2) return null
     // Reject the whole trend if dated readings move backwards or repeat; a false trend is worse than no estimate.
