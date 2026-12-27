@@ -3242,7 +3242,10 @@ class MainActivity : ComponentActivity() {
                                 } else senderRole == "owner"
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (ownerMessage) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f), horizontalAlignment = if (ownerMessage) Alignment.End else Alignment.Start) {
-                                        Text(if (ownerMessage) "You" else if (isAdminConversation) "ParkMate Admin" else "Visitor", color = Muted, fontSize = 10.sp)
+                                        val senderLabel = if (isAdminConversation) {
+                                            if (ownerMessage) "You" else if (isAdminUser) "QR owner" else "ParkMate Admin"
+                                        } else if (ownerMessage) "You" else "Visitor"
+                                        Text(senderLabel, color = Muted, fontSize = 10.sp)
                                         Text(message.getString("text") ?: "", color = Color.White, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (ownerMessage) Color(0xFF254239) else PanelSoft).padding(11.dp))
                                     }
                                     if (!isAdminConversation || isAdminUser) {
