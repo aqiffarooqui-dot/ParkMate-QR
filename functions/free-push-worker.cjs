@@ -312,6 +312,11 @@ async function pollAdminAlerts(cutoff) {
   for (const doc of alertsById.values()) {
     const alert = doc.data();
     if (!alert.uid || !alert.body) continue;
+    const conversationId = asString(alert.conversationId);
+    if (conversationId) {
+      const conversation = await db.collection('adminConversations').doc(conversationId).get();
+      if (!conversation.exists || conversation.get('status') !== 'open') continue;
+    }
     const createdAt = typeof alert.createdAt === 'number' ? alert.createdAt : 0;
     const tasks = [];
     if (createdAt > cutoff) {
