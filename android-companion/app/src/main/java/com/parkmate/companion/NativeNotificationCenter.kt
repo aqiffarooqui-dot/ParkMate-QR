@@ -164,7 +164,7 @@ fun NativeNotificationCenterScreen(
                         return@addSnapshotListener
                     }
                     conversations?.documents.orEmpty().forEach { conversation ->
-                        val updatedAt = conversation.getLong("updatedAt") ?: conversation.getLong("createdAt") ?: 0L
+                        val updatedAt = conversation.getLong("lastMessageAt") ?: conversation.getLong("createdAt") ?: 0L
                         val prefix = "adminconversation:${conversation.id}:"
                         collected.keys.removeAll { it.startsWith(prefix) }
                         val id = prefix + updatedAt
