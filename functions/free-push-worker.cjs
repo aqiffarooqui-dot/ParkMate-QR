@@ -144,6 +144,8 @@ async function pollChatMessages(cutoff) {
     if (p.length !== 6 || p[0] !== 'publicVehicles' || p[2] !== 'chats' || p[4] !== 'messages') continue;
     matchingPaths++;
     const token = p[1], threadId = p[3];
+    const thread = await db.collection('publicVehicles').doc(token).collection('chats').doc(threadId).get();
+    if (!thread.exists || thread.get('status') === 'resolved' || thread.get('status') === 'closed') continue;
     const vehicle = await resolveVehicle(token);
     if (!vehicle) { console.warn('PUSH_CHAT_OWNER_LOOKUP_MISS', JSON.stringify({ path: doc.ref.path, tokenHint: crypto.createHash('sha256').update(token).digest('hex').slice(0, 10) })); continue; }
     vehiclesResolved++;
@@ -179,18 +181,25 @@ async function pollUrgentAlerts(cutoff) {
   console.log('PUSH_SCAN_URGENT_RESULT', JSON.stringify({ scanned: snapshot.size, recentUrgentAlerts, matchingPaths, vehiclesResolved }));
 }
 async function sendOwnerAlertEmail(alertDoc, alert) {
-  if (alert.emailStatus !== 'pending') return;
+  const currentStatus = asString(alert.emailStatus, 'pending');
+  if (!['pending', 'failed', 'not_configured'].includes(currentStatus)) return;
+  const now = Date.now();
+  const lastAttempt = typeof alert.emailUpdatedAt === 'number' ? alert.emailUpdatedAt : 0;
+  // Retry on later five-minute worker runs, including alerts created before the
+  // Resend secrets were configured. Avoid hammering the provider on every poll.
+  if (lastAttempt && now - lastAttempt < 5 * 60 * 1000) return;
   const to = asString(alert.ownerEmail).trim();
   if (!to) {
-    await alertDoc.ref.update({ emailStatus: 'no_owner_email', emailUpdatedAt: Date.now() });
+    await alertDoc.ref.update({ emailStatus: 'no_owner_email', emailUpdatedAt: now });
     return;
   }
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
-    await alertDoc.ref.update({ emailStatus: 'not_configured', emailUpdatedAt: Date.now() });
+    await alertDoc.ref.update({ emailStatus: 'not_configured', emailUpdatedAt: now, emailError: 'Add RESEND_API_KEY and RESEND_FROM_EMAIL GitHub Actions secrets to enable owner email.' });
     console.warn('OWNER_ALERT_EMAIL_NOT_CONFIGURED', JSON.stringify({ alertId: alertDoc.id }));
     return;
   }
   try {
+    await alertDoc.ref.update({ emailStatus: 'sending', emailUpdatedAt: now, emailAttempts: FieldValue.increment(1), emailError: FieldValue.delete() });
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -202,7 +211,7 @@ async function sendOwnerAlertEmail(alertDoc, alert) {
         from: process.env.RESEND_FROM_EMAIL,
         to: [to],
         subject: 'ParkMate QR: Administrator alert for your vehicle',
-        text: `An administrator has reviewed a report associated with your vehicle ${asString(alert.registration, 'registered vehicle')}. Please open ParkMate to view the update.\n\nParkMate QR Support`,
+        text: `An administrator has sent you a message about your vehicle ${asString(alert.registration, 'registered vehicle')}. Open ParkMate and visit Inbox to reply.\\n\\nParkMate QR Support`,
       }),
     });
     if (!response.ok) throw new Error(`Resend returned HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
