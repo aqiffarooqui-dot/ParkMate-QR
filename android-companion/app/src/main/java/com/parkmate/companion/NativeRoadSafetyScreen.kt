@@ -81,7 +81,7 @@ fun NativeRoadSafetyScreen() {
     val cost = (fuel.toDoubleOrNull() ?: 0.0) * (price.toDoubleOrNull() ?: 0.0)
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp).padding(bottom=52.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Card(
