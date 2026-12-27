@@ -476,6 +476,29 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /communityRoadHazards/{hazardId} {
+      allow get, list: if activeAccount();
+      allow create: if activeAccount()
+        && request.resource.data.keys().hasOnly(['category', 'details', 'latitude', 'longitude', 'accuracy', 'uid', 'status', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.category in ['Pothole', 'Waterlogging', 'Accident risk', 'Road damage', 'Streetlight issue', 'Other']
+        && request.resource.data.details is string
+        && request.resource.data.details.size() > 0
+        && request.resource.data.details.size() <= 300
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90 && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180 && request.resource.data.longitude <= 180
+        && request.resource.data.accuracy is int
+        && request.resource.data.accuracy >= 0
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt is int;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['open', 'resolved'];
+      allow delete: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
