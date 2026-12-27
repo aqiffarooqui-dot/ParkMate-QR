@@ -21,3 +21,19 @@ A trained on-device vehicle-damage vision model is also not included. A generic 
 - No Gemini API key or cloud AI callable function is required.
 - Local Copilot and damage-photo preview do not send prompts, vehicle records or photos to a generative AI provider.
 - Firebase remains used for ParkMate authentication, data synchronization and community features; this does not mean Firebase is used for AI inference.
+
+## Native Android offline LLM (optional)
+
+The Android AI Guardian now includes an opt-in LiteRT-LM integration:
+- Runtime: `com.google.ai.edge.litertlm:litertlm-android:0.21.0`.
+- Model: `litert-community/Qwen3-0.6B`, artifact `Qwen3-0.6B.litertlm` (Apache-2.0).
+- Approximate download: 614 MB. It is not bundled into the APK.
+- Download is user-initiated and Wi-Fi-only, stored in app-specific external files, and verified against the published byte size and SHA-256 before loading.
+- Inference tries GPU first and falls back to CPU if GPU initialization fails.
+- The conversation receives only the selected vehicle's saved document/service summary and the user's question. Those prompts are processed on-device after model download.
+- A rule-based saved-record lookup remains available without downloading the model.
+
+Model source: https://huggingface.co/litert-community/Qwen3-0.6B
+Runtime guide: https://developers.google.com/edge/litert-lm/android
+
+The model must still pass the Android CI build and real-device inference tests on the target Samsung Galaxy S25 before this integration can be called production-ready. Do not assume benchmark performance on another S25-family model or firmware.
