@@ -374,7 +374,7 @@ service cloud.firestore {
           && request.resource.data.lastMessage.size() <= 1000
           && request.resource.data.lastMessageAt is int
           && request.resource.data.updatedAt is int);
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || ownerOfConversation();
       match /messages/{messageId} {
         function parentConversation() {
           return get(/databases/$(database)/documents/adminConversations/$(conversationId)).data;
@@ -389,7 +389,8 @@ service cloud.firestore {
           && request.resource.data.createdAt is int
           && ((isAdmin() && request.resource.data.senderRole == 'admin')
             || (request.auth != null && parentConversation().uid == request.auth.uid && request.resource.data.senderRole == 'user'));
-        allow update, delete: if isAdmin();
+        allow update: if isAdmin();
+        allow delete: if isAdmin() || (request.auth != null && parentConversation().uid == request.auth.uid);
       }
     }
 

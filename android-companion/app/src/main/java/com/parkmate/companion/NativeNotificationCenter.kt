@@ -33,7 +33,8 @@ private data class ParkMateInboxItem(
     val createdAt: Long,
     val type: String,
     val destination: Int,
-    val conversationId: String? = null
+    val conversationId: String? = null,
+    val documentPath: String? = null
 )
 
 @Composable
@@ -52,6 +53,8 @@ fun NativeNotificationCenterScreen(
     var isAdmin by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf("") }
+    var deletingId by remember { mutableStateOf("") }
+    var deletedItemIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var filter by remember { mutableStateOf("All") }
     val prefs = remember(user?.uid) {
         context.getSharedPreferences("parkmate_notification_center_${user?.uid ?: "signed_out"}", android.content.Context.MODE_PRIVATE)
@@ -71,7 +74,7 @@ fun NativeNotificationCenterScreen(
             val vehicleListeners = mutableListOf<ListenerRegistration>()
             val collected = linkedMapOf<String, ParkMateInboxItem>()
             fun publish() {
-                items = collected.values.sortedByDescending { it.createdAt }.take(100)
+                items = collected.values.filterNot { it.id in deletedItemIds }.sortedByDescending { it.createdAt }.take(100)
                 loading = false
             }
             val vehicleListener = db.collection("users").document(uid).collection("vehicles")
@@ -107,7 +110,8 @@ fun NativeNotificationCenterScreen(
                                         registration = registration,
                                         createdAt = report.getLong("createdAt") ?: 0L,
                                         type = "Alert",
-                                        destination = 4
+                                        destination = 4,
+                                        documentPath = report.reference.path
                                     )
                                 }
                                 publish()
@@ -129,7 +133,8 @@ fun NativeNotificationCenterScreen(
                                         registration = registration,
                                         createdAt = chat.getLong("lastMessageAt") ?: chat.getLong("updatedAt") ?: chat.getLong("createdAt") ?: 0L,
                                         type = "Message",
-                                        destination = 5
+                                        destination = 5,
+                                        documentPath = chat.reference.path
                                     )
                                 }
                                 publish()
@@ -156,7 +161,8 @@ fun NativeNotificationCenterScreen(
                                 createdAt = alert.getLong("createdAt") ?: 0L,
                                 type = "Admin",
                                 destination = 5,
-                                conversationId = "legacy_${alert.id}"
+                                conversationId = "legacy_${alert.id}",
+                                documentPath = alert.reference.path
                             )
                         } else {
                             collected.remove("admin:${alert.id}")
@@ -185,12 +191,55 @@ fun NativeNotificationCenterScreen(
                             createdAt = updatedAt,
                             type = "Admin",
                             destination = 5,
-                            conversationId = conversation.id
+                            conversationId = conversation.id,
+                            documentPath = conversation.reference.path
                         )
                     }
                     publish()
                 }
             onDispose { vehicleListener.remove(); adminListener.remove(); adminAccessListener.remove(); supportListener.remove(); vehicleListeners.forEach { it.remove() } }
+        }
+    }
+
+    val deleteItem: (ParkMateInboxItem) -> Unit = { item ->
+        val path = item.documentPath
+        if (path.isNullOrBlank() || deletingId.isNotBlank()) {
+            loadError = "This notification cannot be deleted."
+        } else {
+            deletingId = item.id
+            if (path.startsWith("adminConversations/")) {
+                val conversationId = path.substringAfter("adminConversations/").substringBefore('/')
+                db.collection("adminConversations").document(conversationId).collection("messages").get()
+                    .addOnSuccessListener { messages ->
+                        val batch = db.batch()
+                        messages.documents.forEach { batch.delete(it.reference) }
+                        batch.delete(db.document(path))
+                        batch.commit().addOnSuccessListener {
+                            deletedItemIds = deletedItemIds + item.id
+                            items = items.filterNot { it.id == item.id }
+                            readIds = readIds - item.id
+                            prefs.edit().putStringSet("read_ids", readIds).apply()
+                            deletingId = ""
+                        }.addOnFailureListener { error ->
+                            loadError = error.localizedMessage ?: "Could not delete this conversation."
+                            deletingId = ""
+                        }
+                    }.addOnFailureListener { error ->
+                        loadError = error.localizedMessage ?: "Could not load conversation messages."
+                        deletingId = ""
+                    }
+            } else {
+                db.document(path).delete().addOnSuccessListener {
+                    deletedItemIds = deletedItemIds + item.id
+                    items = items.filterNot { it.id == item.id }
+                    readIds = readIds - item.id
+                    prefs.edit().putStringSet("read_ids", readIds).apply()
+                    deletingId = ""
+                }.addOnFailureListener { error ->
+                    loadError = error.localizedMessage ?: "Could not delete this notification."
+                    deletingId = ""
+                }
+            }
         }
     }
 
@@ -304,6 +353,11 @@ fun NativeNotificationCenterScreen(
                                     fontSize = 10.sp
                                 )
                                 Text("Tap to open", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                if (item.type == "Alert" || item.type == "Admin") {
+                                    TextButton(onClick = { deleteItem(item) }, enabled = deletingId != item.id) {
+                                        Text(if (deletingId == item.id) "Deleting…" else "Delete notification", color = Color(0xFFFF9A9A), fontSize = 11.sp)
+                                    }
+                                }
                             }
                         }
                     }
