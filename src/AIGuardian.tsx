@@ -146,6 +146,24 @@ export default function AIGuardian({ vehicle, uid }: Props) {
     setVoiceNote('Photo loaded for your visual review. No AI damage diagnosis is performed.')
   }
 
+  function speakLatestReply() {
+    const latestReply = [...messages].reverse().find(message => message.role === 'assistant')
+    if (!latestReply) { setVoiceNote('Ask a question first, then ParkMate can read its answer aloud.'); return }
+    const speechWindow = window as Window & { speechSynthesis?: SpeechSynthesis }
+    if (!speechWindow.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+      setVoiceNote('Spoken responses are not supported by this browser. You can read the on-screen answer.')
+      return
+    }
+    speechWindow.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(latestReply.text)
+    utterance.lang = /[\\u0900-\\u097F]/.test(latestReply.text) ? 'hi-IN' : 'en-IN'
+    utterance.rate = 0.96
+    utterance.onend = () => setVoiceNote('Spoken response finished.')
+    utterance.onerror = () => setVoiceNote('Could not play the spoken response. Check device media volume.')
+    speechWindow.speechSynthesis.speak(utterance)
+    setVoiceNote('Reading the latest Copilot answer aloud.')
+  }
+
   function startVoice(language: 'hi-IN' | 'en-IN' = 'hi-IN') {
     type SpeechResult = { 0: { transcript: string } }
     type SpeechEvent = { results: ArrayLike<SpeechResult> }
@@ -212,7 +230,7 @@ export default function AIGuardian({ vehicle, uid }: Props) {
       <div className="ai-guardian-timeline">{[...(vehicle.createdAt ? [{key:'vehicle-created',date:vehicle.createdAt,title:'Vehicle added to ParkMate',detail:vehicle.makeModel+' · '+vehicle.registration}] : []),...docs.map(d=>({key:'doc-'+d.id,date:d.createdAt||new Date(d.expiryDate+'T12:00:00').getTime(),title:d.type+' document added',detail:'Expiry '+d.expiryDate})),...services.map(s=>({key:'service-'+s.id,date:new Date(s.date+'T12:00:00').getTime(),title:'Service recorded',detail:s.odometer.toLocaleString()+' km · '+s.details}))].sort((a,b)=>b.date-a.date).map(item=><article key={item.key}><b>{item.title}</b><small>{new Date(item.date).toLocaleDateString()} · {item.detail}</small></article>)}</div>
     </div>}
     {vehicle && <div className="ai-guardian-copilot">
-      <div className="ai-guardian-section-heading"><div><p className="eyebrow">VOICE ASSISTANT</p><h3>Speak to your copilot</h3></div><div className="ai-guardian-voice-actions"><button type="button" onClick={() => startVoice('hi-IN')}>🎙 Speak Hindi</button><button type="button" onClick={() => startVoice('en-IN')}>🎙 Speak English</button></div></div>
+      <div className="ai-guardian-section-heading"><div><p className="eyebrow">VOICE ASSISTANT</p><h3>Speak to your copilot</h3></div><div className="ai-guardian-voice-actions"><button type="button" onClick={() => startVoice('hi-IN')}>🎙 Speak Hindi</button><button type="button" onClick={() => startVoice('en-IN')}>🎙 Speak English</button><button type="button" onClick={speakLatestReply} disabled={!messages.some(message => message.role === 'assistant')}>🔊 Read answer aloud</button></div></div>
       <p className="ai-guardian-disclaimer">Uses your browser's speech recognition where supported. Audio is not stored by ParkMate; browser/provider behavior may vary.</p>
       {voiceNote && <small>{voiceNote}</small>}
     </div>}
