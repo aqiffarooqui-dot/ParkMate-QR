@@ -1,6 +1,6 @@
 {
-  "versionName": "1.2.2",
-  "versionCode": 22,
-  "releaseNotes": "Fixed Admin Reported Issues owner matching using the Active Users QR inventory. Native and web admin now resolve QR owner details more reliably; Send Alert queues in-app/FCM and optional email delivery. Improved free notification worker reliability and admin alert status.",
-  "attempt": 4
+  "versionName": "1.2.3",
+  "versionCode": 23,
+  "releaseNotes": "Improved native Admin Reported Issues QR owner lookup, added retry and visible diagnostics, and fixed Send Alert action feedback. Includes stability improvements.",
+  "attempt": 1
 }
