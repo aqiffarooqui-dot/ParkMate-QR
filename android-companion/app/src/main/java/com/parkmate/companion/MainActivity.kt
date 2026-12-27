@@ -1575,11 +1575,6 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else {
                                 Text("Resolved/reviewed at: ${report.getLong("reviewedAt")?.let { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(it)) } ?: "—"}", color = Muted, fontSize = 10.sp)
-                                OutlinedButton(onClick = { pendingDeleteReport = report }, enabled = busyId != report.id, modifier = Modifier.fillMaxWidth()) {
-                                    Icon(Icons.Default.Delete, contentDescription = null)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Delete report")
-                                }
                             }
                             OutlinedButton(onClick = { pendingDeleteReport = report }, enabled = busyId != report.id, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Default.Delete, contentDescription = null)
