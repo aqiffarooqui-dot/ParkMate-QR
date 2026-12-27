@@ -3147,7 +3147,7 @@ class MainActivity : ComponentActivity() {
             deleteTarget = null
         }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
         if (clearAllChats) AlertDialog(onDismissRequest = { clearAllChats = false }, title = { Text("Delete all chats?") }, text = { Text("All conversations and their messages will be permanently deleted.") }, confirmButton = { TextButton(onClick = {
-            val all = conversations.toList(); var remaining = all.size
+            val all = conversations.filter { it["kind"] != "admin" }; var remaining = all.size
             if (remaining == 0) { clearAllChats = false } else all.forEach { item ->
                 val token = item["token"] as? String; val id = item["id"] as? String
                 if (token == null || id == null) { remaining--; return@forEach }
@@ -3156,7 +3156,7 @@ class MainActivity : ComponentActivity() {
             }
         }) { Text("Delete all") } }, dismissButton = { TextButton(onClick = { clearAllChats = false }) { Text("Cancel") } })
         Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 56.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { SectionTitle("Vehicle chat", "Reply to visitors who contact you through your QR sticker.") }; TextButton(onClick = { clearAllChats = true }, enabled = conversations.isNotEmpty()) { Text("Delete all", color = Color(0xFFFF9999)) } }
+            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { SectionTitle(if (isAdminUser) "Support & vehicle chat" else "Vehicle chat", if (isAdminUser) "Reply to QR owners in open support conversations, or respond to visitors." else "Reply to visitors who contact you through your QR sticker.") }; TextButton(onClick = { clearAllChats = true }, enabled = conversations.isNotEmpty()) { Text("Delete all", color = Color(0xFFFF9999)) } }
             if (conversations.isEmpty()) {
                 CardBlock { Text("No conversations yet", color = Color.White, fontWeight = FontWeight.Bold); Text("When a visitor starts a chat from your vehicle QR, it will appear here.", color = Muted, fontSize = 12.sp) }
             } else {
@@ -3171,7 +3171,9 @@ class MainActivity : ComponentActivity() {
                                     Text(thread["lastMessage"] as? String ?: "New message", color = Muted, fontSize = 12.sp, maxLines = 1)
                                 }
                             }
-                            IconButton(onClick = { deleteTarget = thread }) { Icon(Icons.Default.Delete, contentDescription = "Delete conversation", tint = Color(0xFFFF9999)) }
+                            if (thread["kind"] != "admin") {
+                                IconButton(onClick = { deleteTarget = thread }) { Icon(Icons.Default.Delete, contentDescription = "Delete conversation", tint = Color(0xFFFF9999)) }
+                            }
                         }
                     }
                 }
