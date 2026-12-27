@@ -1476,7 +1476,7 @@ class MainActivity : ComponentActivity() {
                                     val conversationData = mapOf(
                                         "uid" to target.third, "token" to token, "registration" to target.second,
                                         "reportId" to report.id, "status" to "open", "createdAt" to now,
-                                        "updatedAt" to now, "lastMessage" to alertText.trim(), "lastSenderRole" to "admin",
+                                        "updatedAt" to now, "lastMessageAt" to now, "lastMessage" to alertText.trim(), "lastSenderRole" to "admin",
                                         "emailStatus" to if (ownerEmail.isNotBlank()) "pending" else "no_owner_email"
                                     )
                                     conversationRef.get().addOnSuccessListener { existingConversation ->
@@ -1485,7 +1485,7 @@ class MainActivity : ComponentActivity() {
                                             alertFeedback = "This support conversation is already resolved and closed."
                                         } else {
                                             val saveConversation = if (existingConversation.exists()) {
-                                                conversationRef.update(mapOf("lastMessage" to alertText.trim(), "lastSenderRole" to "admin", "updatedAt" to now))
+                                                conversationRef.update(mapOf("lastMessage" to alertText.trim(), "lastSenderRole" to "admin", "lastMessageAt" to now, "updatedAt" to now))
                                             } else conversationRef.set(conversationData)
                                             saveConversation.addOnSuccessListener {
                                             conversationRef.collection("messages").add(mapOf(
@@ -3283,7 +3283,10 @@ class MainActivity : ComponentActivity() {
                                         threadRef.collection("messages").add(mapOf("text" to text, "senderUid" to sender, "senderRole" to role, "createdAt" to now))
                                             .addOnSuccessListener {
                                                 draft = ""
-                                                threadRef.update(mapOf("lastMessage" to text, "lastSenderRole" to role, "updatedAt" to now))
+                                                threadRef.update(
+                                                    if (adminConversation) mapOf("lastMessage" to text, "lastSenderRole" to role, "lastMessageAt" to now, "updatedAt" to now)
+                                                    else mapOf("lastMessage" to text, "lastSenderRole" to role, "updatedAt" to now)
+                                                )
                                                     .addOnSuccessListener { status = "Message sent."; sending = false }
                                                     .addOnFailureListener { error -> status = "Message saved, but preview update failed: ${error.localizedMessage ?: "Unknown Firestore error"}"; sending = false }
                                             }
