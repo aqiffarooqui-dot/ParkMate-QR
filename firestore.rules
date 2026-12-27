@@ -222,10 +222,10 @@ service cloud.firestore {
             return get(/databases/$(database)/documents/publicVehicles/$(token)/chats/$(threadId)).data;
           }
           function ownerCanChat() {
-            return request.auth != null && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+            return activeAccount() && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
           }
           function visitorCanChat() {
-            return request.auth != null && parentThread().visitorUid == request.auth.uid;
+            return activeAccount() && parentThread().visitorUid == request.auth.uid;
           }
           // Both the vehicle owner and the visitor belonging to this thread may load its messages.
           allow get, list: if ownerCanChat() || visitorCanChat();
@@ -271,7 +271,7 @@ service cloud.firestore {
           && request.resource.data.message.size() > 0
           && request.resource.data.message.size() <= 500
           && request.resource.data.createdAt is int;
-        allow read: if request.auth != null
+        allow read: if activeAccount()
           && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
         allow update: if activeAccount()
           && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token)
@@ -279,7 +279,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acknowledgedByOwner', 'acknowledgedAt'])
           && request.resource.data.acknowledgedByOwner == true
           && request.resource.data.acknowledgedAt is int;
-        allow delete: if request.auth != null && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+        allow delete: if activeAccount() && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
       }
     }
 
