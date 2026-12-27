@@ -280,6 +280,7 @@ async function migrateLegacyAdminAlerts() {
       status,
       createdAt,
       updatedAt: createdAt,
+      lastMessageAt: createdAt,
       lastMessage: asString(alert.body).slice(0, 1000),
       lastSenderRole: 'admin',
       emailStatus: asString(alert.emailStatus, 'no_owner_email'),
