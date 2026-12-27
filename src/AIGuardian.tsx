@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type ChangeEvent } from 'react'
 import type { Vehicle } from './types'
 import { watchCareDocs, watchServiceEntries, type CareDoc, type ServiceEntry } from './vehicleCareService'
+import { getFunctions, httpsCallable } from 'firebase/functions'
+import { app } from './firebase'
 
 type Props = { vehicle: Vehicle | null; uid: string }
 
@@ -79,6 +81,9 @@ export default function AIGuardian({ vehicle, uid }: Props) {
   const [damagePhoto, setDamagePhoto] = useState<string>('')
   const [damageName, setDamageName] = useState('')
   const [voiceNote, setVoiceNote] = useState('')
+  const [aiConsent, setAiConsent] = useState(false)
+  const [damageAnalysis, setDamageAnalysis] = useState('')
+  const [damageBusy, setDamageBusy] = useState(false)
 
   useEffect(() => {
     setDocs([]); setServices([])
@@ -189,21 +194,63 @@ export default function AIGuardian({ vehicle, uid }: Props) {
     try { recognition.start(); setVoiceNote(language === 'hi-IN' ? 'Listening… Hindi voice input enabled.' : 'Listening… English (India) voice input enabled.') } catch { setVoiceNote('Microphone could not start. Check browser permission.') }
   }
 
-  function ask(e: FormEvent) {
+  async function ask(e: FormEvent) {
     e.preventDefault()
     const text = question.trim()
-    if (!text || !vehicle) return
+    if (!text || !vehicle || loading) return
+    if (!aiConsent) { setVoiceNote('Please consent before sending selected vehicle records to the AI provider.'); return }
     setLoading(true)
-    const reply = answerQuestion(text, vehicle, docs, services)
-    setMessages(old => [...old, { role: 'user', text }, { role: 'assistant', text: reply }])
+    setMessages(old => [...old, { role: 'user', text }])
     setQuestion('')
-    setLoading(false)
+    try {
+      const call = httpsCallable(getFunctions(app), 'parkMateVehicleCopilot')
+      const result = await call({
+        question: text,
+        vehicle: { makeModel: vehicle.makeModel, registration: vehicle.registration, type: vehicle.type },
+        records: {
+          documents: docs.slice(0, 20).map(d => ({ type: d.type, expiryDate: d.expiryDate })),
+          services: services.slice(0, 30).map(s => ({ date: s.date, odometer: s.odometer, details: s.details, nextDate: s.nextDate || null, nextOdometer: s.nextOdometer || null }))
+        }
+      })
+      const reply = (result.data as { answer?: string }).answer || 'AI could not produce an answer.'
+      setMessages(old => [...old, { role: 'assistant', text: reply }])
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'AI service is not available.'
+      setMessages(old => [...old, { role: 'assistant', text: 'Generative AI is not ready: ' + message }])
+    } finally { setLoading(false) }
+  }
+
+  async function analyzeDamagePhoto() {
+    if (!damagePhoto || !aiConsent || damageBusy) {
+      if (!aiConsent) setVoiceNote('Please consent before uploading this photo to the AI provider.')
+      return
+    }
+    setDamageBusy(true); setDamageAnalysis('')
+    try {
+      const response = await fetch(damagePhoto)
+      const blob = await response.blob()
+      if (blob.size > 4 * 1024 * 1024) throw new Error('Photo must be under 4 MB. Choose a smaller image.')
+      const mimeType = blob.type
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) throw new Error('Please use a JPEG, PNG or WebP photo.')
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read photo.'))
+        reader.onerror = () => reject(new Error('Could not read photo.'))
+        reader.readAsDataURL(blob)
+      })
+      const imageBase64 = dataUrl.split(',')[1] || ''
+      const call = httpsCallable(getFunctions(app), 'parkMateDamageInspector', { timeout: 60000 })
+      const result = await call({ mimeType, imageBase64 })
+      setDamageAnalysis((result.data as { answer?: string }).answer || 'No analysis was returned.')
+    } catch (error) {
+      setDamageAnalysis(error instanceof Error ? error.message : 'Photo analysis is unavailable.')
+    } finally { setDamageBusy(false) }
   }
 
   const modules = [
-    { icon: '✦', title: 'Vehicle Copilot', detail: 'Record-aware answers for document expiry, service history and vehicle details.', status: 'Record-aware assistant' },
+    { icon: '✦', title: 'Vehicle Copilot', detail: 'Generative answers grounded in selected saved vehicle records.', status: 'Generative AI (secure backend)' },
     { icon: '⌁', title: 'Predictive Maintenance', detail: 'Usage-rate estimate plus proactive alerts from saved document and service records.', status: 'Rule-based insights' },
-    { icon: '◈', title: 'Damage Photo Review', detail: 'Private photo preview for manual inspection; automated model integration is still pending.', status: 'Model integration pending' },
+    { icon: '◈', title: 'Damage Photo Review', detail: 'Consent-based AI visual observations for visible exterior damage; not a safety inspection.', status: 'AI visual analysis (consent required)' },
     { icon: '🎙', title: 'Voice Input', detail: 'Hindi and English speech-to-text where supported by the browser.', status: 'Browser dependent' },
     { icon: '▤', title: 'Vehicle Life Timeline', detail: 'Timeline of saved care documents and service records.', status: 'Record-based' },
     { icon: '⌖', title: 'Community Road Hazards', detail: 'Signed-in reports with category/status filters and map links.', status: 'Filtered reports' },
@@ -222,8 +269,9 @@ export default function AIGuardian({ vehicle, uid }: Props) {
         {!messages.length && <p>Try: “When does my insurance expire?” or “Show my last service”.</p>}
         {messages.map((message, i) => <div className={'ai-guardian-message ' + message.role} key={i}><small>{message.role === 'user' ? 'YOU' : 'COPILOT'}</small><p>{message.text}</p></div>)}
       </div>
-      <form className="ai-guardian-ask" onSubmit={ask}><input value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask about your vehicle records…" aria-label="Ask your vehicle copilot" /><button type="submit" disabled={!question.trim() || loading}>Ask</button></form>
-      <small className="ai-guardian-disclaimer">Uses your saved ParkMate records with local guided logic. Not a live diagnostic tool or generative AI; always follow your vehicle manufacturer's maintenance schedule.</small>
+      <label className="ai-guardian-consent"><input type="checkbox" checked={aiConsent} onChange={e => setAiConsent(e.target.checked)} /> I agree to send my question and selected vehicle document/service details to Google AI for an answer. Optional; never shown on public QR.</label>
+      <form className="ai-guardian-ask" onSubmit={ask}><input value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask about your vehicle records…" aria-label="Ask your vehicle copilot" /><button type="submit" disabled={!question.trim() || loading || !aiConsent}>{loading ? "Thinking…" : "Ask AI"}</button></form>
+      <small className="ai-guardian-disclaimer">Generative AI uses a secure Firebase function. It can make mistakes and is not a live diagnostic tool; verify important guidance with your vehicle manufacturer or mechanic.</small>
     </div>}
     {vehicle && <div className="ai-guardian-copilot">
       <div className="ai-guardian-section-heading"><div><p className="eyebrow">GUARDIAN ALERTS</p><h3>What needs attention</h3></div><span>{guardianInsights.length} INSIGHTS</span></div>
@@ -247,8 +295,8 @@ export default function AIGuardian({ vehicle, uid }: Props) {
     {vehicle && <div className="ai-guardian-copilot">
       <div className="ai-guardian-section-heading"><div><p className="eyebrow">DAMAGE PHOTO REVIEW</p><h3>Inspect a vehicle photo</h3></div><span>VISUAL AID ONLY</span></div>
       <label className="ai-guardian-upload">Choose a photo<input type="file" accept="image/*" onChange={chooseDamagePhoto}/></label>
-      {damagePhoto && <div className="ai-guardian-photo-review"><img src={damagePhoto} alt="Selected vehicle damage review" /><div><b>{damageName}</b><p>Check the image in good lighting and compare from multiple angles. This preview does not detect or diagnose damage.</p></div></div>}
-      <p className="ai-guardian-disclaimer">For safety-critical damage, have the vehicle inspected by a qualified technician. No image is uploaded to a third-party AI service.</p>
+      {damagePhoto && <><div className="ai-guardian-photo-review"><img src={damagePhoto} alt="Selected vehicle damage review" /><div><b>{damageName}</b><p>Check the image in good lighting and compare from multiple angles. This preview does not detect or diagnose damage.</p></div></div><button type="button" onClick={analyzeDamagePhoto} disabled={!aiConsent || damageBusy}>{damageBusy ? "Analysing…" : "Analyse visible damage with AI"}</button>{damageAnalysis && <div className="ai-guardian-disclaimer" role="status"><b>AI visual observations</b><p>{damageAnalysis}</p></div>}</>}
+      <p className="ai-guardian-disclaimer">Your photo is sent to Google AI only after consent and when you press Analyse. It is not saved in ParkMate. AI may miss hidden damage; have safety-critical damage inspected by a qualified technician.</p>
     </div>}
     <div className="ai-guardian-grid">{modules.map((item, index) => <article className="ai-guardian-module" key={item.title}><span className="ai-guardian-module-icon">{item.icon}</span><div><small>0{index + 1} · {item.status.toUpperCase()}</small><h3>{item.title}</h3><p>{item.detail}</p></div></article>)}</div>
     <p className="ai-guardian-privacy">🔒 Private vehicle records stay inside the signed-in experience and are not shown on the public QR page.</p>
