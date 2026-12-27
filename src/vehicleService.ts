@@ -252,17 +252,23 @@ export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emai
   const conversationId = report.id
   const conversationRef = doc(db, 'adminConversations', conversationId)
   const firstMessage = `An administrator has sent you a message about ${report.owner.registration}. Please reply here if you need help.`
-  await setDoc(conversationRef, {
-    uid: report.owner.uid,
-    token: report.token,
-    registration: report.owner.registration,
-    reportId: report.id,
-    status: 'open',
-    createdAt: now,
-    updatedAt: now,
-    lastMessage: firstMessage,
-    lastSenderRole: 'admin',
-  }, { merge: true })
+  const existingConversation = await getDoc(conversationRef)
+  if (existingConversation.exists()) {
+    if (existingConversation.data().status !== 'open') throw new Error('This support conversation is already resolved and closed.')
+    await updateDoc(conversationRef, { lastMessage: firstMessage, lastSenderRole: 'admin', updatedAt: now })
+  } else {
+    await setDoc(conversationRef, {
+      uid: report.owner.uid,
+      token: report.token,
+      registration: report.owner.registration,
+      reportId: report.id,
+      status: 'open',
+      createdAt: now,
+      updatedAt: now,
+      lastMessage: firstMessage,
+      lastSenderRole: 'admin',
+    })
+  }
   await addDoc(collection(conversationRef, 'messages'), {
     text: firstMessage,
     senderUid: auth.currentUser?.uid || '',
