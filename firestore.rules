@@ -1,8 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function accountEnabled(uid) {
+      return !exists(/databases/$(database)/documents/accountAccess/$(uid))
+        || get(/databases/$(database)/documents/accountAccess/$(uid)).data.enabled == true;
+    }
+
+    function activeAccount() {
+      return request.auth != null && accountEnabled(request.auth.uid);
+    }
+
     function signedInAs(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return activeAccount() && request.auth.uid == uid;
     }
 
     function isAdmin() {
@@ -12,7 +21,7 @@ service cloud.firestore {
     }
 
     function ownsVehicle(vehicleId, token) {
-      return request.auth != null
+      return activeAccount()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid)/vehicles/$(vehicleId))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)/vehicles/$(vehicleId)).data.qrToken == token;
     }
@@ -36,6 +45,19 @@ service cloud.firestore {
     function hasVehicleSecurityAccess(uid) { return featureEnabled(uid, 'vehicleSecurity', ['pro']); }
     function hasVehicleCareAccess(uid) { return featureEnabled(uid, 'vehicleCare', ['pro']); }
     function hasQrAnalyticsAccess(uid) { return featureEnabled(uid, 'qrAnalytics', ['pro']); }
+
+    match /accountAccess/{uid} {
+      // A disabled user must still be able to read their own access flag so the app can sign them out.
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['uid', 'enabled', 'updatedAt', 'updatedBy'])
+        && request.resource.data.uid == uid
+        && request.resource.data.enabled is bool
+        && request.resource.data.updatedAt is int
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
 
     match /adminUsers/{uid} {
       allow get: if signedInAs(uid);
@@ -169,12 +191,12 @@ service cloud.firestore {
 
       match /chats/{threadId} {
         function chatOwner() {
-          return request.auth != null && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+          return activeAccount() && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
         }
         function chatVisitor() {
-          return request.auth != null && resource.data.visitorUid == request.auth.uid;
+          return activeAccount() && resource.data.visitorUid == request.auth.uid;
         }
-        allow create: if request.auth != null
+        allow create: if activeAccount()
           && request.resource.data.keys().hasOnly(['vehicleId', 'registration', 'visitorUid', 'lastMessage', 'lastSenderRole', 'updatedAt', 'createdAt'])
           && request.resource.data.vehicleId == get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId
           && request.resource.data.registration is string
@@ -200,10 +222,10 @@ service cloud.firestore {
             return get(/databases/$(database)/documents/publicVehicles/$(token)/chats/$(threadId)).data;
           }
           function ownerCanChat() {
-            return request.auth != null && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+            return activeAccount() && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
           }
           function visitorCanChat() {
-            return request.auth != null && parentThread().visitorUid == request.auth.uid;
+            return activeAccount() && parentThread().visitorUid == request.auth.uid;
           }
           // Both the vehicle owner and the visitor belonging to this thread may load its messages.
           allow get, list: if ownerCanChat() || visitorCanChat();
@@ -227,11 +249,11 @@ service cloud.firestore {
           && request.resource.data.keys().hasAll(['eventType', 'createdAt'])
           && request.resource.data.eventType in ['page_view', 'call_click', 'sms_click', 'whatsapp_click']
           && request.resource.data.createdAt is int;
-        allow read: if request.auth != null
+        allow read: if activeAccount()
           && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token)
           && hasQrAnalyticsAccess(request.auth.uid);
         allow update: if false;
-        allow delete: if request.auth != null
+        allow delete: if activeAccount()
           && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
       }
 
@@ -249,15 +271,15 @@ service cloud.firestore {
           && request.resource.data.message.size() > 0
           && request.resource.data.message.size() <= 500
           && request.resource.data.createdAt is int;
-        allow read: if request.auth != null
+        allow read: if activeAccount()
           && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
-        allow update: if request.auth != null
+        allow update: if activeAccount()
           && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token)
           && resource.data.category == 'HIGH_LEVEL_ALERT'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acknowledgedByOwner', 'acknowledgedAt'])
           && request.resource.data.acknowledgedByOwner == true
           && request.resource.data.acknowledgedAt is int;
-        allow delete: if request.auth != null && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
+        allow delete: if activeAccount() && ownsVehicle(get(/databases/$(database)/documents/publicVehicles/$(token)).data.vehicleId, token);
       }
     }
 
@@ -288,7 +310,7 @@ service cloud.firestore {
     }
 
     match /premiumRequests/{requestId} {
-      allow create: if request.auth != null
+      allow create: if activeAccount()
         && request.resource.data.keys().hasOnly(['uid', 'email', 'plan', 'amount', 'utr', 'note', 'status', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email is string
@@ -299,7 +321,7 @@ service cloud.firestore {
         && request.resource.data.utr.size() <= 40
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt is int;
-      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin() || (activeAccount() && resource.data.uid == request.auth.uid);
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt', 'approvedPlan'])
         && request.resource.data.status in ['approved', 'rejected']
@@ -345,7 +367,7 @@ service cloud.firestore {
     }
 
     match /adminConversations/{conversationId} {
-      function ownerOfConversation() { return request.auth != null && resource.data.uid == request.auth.uid; }
+      function ownerOfConversation() { return activeAccount() && resource.data.uid == request.auth.uid; }
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['uid', 'token', 'registration', 'reportId', 'status', 'createdAt', 'updatedAt', 'lastMessageAt', 'lastMessage', 'lastSenderRole', 'emailStatus'])
         && request.resource.data.uid is string
@@ -379,7 +401,7 @@ service cloud.firestore {
         function parentConversation() {
           return get(/databases/$(database)/documents/adminConversations/$(conversationId)).data;
         }
-        allow get, list: if isAdmin() || (request.auth != null && parentConversation().uid == request.auth.uid);
+        allow get, list: if isAdmin() || (activeAccount() && parentConversation().uid == request.auth.uid);
         allow create: if parentConversation().status == 'open'
           && request.resource.data.keys().hasOnly(['text', 'senderUid', 'senderRole', 'createdAt'])
           && request.resource.data.text is string
@@ -388,9 +410,9 @@ service cloud.firestore {
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.createdAt is int
           && ((isAdmin() && request.resource.data.senderRole == 'admin')
-            || (request.auth != null && parentConversation().uid == request.auth.uid && request.resource.data.senderRole == 'user'));
+            || (activeAccount() && parentConversation().uid == request.auth.uid && request.resource.data.senderRole == 'user'));
         allow update: if isAdmin();
-        allow delete: if isAdmin() || (request.auth != null && parentConversation().uid == request.auth.uid);
+        allow delete: if isAdmin() || (activeAccount() && parentConversation().uid == request.auth.uid);
       }
     }
 
@@ -410,14 +432,14 @@ service cloud.firestore {
         && request.resource.data.reportId is string
         && (!('conversationId' in request.resource.data) || request.resource.data.conversationId is string)
         && request.resource.data.createdAt is int;
-      allow get, list: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow get, list: if activeAccount() && resource.data.uid == request.auth.uid;
       allow update: if false;
       // An alert can be removed by its recipient or by an administrator.
-      allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || isAdmin());
+      allow delete: if (activeAccount() && resource.data.uid == request.auth.uid) || isAdmin();
     }
 
     match /appUpdates/{updateId} {
-      allow get, list: if request.auth != null;
+      allow get, list: if activeAccount();
       allow create, update, delete: if isAdmin();
     }
 

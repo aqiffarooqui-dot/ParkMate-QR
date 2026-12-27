@@ -293,11 +293,11 @@ export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emai
   return { owner: report.owner, emailStatus, conversationId }
 }
 
-export async function updateAbuseReportStatus(reportId: string, status: 'reviewed' | 'dismissed') {
+export async function updateAbuseReportStatus(reportId: string, status: 'reviewed' | 'resolved' | 'dismissed') {
   const now = Date.now()
   const batch = writeBatch(db)
   batch.update(doc(db, 'publicAbuseReports', reportId), { status, reviewedAt: now })
-  if (status === 'reviewed') {
+  if (status === 'reviewed' || status === 'resolved') {
     const conversationRef = doc(db, 'adminConversations', reportId)
     const conversation = await getDoc(conversationRef)
     if (conversation.exists() && conversation.data().status === 'open') {

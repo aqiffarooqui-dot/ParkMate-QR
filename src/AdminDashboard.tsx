@@ -42,7 +42,7 @@ export default function AdminDashboard() {
     return subscribeAbuseReports(items => { void resolveAbuseReportOwners(items).then(setReports) }, e => setError(e.message))
   }, [user, isAdmin])
 
-  async function setStatus(report: AbuseReport, status: 'reviewed' | 'dismissed') {
+  async function setStatus(report: AbuseReport, status: 'resolved' | 'dismissed') {
     setBusyId(report.id)
     setError('')
     try {
@@ -55,9 +55,9 @@ export default function AdminDashboard() {
   }
 
   const pendingCount = reports.filter(report => !report.status).length
-  const reviewedCount = reports.filter(report => report.status === 'reviewed').length
+  const reviewedCount = reports.filter(report => report.status === 'reviewed' || report.status === 'resolved').length
   const dismissedCount = reports.filter(report => report.status === 'dismissed').length
-  const visibleReports = reports.filter(report => filter === 'all' || (filter === 'pending' ? !report.status : report.status === filter))
+  const visibleReports = reports.filter(report => filter === 'all' || (filter === 'pending' ? !report.status : filter === 'reviewed' ? report.status === 'reviewed' || report.status === 'resolved' : report.status === filter))
 
   if (!authReady || (user && !adminReady)) return <main className="admin-shell"><div className="admin-state">Checking secure admin access…</div></main>
 
@@ -76,17 +76,13 @@ export default function AdminDashboard() {
       <article><small>DISMISSED</small><strong>{dismissedCount}</strong></article>
     </section>
     <section className="admin-reports">
-      <div className="admin-report-heading"><div><p className="admin-eyebrow">INBOX</p><h2>Submitted reports</h2></div><select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}><option value="all">All reports</option><option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="dismissed">Dismissed</option></select></div>
+      <div className="admin-report-heading"><div><p className="admin-eyebrow">INBOX</p><h2>Submitted reports</h2></div><select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}><option value="all">All reports</option><option value="pending">Pending</option><option value="reviewed">Resolved / reviewed</option><option value="dismissed">Dismissed</option></select></div>
       {visibleReports.length === 0 ? <div className="admin-empty"><span>✓</span><h3>No reports here</h3><p>{filter === 'all' ? 'New abuse reports will appear here when visitors submit them.' : 'There are no reports in this status.'}</p></div> : visibleReports.map(report => <article className="admin-report-card" key={report.id}>
         <div className="admin-report-top"><span className={`admin-status ${report.status ?? 'pending'}`}>{report.status ?? 'pending'}</span><time>{new Date(report.createdAt).toLocaleString()}</time></div>
         <h3>{report.reason}</h3>
         <p className="admin-report-details">{report.details || 'No additional details provided.'}</p>
         <div className="admin-report-meta"><span>QR token: <code>{report.token}</code></span><span>Reporter: <b>{report.reporterName?.trim() || (report.reporterUid ? 'Name not provided' : 'Anonymous visitor')}</b></span>{report.reporterEmail && <span>Email: <b>{report.reporterEmail}</b></span>}{report.reporterUid && <span>UID: <code>{report.reporterUid}</code></span>}<a href={`/v/${report.token}`} target="_blank" rel="noreferrer">Open QR page ↗</a></div>{report.owner && <div className="admin-report-meta"><span>Owner: <b>{report.owner.displayName}</b></span><span>Email: <b>{report.owner.email}</b></span><span>UID: <code>{report.owner.uid}</code></span><span>Vehicle: <b>{report.owner.registration}</b>{report.owner.makeModel ? ' · ' + report.owner.makeModel : ''}</span><span>QR name: <b>{report.owner.vehicleDisplayName || report.owner.makeModel || report.owner.registration}</b></span></div>}{report.ownerLookupError && <p className="admin-error">Owner lookup: {report.ownerLookupError}</p>}
-        {!report.status && <div className="admin-report-actions">
-          <button disabled={!report.owner || busyId === 'alert-' + report.id} title={report.owner ? 'Send an administrator alert to this QR owner.' : (report.ownerLookupError || 'Owner details are still being resolved.')} onClick={() => { setBusyId('alert-' + report.id); setError(''); sendQROwnerAdminAlert(report).then(result => setError(result.emailStatus === 'sent' ? 'In-app alert and email sent to QR owner.' : result.emailStatus === 'pending' ? 'Owner alert queued. App push and email will be processed by the free notification worker.' : result.emailStatus === 'not_configured' ? 'In-app alert queued. Email provider is not configured yet.' : result.emailStatus === 'no_owner_email' ? 'In-app alert queued. Owner account has no email address.' : 'In-app alert queued, but email delivery failed.')).catch(e => setError(e instanceof Error ? e.message : 'Could not send owner alert.')).finally(() => setBusyId('')) }}>{busyId === 'alert-' + report.id ? 'Sending…' : 'Send alert to owner'}</button>
-          <button disabled={busyId === report.id} onClick={() => setStatus(report, 'reviewed')}>{busyId === report.id ? 'Saving…' : 'Mark resolved'}</button>
-          <button className="admin-dismiss" disabled={busyId === report.id} onClick={() => setStatus(report, 'dismissed')}>Dismiss</button>
-        </div>}
+        <div className="admin-report-actions">{!report.status && <button disabled={!report.owner || busyId === 'alert-' + report.id} title={report.owner ? 'Send an administrator alert to this QR owner.' : (report.ownerLookupError || 'Owner details are still being resolved.')} onClick={() => { setBusyId('alert-' + report.id); setError(''); sendQROwnerAdminAlert(report).then(result => setError(result.emailStatus === 'sent' ? 'In-app alert and email sent to QR owner.' : result.emailStatus === 'pending' ? 'Owner alert queued. App push and email will be processed by the free notification worker.' : result.emailStatus === 'not_configured' ? 'In-app alert queued. Email provider is not configured yet.' : result.emailStatus === 'no_owner_email' ? 'In-app alert queued. Owner account has no email address.' : 'In-app alert queued, but email delivery failed.')).catch(e => setError(e instanceof Error ? e.message : 'Could not send owner alert.')).finally(() => setBusyId('')) }}>{busyId === 'alert-' + report.id ? 'Sending…' : 'Send alert to owner'}</button>}{report.status !== 'resolved' && report.status !== 'reviewed' && <button disabled={busyId === report.id} onClick={() => setStatus(report, 'resolved')}>Mark as resolved</button>}{report.status !== 'dismissed' && report.status !== 'resolved' && report.status !== 'reviewed' && <button className="admin-dismiss" disabled={busyId === report.id} onClick={() => setStatus(report, 'dismissed')}>Dismiss</button>}{report.status === 'dismissed' && <span className="admin-reviewed-note">Dismissed · can still be resolved.</span>}</div>
         <div className="admin-report-actions">{report.status && <span className="admin-reviewed-note">Updated {report.reviewedAt ? new Date(report.reviewedAt).toLocaleString() : ''}</span>}<button className="admin-dismiss" disabled={busyId === 'delete-' + report.id} onClick={() => { if (window.confirm('Delete this report permanently?')) { setBusyId('delete-' + report.id); setError(''); deleteAbuseReport(report.id).then(() => setReports(old => old.filter(item => item.id !== report.id))).catch(e => setError(e instanceof Error ? e.message : 'Could not delete report.')).finally(() => setBusyId('')) } }}>{busyId === 'delete-' + report.id ? 'Deleting…' : 'Delete report'}</button></div>
       </article>)}
     </section>

@@ -3,7 +3,7 @@ import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndP
 import { QRCodeCanvas } from 'qrcode.react'
 import './sticker.css'
 import { auth, db } from './firebase'
-import { doc, getDoc } from 'firebase/firestore'
+import { doc, getDoc, onSnapshot } from 'firebase/firestore'
 import { syncUserProfile, subscribeMyPremium, subscribeFeatureFlags, type FeatureFlags, type Subscription } from './premiumService'
 import { getPlanVehicleLimit, hasPremiumFeature, subscribeUserFeatureOverrides, type UserFeatureOverrides } from './premiumAccess'
 import VehicleCare from './VehicleCare'
@@ -23,6 +23,8 @@ const empty: VehicleInput = { registration: '', type: 'Car', makeModel: '', colo
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authReady, setAuthReady] = useState(false)
+  const [accountAccessChecked, setAccountAccessChecked] = useState(false)
+  const [accountAccessEnabled, setAccountAccessEnabled] = useState(true)
   const [isAdmin, setIsAdmin] = useState(false)
   const [subscription, setSubscription] = useState<Subscription | null>(null)
   const [featureFlags, setFeatureFlags] = useState<FeatureFlags | null>(null)
@@ -60,8 +62,23 @@ export default function App() {
     return () => { window.cancelAnimationFrame(frame); window.cancelAnimationFrame(secondFrame) }
   }, [showVehicleForm])
 
-  useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true) }), [])
-  useEffect(() => { if (user) syncUserProfile(user.uid, user.email || '', user.displayName || '').catch(e => setError(e instanceof Error ? e.message : 'Could not sync account profile.')) }, [user])
+  useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true); if (!next) { setAccountAccessChecked(true); setAccountAccessEnabled(true) } else setAccountAccessChecked(false) }), [])
+  useEffect(() => {
+    if (!user) { setAccountAccessChecked(true); setAccountAccessEnabled(true); return }
+    setAccountAccessChecked(false)
+    return onSnapshot(doc(db, 'accountAccess', user.uid), snapshot => {
+      const enabled = !snapshot.exists() || snapshot.data().enabled !== false
+      setAccountAccessEnabled(enabled)
+      setAccountAccessChecked(true)
+      if (!enabled) { setError('Your ParkMate account access has been disabled by an administrator.'); void signOut(auth) }
+    }, e => {
+      setAccountAccessEnabled(false)
+      setAccountAccessChecked(true)
+      setError(e instanceof Error ? e.message : 'Could not verify account access. Please try again.')
+      void signOut(auth)
+    })
+  }, [user])
+  useEffect(() => { if (user && accountAccessChecked && accountAccessEnabled) syncUserProfile(user.uid, user.email || '', user.displayName || '').catch(e => setError(e instanceof Error ? e.message : 'Could not sync account profile.')) }, [user, accountAccessChecked, accountAccessEnabled])
   useEffect(() => { if (!user) { setSubscription(null); setFeatureOverrides({}); return } return subscribeMyPremium(user.uid, setSubscription, e => setError(e.message)) }, [user])
   useEffect(() => subscribeFeatureFlags(setFeatureFlags, e => setError(e.message)), [])
   useEffect(() => { if (!user) { setFeatureOverrides({}); return } return subscribeUserFeatureOverrides(user.uid, setFeatureOverrides, e => setError(e.message)) }, [user])
@@ -349,7 +366,9 @@ export default function App() {
     catch (e) { setError(e instanceof Error ? e.message : 'Could not delete vehicle') }
   }
 
-  if (!authReady) return <main className="center"><div className="loader">Loading ParkMate QR…</div></main>
+  if (!authReady || (user && !accountAccessChecked)) return <main className="center"><div className="loader">Checking ParkMate account access…</div></main>
+
+  if (user && !accountAccessEnabled) return <main className="center"><div className="loader">Account access is disabled. Signing out…</div></main>
 
   if (!user) return <main className="auth-shell">
     <section className="auth-card">
