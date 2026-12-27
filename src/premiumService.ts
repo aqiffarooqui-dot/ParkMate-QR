@@ -96,3 +96,9 @@ export function subscribeFeatureFlags(callback: (flags: FeatureFlags) => void, o
 export async function saveFeatureFlags(flags: FeatureFlags) {
   await setDoc(doc(db, 'appConfig', 'featureFlags'), { flags, updatedAt: Date.now() }, { merge: true })
 }
+
+
+export type UserAccountAccess = { uid: string; enabled: boolean; updatedAt: number; updatedBy: string }
+export async function setUserAccountAccess(uid: string, enabled: boolean, adminUid: string) {
+  await setDoc(doc(db, 'accountAccess', uid), { uid, enabled, updatedAt: Date.now(), updatedBy: adminUid }, { merge: true })
+}
