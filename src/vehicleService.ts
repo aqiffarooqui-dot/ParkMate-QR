@@ -1,5 +1,5 @@
 import { addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
-import { db } from './firebase'
+import { auth, db } from './firebase'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const vehicleCollection = (uid: string) => collection(db, 'users', uid, 'vehicles')
@@ -12,6 +12,8 @@ export type AbuseReport = {
   reason: string
   details: string
   reporterName?: string
+  reporterUid?: string
+  reporterEmail?: string
   createdAt: number
   status?: 'reviewed' | 'resolved' | 'dismissed'
   reviewedAt?: number
@@ -135,11 +137,15 @@ export function subscribeReports(token: string, callback: (reports: ParkingRepor
 }
 
 export async function submitAbuseReport(token: string, reason: string, details: string, reporterName = '') {
+  const reporter = auth.currentUser
+  const resolvedName = reporterName.trim() || reporter?.displayName?.trim() || ''
   await addDoc(collection(db, 'publicAbuseReports'), {
     token,
     reason,
     details: details.trim(),
-    ...(reporterName.trim() ? { reporterName: reporterName.trim().slice(0, 60) } : {}),
+    ...(resolvedName ? { reporterName: resolvedName.slice(0, 60) } : {}),
+    ...(reporter ? { reporterUid: reporter.uid } : {}),
+    ...(reporter?.email ? { reporterEmail: reporter.email } : {}),
     createdAt: Date.now(),
   })
 }
