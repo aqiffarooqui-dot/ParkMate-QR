@@ -3024,15 +3024,22 @@ class MainActivity : ComponentActivity() {
         var sending by remember { mutableStateOf(false) }
         var deleteTarget by remember { mutableStateOf<Map<String, Any?>?>(null) }
         var clearAllChats by remember { mutableStateOf(false) }
+        var isAdminUser by remember { mutableStateOf(false) }
 
         DisposableEffect(uid) {
-            if (uid.isNullOrBlank()) onDispose { } else {
+            if (uid.isNullOrBlank()) {
+                isAdminUser = false
+                onDispose { }
+            } else {
+                val adminListener = db.collection("adminUsers").document(uid).addSnapshotListener { snap, _ ->
+                    isAdminUser = snap?.getBoolean("active") == true
+                }
                 val listener = db.collection("users").document(uid).collection("vehicles")
                     .addSnapshotListener { snapshot, error ->
                         if (error != null) status = error.localizedMessage ?: "Could not load vehicles."
                         else vehicles = snapshot?.documents.orEmpty()
                     }
-                onDispose { listener.remove() }
+                onDispose { listener.remove(); adminListener.remove() }
             }
         }
         val chatVehicles = vehicles.mapNotNull { vehicle ->
@@ -3069,25 +3076,59 @@ class MainActivity : ComponentActivity() {
                         }
                     listeners.add(listener)
                 }
-                if (chatVehicles.isEmpty()) {
+                if (chatVehicles.isEmpty() && !isAdminUser) {
                     conversations = emptyList()
                     status = "No active QR code found. Enable a vehicle QR in QR Studio to receive chats."
                 }
                 onDispose { listeners.forEach { it.remove() } }
             }
         }
-        DisposableEffect(selected?.get("token"), selected?.get("id")) {
+        DisposableEffect(uid, isAdminUser) {
+            if (uid.isNullOrBlank()) onDispose { }
+            else {
+                val query = if (isAdminUser) db.collection("adminConversations")
+                    else db.collection("adminConversations").whereEqualTo("uid", uid)
+                val listener = query.addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        status = "Admin chat sync failed: ${error.localizedMessage ?: "Firestore access denied"}"
+                    } else {
+                        val next = snapshot?.documents.orEmpty().map { d ->
+                            mapOf<String, Any?>(
+                                "id" to d.id, "token" to d.getString("token").orEmpty(),
+                                "registration" to (d.getString("registration") ?: "ParkMate support"),
+                                "lastMessage" to d.getString("lastMessage"),
+                                "updatedAt" to (d.getLong("updatedAt") ?: 0L),
+                                "status" to (d.getString("status") ?: "open"),
+                                "uid" to d.getString("uid"), "kind" to "admin"
+                            )
+                        }
+                        conversations = (conversations.filterNot { it["kind"] == "admin" } + next)
+                            .sortedByDescending { it["updatedAt"] as? Long ?: 0L }
+                        if (selected == null && next.isNotEmpty()) selected = next.first()
+                    }
+                }
+                onDispose { listener.remove() }
+            }
+        }
+        DisposableEffect(selected?.get("token"), selected?.get("id"), selected?.get("kind")) {
             val token = selected?.get("token") as? String
             val threadId = selected?.get("id") as? String
-            if (token.isNullOrBlank() || threadId.isNullOrBlank()) { messages = emptyList(); onDispose { } }
+            if (threadId.isNullOrBlank()) { messages = emptyList(); onDispose { } }
             else {
-                val listener = db.collection("publicVehicles").document(token).collection("chats").document(threadId).collection("messages")
-                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.ASCENDING)
-                    .addSnapshotListener { snapshot, error ->
-                        if (error != null) status = "Message sync failed (${error.code}): ${error.localizedMessage ?: "Could not load messages."}"
-                        else messages = snapshot?.documents.orEmpty()
-                    }
-                onDispose { listener.remove() }
+                val messageCollection = if (selected?.get("kind") == "admin")
+                    db.collection("adminConversations").document(threadId).collection("messages")
+                else if (!token.isNullOrBlank())
+                    db.collection("publicVehicles").document(token).collection("chats").document(threadId).collection("messages")
+                else null
+                if (messageCollection == null) { messages = emptyList(); onDispose { } }
+                else {
+                    val listener = messageCollection.orderBy("createdAt", com.google.firebase.firestore.Query.Direction.ASCENDING)
+                        .addSnapshotListener { snapshot, error ->
+                            if (error != null) status = "Message sync failed (${error.code}): ${error.localizedMessage ?: "Could not load messages."}"
+                            else messages = snapshot?.documents.orEmpty()
+                        }
+                    onDispose { listener.remove() }
+                }
             }
         }
         if (deleteTarget != null) AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("Delete conversation?") }, text = { Text("All messages in this conversation will be deleted.") }, confirmButton = { TextButton(onClick = {
@@ -3135,10 +3176,14 @@ class MainActivity : ComponentActivity() {
                         Text("Conversation · ${selected?.get("registration") ?: "Vehicle"}", color = Color.White, fontWeight = FontWeight.Bold)
                         Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             messages.forEach { message ->
-                                val ownerMessage = message.getString("senderRole") == "owner"
+                                val senderRole = message.getString("senderRole")
+                                val isAdminConversation = selected?.get("kind") == "admin"
+                                val ownerMessage = if (isAdminConversation) {
+                                    if (isAdminUser) senderRole == "admin" else senderRole == "user"
+                                } else senderRole == "owner"
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (ownerMessage) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f), horizontalAlignment = if (ownerMessage) Alignment.End else Alignment.Start) {
-                                        Text(if (ownerMessage) "You" else "Visitor", color = Muted, fontSize = 10.sp)
+                                        Text(if (ownerMessage) "You" else if (isAdminConversation) "ParkMate Admin" else "Visitor", color = Muted, fontSize = 10.sp)
                                         Text(message.getString("text") ?: "", color = Color.White, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (ownerMessage) Color(0xFF254239) else PanelSoft).padding(11.dp))
                                     }
                                     IconButton(onClick = { message.reference.delete().addOnFailureListener { status = it.localizedMessage ?: "Could not delete message." } }, modifier = Modifier.size(34.dp)) {
@@ -3147,34 +3192,41 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        OutlinedTextField(value = draft, onValueChange = { draft = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Write a reply") }, colors = fieldColors())
-                        Button(onClick = {
-                            val thread = selected ?: return@Button
-                            val token = thread["token"] as? String ?: return@Button
-                            val threadId = thread["id"] as? String ?: return@Button
-                            val text = draft.trim()
-                            val sender = auth.currentUser?.uid ?: return@Button
-                            if (text.isBlank() || sending) return@Button
-                            sending = true
-                            val threadRef = db.collection("publicVehicles").document(token).collection("chats").document(threadId)
-                            threadRef.collection("messages").add(mapOf("text" to text, "senderUid" to sender, "senderRole" to "owner", "createdAt" to System.currentTimeMillis()))
-                                .addOnSuccessListener {
-                                    draft = ""
-                                    threadRef.update(mapOf("lastMessage" to text, "lastSenderRole" to "owner", "updatedAt" to System.currentTimeMillis()))
-                                        .addOnSuccessListener {
-                                            status = "Reply sent."
-                                            sending = false
-                                        }
-                                        .addOnFailureListener { error ->
-                                            status = "Message saved, but chat preview update failed: ${error.localizedMessage ?: "Unknown Firestore error"}"
-                                            sending = false
-                                        }
-                                }
-                                .addOnFailureListener { error ->
-                                    status = "Reply failed: ${error.localizedMessage ?: "Unknown Firestore error"}"
-                                    sending = false
-                                }
-                        }, enabled = draft.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) { Text(if (sending) "Sending…" else "Send reply", fontWeight = FontWeight.Bold) }
+                        val selectedIsAdmin = selected?.get("kind") == "admin"
+                        val selectedClosed = selectedIsAdmin && selected?.get("status") != "open"
+                        if (selectedClosed) {
+                            Text("This support conversation is resolved and closed. New messages are disabled.", color = Mint, fontSize = 12.sp)
+                        } else {
+                            OutlinedTextField(value = draft, onValueChange = { draft = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Write a reply") }, colors = fieldColors())
+                            Button(onClick = {
+                                val thread = selected ?: return@Button
+                                val threadId = thread["id"] as? String ?: return@Button
+                                val text = draft.trim()
+                                val sender = auth.currentUser?.uid ?: return@Button
+                                if (text.isBlank() || sending) return@Button
+                                sending = true
+                                val now = System.currentTimeMillis()
+                                val adminConversation = thread["kind"] == "admin"
+                                val threadRef = if (adminConversation) db.collection("adminConversations").document(threadId)
+                                    else db.collection("publicVehicles").document(thread["token"] as? String ?: return@Button).collection("chats").document(threadId)
+                                threadRef.get().addOnSuccessListener { fresh ->
+                                    if (adminConversation && fresh.getString("status") != "open") {
+                                        status = "This conversation has been resolved. Replies are closed."
+                                        sending = false
+                                    } else {
+                                        val role = if (adminConversation) { if (isAdminUser) "admin" else "user" } else "owner"
+                                        threadRef.collection("messages").add(mapOf("text" to text, "senderUid" to sender, "senderRole" to role, "createdAt" to now))
+                                            .addOnSuccessListener {
+                                                draft = ""
+                                                threadRef.update(mapOf("lastMessage" to text, "lastSenderRole" to role, "updatedAt" to now))
+                                                    .addOnSuccessListener { status = "Message sent."; sending = false }
+                                                    .addOnFailureListener { error -> status = "Message saved, but preview update failed: ${error.localizedMessage ?: "Unknown Firestore error"}"; sending = false }
+                                            }
+                                            .addOnFailureListener { error -> status = "Message failed: ${error.localizedMessage ?: "Unknown Firestore error"}"; sending = false }
+                                    }
+                                }.addOnFailureListener { error -> status = error.localizedMessage ?: "Could not check conversation status."; sending = false }
+                            }, enabled = draft.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) { Text(if (sending) "Sending…" else if (isAdminUser && selectedIsAdmin) "Send admin reply" else "Send reply", fontWeight = FontWeight.Bold) }
+                        }
                     }
                 }
             }
