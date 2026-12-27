@@ -32,7 +32,8 @@ private data class ParkMateInboxItem(
     val registration: String,
     val createdAt: Long,
     val type: String,
-    val destination: Int
+    val destination: Int,
+    val conversationId: String? = null
 )
 
 @Composable
@@ -42,7 +43,7 @@ fun NativeNotificationCenterScreen(
     accent: Color,
     muted: Color,
     onOpenAlerts: () -> Unit,
-    onOpenChat: () -> Unit
+    onOpenChat: (String?) -> Unit
 ) {
     val user = remember { FirebaseAuth.getInstance().currentUser }
     val db = remember { FirebaseFirestore.getInstance() }
@@ -171,7 +172,8 @@ fun NativeNotificationCenterScreen(
                             registration = conversation.getString("registration") ?: "ParkMate Support",
                             createdAt = conversation.getLong("updatedAt") ?: conversation.getLong("createdAt") ?: 0L,
                             type = "Admin",
-                            destination = 5
+                            destination = 5,
+                            conversationId = conversation.id
                         )
                     }
                     publish()
@@ -258,7 +260,7 @@ fun NativeNotificationCenterScreen(
                             val updated = readIds + item.id
                             readIds = updated
                             prefs.edit().putStringSet("read_ids", updated).apply()
-                            if (item.destination == 5) onOpenChat() else onOpenAlerts()
+                            if (item.destination == 5) onOpenChat(item.conversationId) else onOpenAlerts()
                         },
                         colors = CardDefaults.cardColors(containerColor = panel),
                         shape = RoundedCornerShape(20.dp),
