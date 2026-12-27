@@ -59,7 +59,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
@@ -2715,7 +2714,7 @@ class MainActivity : ComponentActivity() {
                                         Text(selectedVehicle?.second ?: if (vehicles.isEmpty()) "Add your first vehicle" else "Choose a vehicle", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                                         Text(if (vehicles.isEmpty()) "Garage is empty" else "Tap to switch vehicle", color = Muted, fontSize = 10.sp)
                                     }
-                                    Icon(Icons.Default.ExpandMore, contentDescription = "Choose vehicle", tint = Mint)
+                                    Text("⌄", color = Mint, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             DropdownMenu(expanded = dashboardVehicleMenu, onDismissRequest = { dashboardVehicleMenu = false }) {
