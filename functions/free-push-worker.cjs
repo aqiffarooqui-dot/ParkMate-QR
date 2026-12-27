@@ -286,7 +286,7 @@ async function migrateLegacyAdminAlerts() {
     const conversationRef = db.collection('adminConversations').doc(conversationId);
     const existing = await conversationRef.get();
     let reportStatus = 'open';
-    if (!existing.exists && asString(alert.reportId)) {
+    if (asString(alert.reportId)) {
       const report = await db.collection('publicAbuseReports').doc(asString(alert.reportId)).get();
       if (report.exists && ['reviewed', 'resolved', 'dismissed'].includes(asString(report.get('status')))) reportStatus = 'resolved';
     }
@@ -297,7 +297,7 @@ async function migrateLegacyAdminAlerts() {
       token: asString(alert.token),
       registration: asString(alert.registration, 'Your vehicle'),
       reportId: asString(alert.reportId, alertDoc.id),
-      status: existing.exists ? asString(existing.get('status'), reportStatus) : reportStatus,
+      status: reportStatus === 'resolved' ? 'resolved' : (existing.exists ? asString(existing.get('status'), reportStatus) : reportStatus),
       createdAt: existing.exists ? (existing.get('createdAt') || createdAt) : createdAt,
       updatedAt: useLegacyMessageAsPreview ? createdAt : (existing.get('updatedAt') || createdAt),
       lastMessageAt: Math.max(existingMessageAt, createdAt),
