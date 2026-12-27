@@ -281,27 +281,32 @@ async function migrateLegacyAdminAlerts() {
   for (const alertDoc of snapshot.docs) {
     const alert = alertDoc.data();
     if (asString(alert.conversationId) || !asString(alert.uid) || !asString(alert.body)) continue;
-    const conversationId = `legacy_${alertDoc.id}`;
+    const conversationId = asString(alert.reportId) || `legacy_${alertDoc.id}`;
     const createdAt = typeof alert.createdAt === 'number' ? alert.createdAt : Date.now();
-    let status = 'open';
-    if (asString(alert.reportId)) {
-      const report = await db.collection('publicAbuseReports').doc(asString(alert.reportId)).get();
-      if (report.exists && ['reviewed', 'resolved', 'dismissed'].includes(asString(report.get('status')))) status = 'resolved';
-    }
     const conversationRef = db.collection('adminConversations').doc(conversationId);
+    const existing = await conversationRef.get();
+    let reportStatus = 'open';
+    if (!existing.exists && asString(alert.reportId)) {
+      const report = await db.collection('publicAbuseReports').doc(asString(alert.reportId)).get();
+      if (report.exists && ['reviewed', 'resolved', 'dismissed'].includes(asString(report.get('status')))) reportStatus = 'resolved';
+    }
+    const existingMessageAt = existing.exists && typeof existing.get('lastMessageAt') === 'number' ? existing.get('lastMessageAt') : 0;
+    const useLegacyMessageAsPreview = !existing.exists || createdAt >= existingMessageAt;
     await conversationRef.set({
       uid: asString(alert.uid),
       token: asString(alert.token),
       registration: asString(alert.registration, 'Your vehicle'),
       reportId: asString(alert.reportId, alertDoc.id),
-      status,
-      createdAt,
-      updatedAt: createdAt,
-      lastMessageAt: createdAt,
-      lastMessage: asString(alert.body).slice(0, 1000),
-      lastSenderRole: 'admin',
-      emailStatus: asString(alert.emailStatus, 'no_owner_email'),
-      ...(status === 'resolved' ? { closedAt: createdAt } : {}),
+      status: existing.exists ? asString(existing.get('status'), reportStatus) : reportStatus,
+      createdAt: existing.exists ? (existing.get('createdAt') || createdAt) : createdAt,
+      updatedAt: useLegacyMessageAsPreview ? createdAt : (existing.get('updatedAt') || createdAt),
+      lastMessageAt: Math.max(existingMessageAt, createdAt),
+      ...(useLegacyMessageAsPreview ? {
+        lastMessage: asString(alert.body).slice(0, 1000),
+        lastSenderRole: 'admin',
+      } : {}),
+      emailStatus: existing.exists ? asString(existing.get('emailStatus'), asString(alert.emailStatus, 'no_owner_email')) : asString(alert.emailStatus, 'no_owner_email'),
+      ...(reportStatus === 'resolved' && !existing.exists ? { closedAt: createdAt } : {}),
     }, { merge: true });
     await conversationRef.collection('messages').doc(`legacy_${alertDoc.id}`).set({
       text: asString(alert.body).slice(0, 1000),
