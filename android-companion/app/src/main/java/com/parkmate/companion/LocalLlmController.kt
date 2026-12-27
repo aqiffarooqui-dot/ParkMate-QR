@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -181,10 +182,11 @@ class LocalLlmController(context: Context) {
                         candidate.initialize()
                         loadedEngine = candidate
                     }
-                    loadedConversation = loadedEngine.createConversation(
+                    val readyEngine = loadedEngine ?: throw IllegalStateException("No local inference backend is available.")
+                    loadedConversation = readyEngine.createConversation(
                         ConversationConfig(systemInstruction = Contents.of(systemPrompt))
                     )
-                    engine = loadedEngine
+                    engine = readyEngine
                     conversation = loadedConversation
                     _state.value = _state.value.copy(loading = false, ready = true, status = "Offline AI ready · running on this device")
                 } catch (error: Exception) {
