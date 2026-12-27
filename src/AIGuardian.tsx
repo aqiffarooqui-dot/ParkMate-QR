@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ChangeEvent } from 'react'
 import type { Vehicle } from './types'
 import { watchCareDocs, watchServiceEntries, type CareDoc, type ServiceEntry } from './vehicleCareService'
 
@@ -33,6 +33,9 @@ export default function AIGuardian({ vehicle, uid }: Props) {
   const [question, setQuestion] = useState('')
   const [messages, setMessages] = useState<{ role: 'user' | 'assistant'; text: string }[]>([])
   const [loading, setLoading] = useState(false)
+  const [damagePhoto, setDamagePhoto] = useState<string>('')
+  const [damageName, setDamageName] = useState('')
+  const [voiceNote, setVoiceNote] = useState('')
 
   useEffect(() => {
     setDocs([]); setServices([])
@@ -46,6 +49,33 @@ export default function AIGuardian({ vehicle, uid }: Props) {
     const days = Math.ceil((new Date(doc.expiryDate + 'T23:59:59').getTime() - Date.now()) / 86400000)
     return { type: doc.type, days }
   }), [docs])
+
+  useEffect(() => () => { if (damagePhoto) URL.revokeObjectURL(damagePhoto) }, [damagePhoto])
+
+  function chooseDamagePhoto(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) return
+    if (file.size > 10 * 1024 * 1024) { setVoiceNote('Please choose an image smaller than 10 MB.'); return }
+    setDamagePhoto(old => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(file) })
+    setDamageName(file.name)
+    setVoiceNote('Photo loaded for your visual review. No AI damage diagnosis is performed.')
+  }
+
+  function startVoice() {
+    type SpeechResult = { 0: { transcript: string } }
+    type SpeechEvent = { results: ArrayLike<SpeechResult> }
+    type SpeechRecognizer = { lang: string; onresult: ((event: SpeechEvent) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void }
+    type SpeechWindow = Window & { SpeechRecognition?: new () => SpeechRecognizer; webkitSpeechRecognition?: new () => SpeechRecognizer }
+    const Speech = (window as SpeechWindow).SpeechRecognition || (window as SpeechWindow).webkitSpeechRecognition
+    if (!Speech) { setVoiceNote('Voice input is not supported by this browser. You can type your question instead.'); return }
+    const recognition = new Speech()
+    recognition.lang = 'hi-IN'
+    recognition.onresult = event => { const spoken = event.results[0]?.[0]?.transcript || ''; setQuestion(spoken); setVoiceNote('Voice input captured. Press Ask to submit it.') }
+    recognition.onerror = () => setVoiceNote('Voice input could not start. Please type your question.')
+    recognition.onend = () => {}
+    try { recognition.start(); setVoiceNote('Listening… Hindi voice input enabled.') } catch { setVoiceNote('Microphone could not start. Check browser permission.') }
+  }
 
   function ask(e: FormEvent) {
     e.preventDefault()
@@ -82,6 +112,23 @@ export default function AIGuardian({ vehicle, uid }: Props) {
       </div>
       <form className="ai-guardian-ask" onSubmit={ask}><input value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask about your vehicle records…" aria-label="Ask your vehicle copilot" /><button type="submit" disabled={!question.trim() || loading}>Ask</button></form>
       <small className="ai-guardian-disclaimer">Uses your saved ParkMate records with local guided logic. Not a live diagnostic tool or generative AI; always follow your vehicle manufacturer's maintenance schedule.</small>
+    </div>}
+    {vehicle && <div className="ai-guardian-copilot">
+      <div className="ai-guardian-section-heading"><div><p className="eyebrow">MAINTENANCE INSIGHTS</p><h3>Service outlook</h3></div><span>BASED ON SAVED DATA</span></div>
+      {services.length ? <div className="ai-guardian-records">{services.slice(0,3).map(s => <span key={s.id}>{s.nextDate ? 'Next date: '+s.nextDate : 'No next date'}{s.nextOdometer ? ' · '+s.nextOdometer.toLocaleString()+' km' : ''}</span>)}</div> : <p className="ai-guardian-disclaimer">Add service entries and next-service targets in Vehicle Care to build a maintenance outlook. ParkMate will not invent manufacturer-specific service intervals.</p>}
+      <div className="ai-guardian-section-heading"><div><p className="eyebrow">VEHICLE LIFE TIMELINE</p><h3>Your saved milestones</h3></div><span>{docs.length+services.length} EVENTS</span></div>
+      <div className="ai-guardian-timeline">{[...docs.map(d=>({key:d.id,date:d.createdAt||0,title:d.type+' document added',detail:'Expiry '+d.expiryDate})),...services.map(s=>({key:s.id,date:s.createdAt||new Date(s.date).getTime(),title:'Service recorded',detail:s.date+' · '+s.odometer.toLocaleString()+' km · '+s.details}))].sort((a,b)=>b.date-a.date).map(item=><article key={item.key}><b>{item.title}</b><small>{item.detail}</small></article>)}</div>
+    </div>}
+    {vehicle && <div className="ai-guardian-copilot">
+      <div className="ai-guardian-section-heading"><div><p className="eyebrow">VOICE ASSISTANT</p><h3>Speak to your copilot</h3></div><button type="button" onClick={startVoice}>🎙 Speak Hindi</button></div>
+      <p className="ai-guardian-disclaimer">Uses your browser's speech recognition where supported. Audio is not stored by ParkMate; browser/provider behavior may vary.</p>
+      {voiceNote && <small>{voiceNote}</small>}
+    </div>}
+    {vehicle && <div className="ai-guardian-copilot">
+      <div className="ai-guardian-section-heading"><div><p className="eyebrow">DAMAGE PHOTO REVIEW</p><h3>Inspect a vehicle photo</h3></div><span>VISUAL AID ONLY</span></div>
+      <label className="ai-guardian-upload">Choose a photo<input type="file" accept="image/*" onChange={chooseDamagePhoto}/></label>
+      {damagePhoto && <div className="ai-guardian-photo-review"><img src={damagePhoto} alt="Selected vehicle damage review" /><div><b>{damageName}</b><p>Check the image in good lighting and compare from multiple angles. This preview does not detect or diagnose damage.</p></div></div>}
+      <p className="ai-guardian-disclaimer">For safety-critical damage, have the vehicle inspected by a qualified technician. No image is uploaded to a third-party AI service.</p>
     </div>}
     <div className="ai-guardian-grid">{modules.map((item, index) => <article className="ai-guardian-module" key={item.title}><span className="ai-guardian-module-icon">{item.icon}</span><div><small>0{index + 1} · {item.status.toUpperCase()}</small><h3>{item.title}</h3><p>{item.detail}</p></div></article>)}</div>
     <p className="ai-guardian-privacy">🔒 Private vehicle records stay inside the signed-in experience and are not shown on the public QR page.</p>
