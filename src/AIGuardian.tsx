@@ -103,6 +103,32 @@ export default function AIGuardian({ vehicle, uid }: Props) {
     return { kmPerDay, kmRemaining, estimatedDays, dueDate, baselineCount: ordered.length }
   }, [services])
 
+  const guardianInsights = useMemo(() => {
+    const today = new Date()
+    const daysLeft = (value: string) => Math.ceil((new Date(value + 'T23:59:59').getTime() - today.getTime()) / 86400000)
+    const insights: { level: 'urgent' | 'warning' | 'info'; title: string; detail: string }[] = []
+    for (const doc of docs) {
+      const days = daysLeft(doc.expiryDate)
+      if (days < 0) insights.push({ level: 'urgent', title: doc.type + ' appears expired', detail: 'Saved expiry date was ' + doc.expiryDate + '. Renew or verify the document.' })
+      else if (days <= 30) insights.push({ level: 'warning', title: doc.type + ' expires soon', detail: days === 0 ? 'Saved expiry date is today.' : 'About ' + days + ' day(s) remain.' })
+    }
+    const ordered = [...services].filter(s => Number.isFinite(s.odometer) && s.odometer >= 0).sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    for (let i = 1; i < ordered.length; i++) {
+      if (ordered[i].odometer <= ordered[i-1].odometer) {
+        insights.push({ level: 'warning', title: 'Check service odometer entries', detail: 'At least two dated service records do not show increasing odometer readings. Forecasts may be unreliable.' })
+        break
+      }
+    }
+    const latest = [...services].sort((a,b) => b.date.localeCompare(a.date))[0]
+    if (latest?.nextDate) {
+      const days = daysLeft(latest.nextDate)
+      if (days < 0) insights.push({ level: 'warning', title: 'Saved service target date has passed', detail: 'Your recorded next-service date was ' + latest.nextDate + '. Confirm the service status.' })
+      else if (days <= 14) insights.push({ level: 'info', title: 'Service date approaching', detail: 'Your saved next-service date is ' + latest.nextDate + '.' })
+    }
+    if (!docs.length) insights.push({ level: 'info', title: 'Add your vehicle documents', detail: 'Save RC, Insurance and PUC expiry dates to receive document reminders.' })
+    if (!services.length) insights.push({ level: 'info', title: 'Build your service history', detail: 'Add service dates and odometer readings to enable usage-based estimates.' })
+    return insights.slice(0, 8)
+  }, [docs, services])
   const expirySummary = useMemo(() => docs.map(doc => {
     const days = Math.ceil((new Date(doc.expiryDate + 'T23:59:59').getTime() - Date.now()) / 86400000)
     return { type: doc.type, days }
@@ -170,6 +196,11 @@ export default function AIGuardian({ vehicle, uid }: Props) {
       </div>
       <form className="ai-guardian-ask" onSubmit={ask}><input value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask about your vehicle records…" aria-label="Ask your vehicle copilot" /><button type="submit" disabled={!question.trim() || loading}>Ask</button></form>
       <small className="ai-guardian-disclaimer">Uses your saved ParkMate records with local guided logic. Not a live diagnostic tool or generative AI; always follow your vehicle manufacturer's maintenance schedule.</small>
+    </div>}
+    {vehicle && <div className="ai-guardian-copilot">
+      <div className="ai-guardian-section-heading"><div><p className="eyebrow">GUARDIAN ALERTS</p><h3>What needs attention</h3></div><span>{guardianInsights.length} INSIGHTS</span></div>
+      <div className="ai-guardian-insights">{guardianInsights.map((item, index) => <article className={'ai-guardian-insight ' + item.level} key={item.title + index}><b>{item.title}</b><p>{item.detail}</p></article>)}</div>
+      <p className="ai-guardian-disclaimer">These checks are generated from your saved ParkMate entries only. Confirm expiry and service requirements with the relevant authority or vehicle manufacturer.</p>
     </div>}
     {vehicle && <div className="ai-guardian-copilot">
       <div className="ai-guardian-section-heading"><div><p className="eyebrow">MAINTENANCE INSIGHTS</p><h3>Service outlook</h3></div><span>BASED ON SAVED DATA</span></div>
