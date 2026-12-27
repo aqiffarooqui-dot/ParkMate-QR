@@ -16,6 +16,7 @@ import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, e
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const ADMIN_UID = 'TNgeP3B7iJf3NevBAGVBXyy8igg1'
+const ANDROID_APK_URL = 'https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk'
 
 const empty: VehicleInput = { registration: '', type: 'Car', makeModel: '', color: '', displayName: '', notes: '', contactPhone: '', shareContact: false }
 
@@ -364,6 +365,8 @@ export default function App() {
       </form>
       {mode === 'login' && <button type="button" className="text-button forgot-password" disabled={busy} onClick={resetPassword}>Forgot password?</button>}
       <p className="switch">{mode === 'login' ? 'New to ParkMate?' : 'Already have an account?'} <button className="text-button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError('') }}>{mode === 'login' ? 'Create account' : 'Sign in'}</button></p>
+      <a className="app-download-link auth-download-link" href={ANDROID_APK_URL}><span aria-hidden="true">↓</span> Download ParkMate for Android</a>
+      <p className="download-note">Latest version · Android APK</p>
     </section>
   </main>
 
@@ -376,7 +379,7 @@ export default function App() {
     : 'No active premium subscription'
 
   return <main className={`app-shell theme-${theme}`}>
-    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small">P</span> ParkMate <b>QR</b></a><div className="user-menu"><button type="button" className={`notification-bell ${showNotifications ? "active" : ""}`} aria-label="Notifications" title="Notifications" onClick={() => { setShowSettings(false); setShowNotifications(value => !value) }}>♢</button><button className="account-avatar" aria-label="Account settings" onClick={() => { setShowNotifications(false); setShowSettings(true) }}>👤</button></div></header>
+    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small">P</span> ParkMate <b>QR</b></a><div className="user-menu"><a className="app-download-link header-download-link" href={ANDROID_APK_URL}>↓ <span>Download App</span></a><button type="button" className={`notification-bell ${showNotifications ? "active" : ""}`} aria-label="Notifications" title="Notifications" onClick={() => { setShowSettings(false); setShowNotifications(value => !value) }}>♢</button><button className="account-avatar" aria-label="Account settings" onClick={() => { setShowNotifications(false); setShowSettings(true) }}>👤</button></div></header>
     <section className="vehicle-switcher"><div className="vehicle-switcher-copy"><p className="eyebrow">SELECT VEHICLE</p><strong>{selectedVehicle ? selectedVehicle.makeModel : 'Your garage'}</strong><small>{selectedVehicle ? selectedVehicle.registration : 'Add your first vehicle to get started'}</small></div><div className="vehicle-switcher-actions"><select aria-label="Select vehicle" value={selectedVehicleId} onChange={e => setSelectedVehicleId(e.target.value)} disabled={!vehicles.length}><option value="" disabled>Select vehicle</option>{vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.registration} · {vehicle.makeModel}</option>)}</select><button className="secondary compact" onClick={() => { setEditing(null); setForm(empty); setShowVehicleForm(true); setShowSettings(false) }}>＋ Add</button></div><span className="plan-chip">{planName} PLAN</span></section>
     {showSettings && isAdmin && adminChecked && showAdmin && <AdminPanel user={user} onClose={() => setShowAdmin(false)} />}
     {showSettings && <section className="settings-panel"><div className="settings-heading"><div><p className="eyebrow">PREFERENCES & ACCOUNT</p><h2>Settings</h2></div><button className="secondary compact" onClick={() => setShowSettings(false)}>Close</button></div><div className="settings-account"><strong>{user.displayName || 'ParkMate account'}</strong><span>{user.email}</span><button className="secondary compact" onClick={() => signOut(auth)}>Sign out</button></div><div className="settings-group"><h3>Appearance</h3><div className="theme-options">{[['midnight','Midnight'],['ocean','Ocean'],['emerald','Emerald'],['sunset','Sunset']].map(([id,label]) => <button key={id} className={theme === id ? 'theme-option active' : 'theme-option'} onClick={() => setTheme(id)}>{label}</button>)}</div></div><div className="settings-group"><h3>Subscription & payments</h3><PremiumCenter uid={user.uid} email={user.email ?? ''} /></div>{isAdmin && adminChecked && <div className="settings-group"><h3>Administration</h3><button className="admin-settings-pill" onClick={() => setShowAdmin(value => !value)}>{showAdmin ? 'Close Admin Panel' : '⚙ Admin Panel'}</button></div>}</section>}
