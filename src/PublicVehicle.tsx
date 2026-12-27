@@ -336,6 +336,7 @@ export default function PublicVehicle({ token }: { token: string }) {
       <footer className="visitor-footer">
         <div className="visitor-footer-brand"><span className="visitor-footer-mark">P</span><span>ParkMate QR</span></div>
         <p><span>🔒</span> Your privacy matters. Contact details are shown only when the owner chooses to share them.</p>
+        <a className="app-download-link visitor-download-link" href="https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk">↓ Get the ParkMate Android app</a>
         <small>SMARTER PARKING. BETTER TOGETHER.</small>
       </footer>
     </section>
