@@ -49,6 +49,9 @@ jobs:
       - name: Validate worker syntax
         run: node --check functions/free-push-worker.cjs
 
-      - name: Poll Firestore and send FCM
+      - name: Poll Firestore and send FCM / owner email
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_FROM_EMAIL: ${{ secrets.RESEND_FROM_EMAIL }}
         run: node functions/free-push-worker.cjs
 
