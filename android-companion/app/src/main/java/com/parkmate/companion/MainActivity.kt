@@ -404,14 +404,34 @@ class MainActivity : ComponentActivity() {
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         var signedInUser by remember { mutableStateOf(auth.currentUser) }
+        var accountAccessReady by remember { mutableStateOf(auth.currentUser == null) }
         var isAdmin by remember { mutableStateOf(false) }
         DisposableEffect(auth) {
-            val listener = FirebaseAuth.AuthStateListener { signedInUser = it.currentUser }
+            val listener = FirebaseAuth.AuthStateListener { state -> signedInUser = state.currentUser; accountAccessReady = state.currentUser == null }
             auth.addAuthStateListener(listener)
             onDispose { auth.removeAuthStateListener(listener) }
         }
         LaunchedEffect(signedInUser?.uid) {
+            val uid = signedInUser?.uid
+            if (uid == null) { accountAccessReady = true; return@LaunchedEffect }
+            accountAccessReady = false
+            db.collection("accountAccess").document(uid).get()
+                .addOnSuccessListener { access ->
+                    if (access.exists() && access.getBoolean("enabled") == false) {
+                        android.util.Log.w("ParkMateAccess", "Account access disabled by administrator; signing out.")
+                        auth.signOut()
+                    } else {
+                        accountAccessReady = true
+                    }
+                }
+                .addOnFailureListener { error ->
+                    android.util.Log.e("ParkMateAccess", "Could not verify account access: ${error.message}", error)
+                    accountAccessReady = false
+                }
+        }
+        LaunchedEffect(signedInUser?.uid, accountAccessReady) {
             val uid = signedInUser?.uid ?: return@LaunchedEffect
+            if (!accountAccessReady) return@LaunchedEffect
             FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { token ->
                     db.collection("users").document(uid).collection("devices").document(token)
@@ -529,7 +549,7 @@ class MainActivity : ComponentActivity() {
             Scaffold(
                 containerColor = Ink,
                 bottomBar = {
-                    if (signedInUser != null) Surface(
+                    if (signedInUser != null && accountAccessReady) Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
@@ -603,6 +623,10 @@ class MainActivity : ComponentActivity() {
                 ) {
                     if (signedInUser == null) {
                         NativeLoginScreen(auth)
+                    } else if (!accountAccessReady) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = Lime)
+                        }
                     } else {
                         AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen(onNavigate = { destination -> tab = destination }) }
                         AnimatedVisibility(visible = tab == 16, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
