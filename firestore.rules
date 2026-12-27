@@ -410,7 +410,9 @@ service cloud.firestore {
         && (!('conversationId' in request.resource.data) || request.resource.data.conversationId is string)
         && request.resource.data.createdAt is int;
       allow get, list: if request.auth != null && resource.data.uid == request.auth.uid;
-      allow update, delete: if false;
+      allow update: if false;
+      // An alert can be removed by its recipient or by an administrator.
+      allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || isAdmin());
     }
 
     match /appUpdates/{updateId} {
@@ -447,8 +449,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
         && request.resource.data.status in ['reviewed', 'resolved', 'dismissed']
         && request.resource.data.reviewedAt is int;
-      // Only admins may permanently delete reports after they have been resolved.
-      allow delete: if isAdmin() && resource.data.status in ['reviewed', 'resolved', 'dismissed'];
+      // Admins may permanently remove any report, including pending, reviewed, resolved, or dismissed items.
+      allow delete: if isAdmin();
     }
 
     match /{document=**} {
