@@ -1310,8 +1310,8 @@ class MainActivity : ComponentActivity() {
         }
         if (pendingDeleteReport != null) AlertDialog(
             onDismissRequest = { pendingDeleteReport = null },
-            title = { Text("Delete resolved issue?") },
-            text = { Text("This issue record will be permanently deleted from the admin inbox.") },
+            title = { Text("Delete report?") },
+            text = { Text("This report will be permanently deleted from the admin inbox, regardless of its current status.") },
             confirmButton = { TextButton(onClick = {
                 val target = pendingDeleteReport ?: return@TextButton
                 busyId = target.id
@@ -1319,7 +1319,7 @@ class MainActivity : ComponentActivity() {
                     .addOnSuccessListener {
                         busyId = ""
                         pendingDeleteReport = null
-                        message = "Resolved issue deleted."
+                        message = "Report deleted."
                     }
                     .addOnFailureListener {
                         busyId = ""
@@ -1575,12 +1575,10 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else {
                                 Text("Resolved/reviewed at: ${report.getLong("reviewedAt")?.let { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(it)) } ?: "—"}", color = Muted, fontSize = 10.sp)
-                                if (status == "resolved" || status == "reviewed") {
-                                    OutlinedButton(onClick = { pendingDeleteReport = report }, enabled = busyId != report.id, modifier = Modifier.fillMaxWidth()) {
-                                        Icon(Icons.Default.Delete, contentDescription = null)
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Delete resolved issue")
-                                    }
+                                OutlinedButton(onClick = { pendingDeleteReport = report }, enabled = busyId != report.id, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.Delete, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Delete report")
                                 }
                             }
                         }
