@@ -1,6 +1,6 @@
 {
-  "versionName": "1.1.9",
-  "versionCode": 19,
-  "releaseNotes": "Notification Center, five Pro launcher icons, Pro Vehicle Expense Tracker, improved vehicle edit and QR sync, Add Vehicle scrolling fixes, admin report improvements, QR Studio custom text and theme refinements.",
-  "attempt": 3
+  "versionName": "1.2.0",
+  "versionCode": 20,
+  "releaseNotes": "Modern Home dashboard with compact membership status and vehicle dropdown, unified Inbox navigation for chats and alerts, one-step Back navigation history, improved scrolling and keyboard-safe action access across Garage, QR Studio, Settings, Automation, Chat, Expense Tracker, Vehicle Care, Road Safety, Trusted Contacts and App Icon Studio.",
+  "attempt": 1
 }
