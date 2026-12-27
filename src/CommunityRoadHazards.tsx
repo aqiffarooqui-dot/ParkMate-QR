@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { addDoc, collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
+import CommunityHazardMap from './CommunityHazardMap'
 import { db } from './firebase'
 
 type Hazard = { id: string; category: string; details: string; latitude: number; longitude: number; createdAt: number; status: 'open' | 'resolved' }
@@ -61,6 +62,7 @@ export default function CommunityRoadHazards({ uid }: { uid: string }) {
       <button type="submit" disabled={!location || !details.trim() || busy}>{busy ? 'Sharing…' : 'Share hazard report'}</button>
     </form>
     {note && <p className="ai-guardian-disclaimer" role="status">{note}</p>}
+    <CommunityHazardMap items={visibleItems} />
     <div className="community-hazard-filters" aria-label="Filter road hazard reports">
       <label>Hazard type
         <select value={filterCategory} onChange={e => setFilterCategory(e.target.value)}>
