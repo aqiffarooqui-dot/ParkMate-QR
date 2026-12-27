@@ -2,6 +2,12 @@ name: Deploy ParkMate Cloud Functions
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'functions/**'
+      - 'firebase.json'
+      - '.github/workflows/deploy-functions.yml'
 
 permissions:
   contents: read
@@ -25,6 +31,10 @@ jobs:
           test -n "$FIREBASE_SERVICE_ACCOUNT" || (echo "Missing FIREBASE_SERVICE_ACCOUNT secret" && exit 1)
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Validate Cloud Functions syntax
+        working-directory: functions
+        run: node --check index.js && node --check free-push-worker.cjs
 
       - name: Install Cloud Functions dependencies
         working-directory: functions
