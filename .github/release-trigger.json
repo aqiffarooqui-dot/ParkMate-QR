@@ -1,6 +1,6 @@
 {
-  "versionName": "1.2.5",
-  "versionCode": 25,
-  "releaseNotes": "Admin-to-owner support chat in Inbox, reply from both sides, resolved conversations lock permanently, QR owner email retry and delivery-status handling, fixed admin alert navigation, compact membership badge beside ParkMate, profile photo on Home, and expanded Account app information.",
+  "versionName": "1.2.6",
+  "versionCode": 26,
+  "releaseNotes": "Native inbox deletion for administrator alerts, support conversations and parking alerts; admin report deletion for pending, reviewed, resolved and dismissed reports; Firestore permission fixes and stability improvements.",
   "attempt": 1
 }
