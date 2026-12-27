@@ -3,7 +3,7 @@ import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndP
 import { QRCodeCanvas } from 'qrcode.react'
 import './sticker.css'
 import { auth, db } from './firebase'
-import { doc, getDoc } from 'firebase/firestore'
+import { doc, getDoc, onSnapshot } from 'firebase/firestore'
 import { syncUserProfile, subscribeMyPremium, subscribeFeatureFlags, type FeatureFlags, type Subscription } from './premiumService'
 import { getPlanVehicleLimit, hasPremiumFeature, subscribeUserFeatureOverrides, type UserFeatureOverrides } from './premiumAccess'
 import VehicleCare from './VehicleCare'
@@ -65,18 +65,18 @@ export default function App() {
   useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setAuthReady(true); if (!next) { setAccountAccessChecked(true); setAccountAccessEnabled(true) } else setAccountAccessChecked(false) }), [])
   useEffect(() => {
     if (!user) { setAccountAccessChecked(true); setAccountAccessEnabled(true); return }
-    let active = true
-    getDoc(doc(db, 'accountAccess', user.uid)).then(snapshot => {
-      if (!active) return
+    setAccountAccessChecked(false)
+    return onSnapshot(doc(db, 'accountAccess', user.uid), snapshot => {
       const enabled = !snapshot.exists() || snapshot.data().enabled !== false
       setAccountAccessEnabled(enabled)
+      setAccountAccessChecked(true)
       if (!enabled) { setError('Your ParkMate account access has been disabled by an administrator.'); void signOut(auth) }
-    }).catch(e => {
-      if (!active) return
+    }, e => {
       setAccountAccessEnabled(false)
+      setAccountAccessChecked(true)
       setError(e instanceof Error ? e.message : 'Could not verify account access. Please try again.')
-    }).finally(() => { if (active) setAccountAccessChecked(true) })
-    return () => { active = false }
+      void signOut(auth)
+    })
   }, [user])
   useEffect(() => { if (user && accountAccessChecked && accountAccessEnabled) syncUserProfile(user.uid, user.email || '', user.displayName || '').catch(e => setError(e instanceof Error ? e.message : 'Could not sync account profile.')) }, [user, accountAccessChecked, accountAccessEnabled])
   useEffect(() => { if (!user) { setSubscription(null); setFeatureOverrides({}); return } return subscribeMyPremium(user.uid, setSubscription, e => setError(e.message)) }, [user])
