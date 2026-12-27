@@ -52,6 +52,8 @@ fun NativeNotificationCenterScreen(
     var isAdmin by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf("") }
+    var deletingId by remember { mutableStateOf("") }
+    var deletedItemIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var filter by remember { mutableStateOf("All") }
     val prefs = remember(user?.uid) {
         context.getSharedPreferences("parkmate_notification_center_${user?.uid ?: "signed_out"}", android.content.Context.MODE_PRIVATE)
