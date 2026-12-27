@@ -19,8 +19,8 @@ export default function CommunityHazardMap({ items }: { items: Hazard[] }) {
   const nearby = useMemo((): (Hazard & { distance: number | null })[] => {
     if (!viewerLocation) return items.map(item => ({ ...item, distance: null }))
     return items.map(item => ({ ...item, distance: distanceKm(viewerLocation, item) }))
-      .filter(item => item.distance <= radius)
-      .sort((a, b) => a.distance - b.distance)
+      .filter(item => item.distance !== null && item.distance <= radius)
+      .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))
   }, [items, viewerLocation, radius])
   const mapUrl = selected ? (() => {
     const pad = 0.012
