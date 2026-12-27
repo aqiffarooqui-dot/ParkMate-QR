@@ -1076,6 +1076,15 @@ class MainActivity : ComponentActivity() {
                 CardBlock {
                     NativeSettingsAction("App updates", "Manually check for updates; download only when you choose", "Check for updates", onCheckUpdates)
                 }
+                CardBlock {
+                    Text("ParkMate Companion", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Developer: ParkMate Team", color = Muted, fontSize = 11.sp)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    Text("APP FEATURES", color = Mint, fontSize = 10.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Bold)
+                    Text("Permanent vehicle QR • Visitor chat & parking alerts • Admin support inbox • Membership & themes • QR analytics • Automated parking • Vehicle care & reminders • Road safety guidance • Secure account and profile photo", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+                    Text("Built for safer, simpler parking.", color = Muted, fontSize = 10.sp)
+                }
             }
             if (isAdmin) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("ADMINISTRATION", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
@@ -2622,6 +2631,13 @@ class MainActivity : ComponentActivity() {
         var parkingSessions30d by remember { mutableStateOf(0) }
         var busiestParkingDay by remember { mutableStateOf<String?>(null) }
         var lastParkingSavedAt by remember { mutableStateOf<Long?>(null) }
+        val accountPreferences = remember { getSharedPreferences("parkmate_preferences", MODE_PRIVATE) }
+        var profilePhotoUri by remember { mutableStateOf(accountPreferences.getString("profile_photo_uri", null)) }
+        val profileBitmap = remember(profilePhotoUri) {
+            runCatching {
+                profilePhotoUri?.let { saved -> contentResolver.openInputStream(Uri.parse(saved))?.use { BitmapFactory.decodeStream(it) } }
+            }.getOrNull()
+        }
         val monitorPreferences = remember { getSharedPreferences("parkmate_monitor", MODE_PRIVATE) }
         var monitoring by remember { mutableStateOf(monitorPreferences.getBoolean("monitoring", false)) }
         var showDevices by remember { mutableStateOf(false) }
@@ -2756,8 +2772,13 @@ class MainActivity : ComponentActivity() {
                     Text("P", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
                 }
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("ParkMate", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("ParkMate", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Surface(shape = CircleShape, color = Lime.copy(alpha = 0.14f), border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.35f))) {
+                            Text(homePlan, color = Lime, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                        }
+                    }
                     Text("SMART PARKING COMPANION", fontSize = 10.sp, letterSpacing = 1.8.sp, color = Mint, fontWeight = FontWeight.Bold)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2767,8 +2788,9 @@ class MainActivity : ComponentActivity() {
                         color = PanelSoft,
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
                     ) {
-                        Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.AccountCircle, contentDescription = "Account profile", tint = Color.White)
+                        Box(Modifier.size(42.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+                            if (profileBitmap != null) Image(profileBitmap.asImageBitmap(), contentDescription = "Account profile photo", modifier = Modifier.fillMaxSize().clip(CircleShape))
+                            else Icon(Icons.Default.AccountCircle, contentDescription = "Account profile", tint = Color.White)
                         }
                     }
                     Box(Modifier.clip(CircleShape).background(if (monitoring) Color(0xFF234B3C) else PanelSoft).padding(horizontal = 10.dp, vertical = 5.dp)) {
@@ -2797,24 +2819,6 @@ class MainActivity : ComponentActivity() {
                                 Box(Modifier.size(7.dp).clip(CircleShape).background(if (monitoring) Lime else Muted))
                                 Spacer(Modifier.width(6.dp))
                                 Text(if (monitoring) "ACTIVE" else "STANDBY", color = if (monitoring) Lime else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            onClick = { onNavigate(8) },
-                            shape = RoundedCornerShape(18.dp),
-                            color = PanelSoft.copy(alpha = 0.72f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.32f))
-                        ) {
-                            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Icon(Icons.Default.Star, contentDescription = null, tint = Lime, modifier = Modifier.size(15.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text("$homePlan MEMBERSHIP", color = Lime, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text(homePlanExpiry?.let { "Active until ${SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(it))}" } ?: "Current plan", color = Muted, fontSize = 9.sp)
-                                }
                             }
                         }
                     }
