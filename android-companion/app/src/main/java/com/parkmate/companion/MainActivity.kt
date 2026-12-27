@@ -1413,22 +1413,30 @@ class MainActivity : ComponentActivity() {
                             Text("Vehicle / QR name: ${owner?.second ?: "Resolving vehicle…"}", color = Mint, fontSize = 11.sp)
                             Text("QR ID: ${token.ifBlank { "Unknown" }}", color = Muted, fontSize = 10.sp)
                             var alertText by remember(report.id) { mutableStateOf("A complaint has been received for your vehicle QR. Please review it in ParkMate.") }
+                            var alertFeedback by remember(report.id) { mutableStateOf("") }
+                            var alertSending by remember(report.id) { mutableStateOf(false) }
                             OutlinedTextField(value = alertText, onValueChange = { alertText = it.take(300) }, label = { Text("Alert message to QR owner") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                             ownerLookupErrors[report.id]?.let { lookupError ->
                                 Text(lookupError, color = Color(0xFFFFB4AB), fontSize = 11.sp)
                                 TextButton(onClick = {
                                     ownerLookupStarted = ownerLookupStarted - report.id
                                     ownerLookupErrors = ownerLookupErrors - report.id
+                                    alertFeedback = "Retrying QR owner lookup…"
                                 }) { Text("Retry QR owner lookup", color = Mint) }
                             }
                             OutlinedButton(
                                 onClick = {
                                     val target = owner
                                     if (target == null) {
-                                        message = ownerLookupErrors[report.id] ?: "QR owner details are still loading. Please retry shortly."
+                                        alertFeedback = ownerLookupErrors[report.id] ?: "QR owner details are still loading. Retry the owner lookup, then send again."
                                         return@OutlinedButton
                                     }
-                                    if (alertText.isBlank()) { message = "Enter an alert message first."; return@OutlinedButton }
+                                    if (alertText.isBlank()) {
+                                        alertFeedback = "Enter an alert message first."
+                                        return@OutlinedButton
+                                    }
+                                    alertSending = true
+                                    alertFeedback = "Sending alert to ${target.first}…"
                                     busyId = report.id
                                     val ownerEmail = ownerEmails[report.id].orEmpty()
                                     db.collection("adminAlerts").add(mapOf(
@@ -1437,15 +1445,29 @@ class MainActivity : ComponentActivity() {
                                         "title" to "ParkMate QR complaint notice", "body" to alertText.trim(),
                                         "reportId" to report.id, "createdAt" to System.currentTimeMillis()
                                     )).addOnSuccessListener {
+                                        alertSending = false
                                         busyId = ""
-                                        message = if (ownerEmail.isNotBlank()) "App alert and email queued for ${target.first}." else "App alert queued for ${target.first}; owner email unavailable."
+                                        alertFeedback = if (ownerEmail.isNotBlank()) "✓ Alert saved and queued for ${target.first}. Email is also queued." else "✓ App alert saved and queued for ${target.first}. Owner email is unavailable."
+                                        message = alertFeedback
+                                    }.addOnFailureListener { error ->
+                                        alertSending = false
+                                        busyId = ""
+                                        alertFeedback = "Could not send alert: ${error.localizedMessage ?: "Firestore permission or network error"}"
+                                        message = alertFeedback
+                                        android.util.Log.e("ParkMateAdmin", "QR owner alert write failed for report ${report.id}", error)
                                     }
-                                        .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not send the owner alert." }
                                 },
-                                enabled = busyId != report.id,
+                                enabled = !alertSending && busyId != report.id,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Mint)
-                            ) { Text(if (busyId == report.id) "Sending alert…" else "Send alert to QR owner") }
+                            ) { Text(if (alertSending) "Sending alert…" else "Send alert to QR owner") }
+                            if (alertFeedback.isNotBlank()) {
+                                Text(
+                                    alertFeedback,
+                                    color = if (alertFeedback.startsWith("✓")) Mint else Color(0xFFFFB4AB),
+                                    fontSize = 11.sp
+                                )
+                            }
                             if (status == "pending") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = { updateStatus(report, "resolved") }, enabled = busyId != report.id, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
