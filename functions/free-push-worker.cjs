@@ -315,7 +315,15 @@ async function pollAdminAlerts(cutoff) {
     const conversationId = asString(alert.conversationId);
     if (conversationId) {
       const conversation = await db.collection('adminConversations').doc(conversationId).get();
-      if (!conversation.exists || conversation.get('status') !== 'open') continue;
+      if (!conversation.exists || conversation.get('status') !== 'open') {
+        if (conversation.exists && ['pending', 'failed', 'not_configured', 'sending'].includes(asString(alert.emailStatus, ''))) {
+          const cancelledAt = Date.now();
+          const cancellation = 'Email cancelled because the support conversation was resolved before dispatch.';
+          await doc.ref.update({ emailStatus: 'cancelled', emailUpdatedAt: cancelledAt, emailError: cancellation });
+          await conversation.ref.set({ emailStatus: 'cancelled', emailUpdatedAt: cancelledAt, emailError: cancellation }, { merge: true });
+        }
+        continue;
+      }
     }
     const createdAt = typeof alert.createdAt === 'number' ? alert.createdAt : 0;
     const tasks = [];
