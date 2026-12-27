@@ -127,31 +127,33 @@ export default function AIGuardian({ vehicle, uid }: Props) {
 
   function buildLocalCopilotAnswer(prompt: string) {
     const q = prompt.toLocaleLowerCase()
+    const isHindi = /[\\u0900-\\u097f]/.test(prompt)
     const latestService = [...services].sort((a,b) => b.date.localeCompare(a.date))[0]
-    if (/insurance|insuranc|policy/.test(q)) {
-      const d = docs.find(x => /insurance/i.test(x.type))
-      return d ? 'Your saved insurance expiry date is ' + d.expiryDate + '. Verify the policy status with your insurer.' : 'Insurance expiry is not saved yet. Add it in Vehicle Care.'
+    const findDoc = (pattern: RegExp) => docs.find(d => pattern.test(d.type))
+    if (/insurance|insuranc|policy|बीमा/.test(q)) {
+      const d = findDoc(/insurance/i)
+      return d ? (isHindi ? 'आपकी सेव की गई Insurance expiry date ' : 'Your saved insurance expiry date is ') + d.expiryDate + (isHindi ? ' है। कृपया insurer से validity verify करें।' : '. Verify the policy status with your insurer.') : (isHindi ? 'Insurance की expiry date अभी ParkMate में सेव नहीं है। Vehicle Care में जोड़ें।' : 'Insurance expiry is not saved yet. Add it in Vehicle Care.')
     }
-    if (/puc|pollution/.test(q)) {
-      const d = docs.find(x => /puc|pollution/i.test(x.type))
-      return d ? 'Your saved PUC expiry date is ' + d.expiryDate + '. Verify validity with the authorised portal.' : 'PUC expiry is not saved yet. Add it in Vehicle Care.'
+    if (/puc|pollution|प्रदूषण/.test(q)) {
+      const d = findDoc(/puc|pollution/i)
+      return d ? (isHindi ? 'आपकी सेव की गई PUC expiry date ' : 'Your saved PUC expiry date is ') + d.expiryDate + (isHindi ? ' है। अधिकृत portal पर validity verify करें।' : '. Verify validity with the authorised portal.') : (isHindi ? 'PUC expiry date अभी सेव नहीं है। Vehicle Care में जोड़ें।' : 'PUC expiry is not saved yet. Add it in Vehicle Care.')
     }
-    if (/rc|registration/.test(q)) {
-      const d = docs.find(x => /rc|registration/i.test(x.type))
-      return d ? 'Your saved RC record has expiry ' + d.expiryDate + '. Verify official details with the transport authority.' : 'I cannot find an RC record in your saved documents.'
+    if (/\\brc\\b|registration|आरसी|रजिस्ट्रेशन/.test(q)) {
+      const d = findDoc(/rc|registration/i)
+      return d ? (isHindi ? 'आपकी सेव RC expiry date ' : 'Your saved RC record has expiry ') + d.expiryDate + (isHindi ? ' है। सरकारी रिकॉर्ड से verify करें।' : '. Verify official details with the transport authority.') : (isHindi ? 'आपका RC record ParkMate में नहीं मिला।' : 'I cannot find an RC record in your saved documents.')
     }
-    if (/last service|recent service|service history|maintenance|oil/.test(q)) {
-      if (!latestService) return 'No service history is saved yet. Add a service entry in Vehicle Care.'
-      return 'Latest saved service: ' + latestService.date + ', ' + (latestService.details || 'Service entry') + ', at ' + Number(latestService.odometer).toLocaleString() + ' km. Confirm intervals in your owner manual.'
+    if (/last service|recent service|service history|maintenance|oil|सर्विस|मेंटेनेंस|आखिरी सर्विस/.test(q)) {
+      if (!latestService) return isHindi ? 'अभी कोई service history सेव नहीं है। Vehicle Care में service entry जोड़ें।' : 'No service history is saved yet. Add a service entry in Vehicle Care.'
+      return (isHindi ? 'आखिरी सेव service: ' : 'Latest saved service: ') + latestService.date + ', ' + (latestService.details || 'Service entry') + ', ' + Number(latestService.odometer).toLocaleString() + ' km. ' + (isHindi ? 'अगला interval owner manual से verify करें।' : 'Confirm intervals in your owner manual.')
     }
-    if (/document|expiry|expire|due/.test(q)) {
-      if (!docs.length) return 'No document expiry is saved. Add RC, Insurance or PUC dates in Vehicle Care.'
-      return docs.map(d => d.type + ': saved expiry ' + d.expiryDate).join('\n') + '\nVerify dates with the issuing authority.'
+    if (/document|expiry|expire|due|कागज़|दस्तावेज़|एक्सपायरी|कब तक/.test(q)) {
+      if (!docs.length) return isHindi ? 'कोई document expiry सेव नहीं है। Vehicle Care में RC, Insurance और PUC dates जोड़ें।' : 'No document expiry is saved. Add RC, Insurance or PUC dates in Vehicle Care.'
+      return docs.map(d => d.type + ': ' + (isHindi ? 'सेव expiry ' : 'saved expiry ') + d.expiryDate).join('\\n') + (isHindi ? '\\nकृपया जारी करने वाली authority से dates verify करें।' : '\\nVerify dates with the issuing authority.')
     }
-    if (/vehicle|car|model|registration/.test(q)) {
-      return vehicle ? 'Selected vehicle: ' + vehicle.makeModel + ', registration ' + vehicle.registration + '. I can answer from saved ParkMate records, but I cannot read live vehicle sensors.' : 'Select a vehicle first.'
+    if (/vehicle|car|model|registration|गाड़ी|कार|मेरी गाड़ी/.test(q)) {
+      return vehicle ? (isHindi ? 'चुनी गई गाड़ी: ' : 'Selected vehicle: ') + vehicle.makeModel + ', ' + vehicle.registration + (isHindi ? '। ParkMate में सेव जानकारी देख सकता हूँ, live sensors नहीं।' : '. I can read saved ParkMate records, but cannot access live car sensors.') : (isHindi ? 'पहले Garage में vehicle चुनें।' : 'Select a vehicle first.')
     }
-    return 'ParkMate is in local mode. I can look up saved RC/Insurance/PUC dates, list recent service history and show selected vehicle details. I do not send your data to a cloud AI service. Open-ended reasoning and live diagnostics are not available in this local assistant yet.'
+    return isHindi ? 'मैं local mode में काम करता हूँ। मैं RC, Insurance, PUC expiry और service history में सेव जानकारी देख सकता हूँ। उदाहरण: “मेरी insurance कब expire होगी?” या “आखिरी service कब हुई?” मैं live diagnostics या manufacturer-specific सलाह नहीं देता।' : 'ParkMate is in local mode. I can look up saved RC/Insurance/PUC dates, recent service history and selected vehicle details. I do not send your data to a cloud AI service. Open-ended reasoning and live diagnostics are not available in this local assistant yet.'
   }
   async function ask(e: FormEvent) {
     e.preventDefault()
@@ -195,7 +197,7 @@ export default function AIGuardian({ vehicle, uid }: Props) {
         {!messages.length && <p>Try: “When does my insurance expire?” or “Show my last service”.</p>}
         {messages.map((message, i) => <div className={'ai-guardian-message ' + message.role} key={i}><small>{message.role === 'user' ? 'YOU' : 'COPILOT'}</small><p>{message.text}</p></div>)}
       </div>
-      <form className="ai-guardian-ask" onSubmit={ask}><input value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask about your vehicle records…" aria-label="Ask your vehicle copilot" /><button type="submit" disabled={!question.trim() || loading}>{loading ? "Checking locally…" : "Ask locally"}</button></form>
+      <form className="ai-guardian-ask" onSubmit={ask}><input value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask about your vehicle records in English or Hindi…" aria-label="Ask your vehicle copilot" /><button type="submit" disabled={!question.trim() || loading}>{loading ? "Checking locally…" : "Ask locally"}</button></form>
       <small className="ai-guardian-disclaimer">Local assistant reads only saved ParkMate records on this device. It is not a generative model or live diagnostic tool; verify important guidance with your vehicle manufacturer or mechanic.</small>
     </div>}
     {vehicle && <div className="ai-guardian-copilot">
@@ -220,7 +222,7 @@ export default function AIGuardian({ vehicle, uid }: Props) {
     {vehicle && <div className="ai-guardian-copilot">
       <div className="ai-guardian-section-heading"><div><p className="eyebrow">DAMAGE PHOTO REVIEW</p><h3>Inspect a vehicle photo</h3></div><span>VISUAL AID ONLY</span></div>
       <label className="ai-guardian-upload">Choose a photo<input type="file" accept="image/*" onChange={chooseDamagePhoto}/></label>
-      {damagePhoto && <><div className="ai-guardian-photo-review"><img src={damagePhoto} alt="Selected vehicle damage review" /><div><b>{damageName}</b><p>Check the image in good lighting and compare from multiple angles. This preview does not detect or diagnose damage.</p></div></div><button type="button" onClick={analyzeDamagePhoto} disabled={damageBusy}>{damageBusy ? "Analysing…" : "Show local inspection checklist"}</button>{damageAnalysis && <div className="ai-guardian-disclaimer" role="status"><b>AI visual observations</b><p>{damageAnalysis}</p></div>}</>}
+      {damagePhoto && <><div className="ai-guardian-photo-review"><img src={damagePhoto} alt="Selected vehicle damage review" /><div><b>{damageName}</b><p>Check the image in good lighting and compare from multiple angles. This preview does not detect or diagnose damage.</p></div></div><button type="button" onClick={analyzeDamagePhoto} disabled={damageBusy}>{damageBusy ? "Analysing…" : "Show local inspection checklist"}</button>{damageAnalysis && <div className="ai-guardian-disclaimer" role="status"><b>Local inspection guidance</b><p>{damageAnalysis}</p></div>}</>}
       <p className="ai-guardian-disclaimer">The photo stays in the local preview and is not uploaded. Automatic on-device damage recognition is not installed yet; have safety-critical damage inspected by a qualified technician.</p>
     </div>}
     <div className="ai-guardian-grid">{modules.map((item, index) => <article className="ai-guardian-module" key={item.title}><span className="ai-guardian-module-icon">{item.icon}</span><div><small>0{index + 1} · {item.status.toUpperCase()}</small><h3>{item.title}</h3><p>{item.detail}</p></div></article>)}</div>
