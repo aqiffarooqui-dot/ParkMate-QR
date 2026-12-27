@@ -2799,7 +2799,7 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("ParkMate", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                        Surface(shape = CircleShape, color = Lime.copy(alpha = 0.14f), border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.35f))) {
+                        Surface(onClick = { onNavigate(8) }, shape = CircleShape, color = Lime.copy(alpha = 0.14f), border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.35f))) {
                             Text(homePlan, color = Lime, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
                         }
                     }
