@@ -3121,6 +3121,8 @@ class MainActivity : ComponentActivity() {
                                 "lastMessage" to d.getString("lastMessage"),
                                 "updatedAt" to (d.getLong("updatedAt") ?: 0L),
                                 "status" to (d.getString("status") ?: "open"),
+                                "emailStatus" to d.getString("emailStatus"),
+                                "emailError" to d.getString("emailError"),
                                 "uid" to d.getString("uid"), "kind" to "admin"
                             )
                         }
@@ -3208,6 +3210,21 @@ class MainActivity : ComponentActivity() {
                 if (selected != null) {
                     CardBlock {
                         Text("Conversation · ${selected?.get("registration") ?: "Vehicle"}", color = Color.White, fontWeight = FontWeight.Bold)
+                        if (isAdminUser && selected?.get("kind") == "admin") {
+                            val emailStatus = selected?.get("emailStatus") as? String
+                            Text(
+                                "Owner email: " + when (emailStatus) {
+                                    "sent" -> "accepted by email provider"
+                                    "sending", "pending" -> "sending / queued"
+                                    "not_configured" -> "not configured — add Resend secrets"
+                                    "failed" -> "failed: ${selected?.get("emailError") ?: "check worker logs"}"
+                                    "no_owner_email" -> "owner email unavailable"
+                                    else -> "status pending"
+                                },
+                                color = if (emailStatus == "sent") Mint else Muted,
+                                fontSize = 10.sp
+                            )
+                        }
                         Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             messages.forEach { message ->
                                 val senderRole = message.getString("senderRole")
