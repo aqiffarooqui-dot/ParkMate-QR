@@ -661,7 +661,7 @@ class MainActivity : ComponentActivity() {
                                 context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).edit().putString("theme", theme).apply()
                             })
                         }
-                        if (isAdmin) AnimatedVisibility(visible = tab == 6, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen(onPremiumClick = { tab = 9 }) }
+                        if (isAdmin) AnimatedVisibility(visible = tab == 6, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen(onPremiumClick = { tab = 9 }, onSupportChatsClick = { tab = 5 }) }
                         if (isAdmin) AnimatedVisibility(visible = tab == 9, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativePremiumAdmin(db, Ink, Panel, Lime, Muted) }
                     }
                 }
@@ -1145,7 +1145,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun NativeAdminScreen(onPremiumClick: () -> Unit) {
+    private fun NativeAdminScreen(onPremiumClick: () -> Unit, onSupportChatsClick: () -> Unit) {
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         var user by remember { mutableStateOf(auth.currentUser) }
@@ -1350,6 +1350,11 @@ class MainActivity : ComponentActivity() {
                     Icon(Icons.Default.Star, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Premium payments & user access")
+                }
+                OutlinedButton(onClick = onSupportChatsClick, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Chat, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Open owner support chats")
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Active users", "Reported issues").forEach { section ->
