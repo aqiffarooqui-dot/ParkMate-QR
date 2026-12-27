@@ -144,6 +144,7 @@ async function pollChatMessages(cutoff) {
       const conversationId = p[1];
       const conversation = await db.collection('adminConversations').doc(conversationId).get();
       if (!conversation.exists || conversation.get('status') !== 'open') continue;
+      if ((timestampMillis(conversation.get('createdAt')) ?? 0) === createdAtMs) continue; // Initial message is already covered by adminAlerts push.
       const uid = asString(conversation.get('uid'));
       if (!uid) continue;
       await dispatch('ADMIN_CONVERSATION_MESSAGE', doc.ref.path, uid, {
@@ -242,7 +243,7 @@ async function sendOwnerAlertEmail(alertDoc, alert) {
   }
 }
 async function pollAdminAlerts(cutoff) {
-  const snapshot = await db.collection('adminAlerts').where('createdAt', '>', cutoff).get();
+  const snapshot = await db.collection('adminAlerts').where('emailStatus', 'in', ['pending', 'failed', 'not_configured', 'sending']).get();
   console.log('PUSH_SCAN_ADMIN_RESULT', JSON.stringify({ recentAlerts: snapshot.size }));
   for (const doc of snapshot.docs) {
     const alert = doc.data();
