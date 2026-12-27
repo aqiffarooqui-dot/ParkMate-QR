@@ -756,7 +756,7 @@ class MainActivity : ComponentActivity() {
             onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
         }
         Column(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).verticalScroll(rememberScrollState()).padding(18.dp),
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).verticalScroll(rememberScrollState()).imePadding().padding(18.dp).padding(bottom = 52.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SectionTitle("Automated parking setup", "Configure Bluetooth-based parking detection. When your car disconnects, ParkMate saves its parking location.")
