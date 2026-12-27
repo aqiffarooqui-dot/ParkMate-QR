@@ -1,5 +1,6 @@
 {
   "versionName": "1.2.8",
   "versionCode": 28,
-  "releaseNotes": "Admin user access controls are now visible in Active Users and Premium Admin. Reports can be deleted in every status. Only Admin can delete support chats; deleting one also removes it from the owner's Inbox. Stability improvements."
+  "releaseNotes": "Admin user access controls are now visible in Active Users and Premium Admin. Reports can be deleted in every status. Only Admin can delete support chats; deleting one also removes it from the owner's Inbox. Stability improvements.",
+  "otaManifestSync": "2026-12-28"
 }
