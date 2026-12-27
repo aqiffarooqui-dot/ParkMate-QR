@@ -1,6 +1,6 @@
 {
-  "versionName": "1.2.4",
-  "versionCode": 24,
-  "releaseNotes": "Fixed native Admin Reported Issues Send Alert feedback with per-report progress, success confirmation and Firestore error details. Includes stability improvements.",
+  "versionName": "1.2.5",
+  "versionCode": 25,
+  "releaseNotes": "Admin-to-owner support chat in Inbox, reply from both sides, resolved conversations lock permanently, QR owner email retry and delivery-status handling, fixed admin alert navigation, compact membership badge beside ParkMate, profile photo on Home, and expanded Account app information.",
   "attempt": 1
 }

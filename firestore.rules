@@ -187,7 +187,7 @@ service cloud.firestore {
         allow get: if chatOwner() || chatVisitor();
         allow list: if chatOwner();
         allow update: if (chatOwner() || chatVisitor())
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'updatedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'lastMessageAt', 'updatedAt'])
           && request.resource.data.lastMessage is string
           && request.resource.data.lastMessage.size() > 0 && request.resource.data.lastMessage.size() <= 1000
           && request.resource.data.lastSenderRole in ['visitor', 'owner']
@@ -344,9 +344,58 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /adminConversations/{conversationId} {
+      function ownerOfConversation() { return request.auth != null && resource.data.uid == request.auth.uid; }
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['uid', 'token', 'registration', 'reportId', 'status', 'createdAt', 'updatedAt', 'lastMessageAt', 'lastMessage', 'lastSenderRole', 'emailStatus'])
+        && request.resource.data.uid is string
+        && request.resource.data.token is string
+        && request.resource.data.registration is string
+        && request.resource.data.reportId is string
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int
+        && request.resource.data.lastMessageAt is int
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastSenderRole == 'admin'
+        && (!('emailStatus' in request.resource.data) || request.resource.data.emailStatus in ['pending', 'no_owner_email']);
+      allow get, list: if isAdmin() || ownerOfConversation();
+      allow update: if (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'closedAt', 'updatedAt', 'lastMessageAt', 'lastMessage', 'lastSenderRole'])
+          && (!('status' in request.resource.data) || request.resource.data.status in ['open', 'resolved'])
+          && (!('closedAt' in request.resource.data) || request.resource.data.closedAt is int)
+          && request.resource.data.lastMessageAt is int)
+        || (ownerOfConversation()
+          && resource.data.status == 'open'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'lastMessageAt', 'updatedAt'])
+          && request.resource.data.lastSenderRole == 'user'
+          && request.resource.data.lastMessage is string
+          && request.resource.data.lastMessage.size() > 0
+          && request.resource.data.lastMessage.size() <= 1000
+          && request.resource.data.lastMessageAt is int
+          && request.resource.data.updatedAt is int);
+      allow delete: if isAdmin();
+      match /messages/{messageId} {
+        function parentConversation() {
+          return get(/databases/$(database)/documents/adminConversations/$(conversationId)).data;
+        }
+        allow get, list: if isAdmin() || (request.auth != null && parentConversation().uid == request.auth.uid);
+        allow create: if parentConversation().status == 'open'
+          && request.resource.data.keys().hasOnly(['text', 'senderUid', 'senderRole', 'createdAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.createdAt is int
+          && ((isAdmin() && request.resource.data.senderRole == 'admin')
+            || (request.auth != null && parentConversation().uid == request.auth.uid && request.resource.data.senderRole == 'user'));
+        allow update, delete: if isAdmin();
+      }
+    }
+
     match /adminAlerts/{alertId} {
       allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(['uid', 'token', 'registration', 'ownerEmail', 'emailStatus', 'title', 'body', 'reportId', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'token', 'registration', 'ownerEmail', 'emailStatus', 'title', 'body', 'reportId', 'conversationId', 'createdAt'])
         && request.resource.data.uid is string
         && request.resource.data.token is string
         && request.resource.data.registration is string
@@ -358,6 +407,7 @@ service cloud.firestore {
         && request.resource.data.body.size() > 0
         && request.resource.data.body.size() <= 300
         && request.resource.data.reportId is string
+        && (!('conversationId' in request.resource.data) || request.resource.data.conversationId is string)
         && request.resource.data.createdAt is int;
       allow get, list: if request.auth != null && resource.data.uid == request.auth.uid;
       allow update, delete: if false;

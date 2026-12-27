@@ -32,7 +32,8 @@ private data class ParkMateInboxItem(
     val registration: String,
     val createdAt: Long,
     val type: String,
-    val destination: Int
+    val destination: Int,
+    val conversationId: String? = null
 )
 
 @Composable
@@ -42,12 +43,13 @@ fun NativeNotificationCenterScreen(
     accent: Color,
     muted: Color,
     onOpenAlerts: () -> Unit,
-    onOpenChat: () -> Unit
+    onOpenChat: (String?) -> Unit
 ) {
     val user = remember { FirebaseAuth.getInstance().currentUser }
     val db = remember { FirebaseFirestore.getInstance() }
     val context = androidx.compose.ui.platform.LocalContext.current
     var items by remember { mutableStateOf<List<ParkMateInboxItem>>(emptyList()) }
+    var isAdmin by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All") }
@@ -56,13 +58,16 @@ fun NativeNotificationCenterScreen(
     }
     var readIds by remember(user?.uid) { mutableStateOf(prefs.getStringSet("read_ids", emptySet())?.toSet() ?: emptySet()) }
 
-    DisposableEffect(user?.uid) {
+    DisposableEffect(user?.uid, isAdmin) {
         val uid = user?.uid
         if (uid.isNullOrBlank()) {
+            isAdmin = false
             loading = false
             items = emptyList()
             onDispose { }
         } else {
+            val adminAccessListener = db.collection("adminUsers").document(uid)
+                .addSnapshotListener { admin, _ -> isAdmin = admin?.getBoolean("active") == true }
             val vehicleListeners = mutableListOf<ListenerRegistration>()
             val collected = linkedMapOf<String, ParkMateInboxItem>()
             fun publish() {
@@ -139,20 +144,53 @@ fun NativeNotificationCenterScreen(
                         return@addSnapshotListener
                     }
                     alerts?.documents.orEmpty().forEach { alert ->
-                        val id = "admin:${alert.id}"
+                        // New alerts are represented by their live support conversation below.
+                        // Keep a fallback inbox item for older alerts created before chat threads existed.
+                        if (alert.getString("conversationId").isNullOrBlank()) {
+                            val id = "admin:${alert.id}"
+                            collected[id] = ParkMateInboxItem(
+                                id = id,
+                                title = alert.getString("title") ?: "ParkMate administrator alert",
+                                body = alert.getString("body") ?: "Please review this update.",
+                                registration = alert.getString("registration") ?: "Account notice",
+                                createdAt = alert.getLong("createdAt") ?: 0L,
+                                type = "Admin",
+                                destination = 5,
+                                conversationId = "legacy_${alert.id}"
+                            )
+                        } else {
+                            collected.remove("admin:${alert.id}")
+                        }
+                    }
+                    publish()
+                }
+            val supportQuery = if (isAdmin) db.collection("adminConversations")
+                else db.collection("adminConversations").whereEqualTo("uid", uid)
+            val supportListener = supportQuery
+                .addSnapshotListener { conversations, conversationError ->
+                    if (conversationError != null) {
+                        loadError = conversationError.localizedMessage ?: "Could not load support conversations."
+                        return@addSnapshotListener
+                    }
+                    conversations?.documents.orEmpty().forEach { conversation ->
+                        val updatedAt = conversation.getLong("lastMessageAt") ?: conversation.getLong("createdAt") ?: 0L
+                        val prefix = "adminconversation:${conversation.id}:"
+                        collected.keys.removeAll { it.startsWith(prefix) }
+                        val id = prefix + updatedAt
                         collected[id] = ParkMateInboxItem(
                             id = id,
-                            title = alert.getString("title") ?: "ParkMate administrator alert",
-                            body = alert.getString("body") ?: "Please review this update.",
-                            registration = alert.getString("registration") ?: "Account notice",
-                            createdAt = alert.getLong("createdAt") ?: 0L,
+                            title = if (conversation.getString("status") == "resolved") "Resolved ParkMate support chat" else if (isAdmin && conversation.getString("lastSenderRole") == "user") "QR owner replied" else "ParkMate support message",
+                            body = conversation.getString("lastMessage") ?: "ParkMate support sent you a message.",
+                            registration = conversation.getString("registration") ?: "ParkMate Support",
+                            createdAt = updatedAt,
                             type = "Admin",
-                            destination = 4
+                            destination = 5,
+                            conversationId = conversation.id
                         )
                     }
                     publish()
                 }
-            onDispose { vehicleListener.remove(); adminListener.remove(); vehicleListeners.forEach { it.remove() } }
+            onDispose { vehicleListener.remove(); adminListener.remove(); adminAccessListener.remove(); supportListener.remove(); vehicleListeners.forEach { it.remove() } }
         }
     }
 
@@ -234,7 +272,7 @@ fun NativeNotificationCenterScreen(
                             val updated = readIds + item.id
                             readIds = updated
                             prefs.edit().putStringSet("read_ids", updated).apply()
-                            if (item.destination == 5) onOpenChat() else onOpenAlerts()
+                            if (item.destination == 5) onOpenChat(item.conversationId) else onOpenAlerts()
                         },
                         colors = CardDefaults.cardColors(containerColor = panel),
                         shape = RoundedCornerShape(20.dp),

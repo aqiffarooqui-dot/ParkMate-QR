@@ -138,12 +138,47 @@ async function pollChatMessages(cutoff) {
     const msg = doc.data();
     const createdAtMs = timestampMillis(msg.createdAt);
     console.log('PUSH_CHAT_MESSAGE_INSPECT', JSON.stringify({ pathHash: crypto.createHash('sha256').update(doc.ref.path).digest('hex').slice(0, 12), senderRole: asString(msg.senderRole, '<missing>'), createdAtType: msg.createdAt === null || msg.createdAt === undefined ? 'missing' : typeof msg.createdAt, createdAtMs, ageMs: createdAtMs === null ? null : Date.now() - createdAtMs }));
-    if (createdAtMs === null || createdAtMs <= cutoff || msg.senderRole !== 'visitor') continue;
-    recentVisitorMessages++;
+    if (createdAtMs === null || createdAtMs <= cutoff) continue;
     const p = doc.ref.path.split('/');
-    if (p.length !== 6 || p[0] !== 'publicVehicles' || p[2] !== 'chats' || p[4] !== 'messages') continue;
+    if (p.length === 4 && p[0] === 'adminConversations' && p[2] === 'messages' && msg.senderRole === 'admin') {
+      const conversationId = p[1];
+      const conversation = await db.collection('adminConversations').doc(conversationId).get();
+      if (!conversation.exists || conversation.get('status') !== 'open') continue;
+      if ((timestampMillis(conversation.get('createdAt')) ?? 0) === createdAtMs) continue; // Initial message is already covered by adminAlerts push.
+      const uid = asString(conversation.get('uid'));
+      if (!uid) continue;
+      await dispatch('ADMIN_CONVERSATION_MESSAGE', doc.ref.path, uid, {
+        kind: 'CHAT_MESSAGE', title: 'New ParkMate support message',
+        body: asString(msg.text, 'ParkMate support sent you a message.').slice(0, 160),
+        registration: asString(conversation.get('registration'), 'ParkMate Support'),
+        token: asString(conversation.get('token')), threadId: conversationId,
+        conversationId, conversationType: 'admin',
+      });
+      continue;
+    }
+    if (p.length === 4 && p[0] === 'adminConversations' && p[2] === 'messages' && msg.senderRole === 'user') {
+      const conversationId = p[1];
+      const conversation = await db.collection('adminConversations').doc(conversationId).get();
+      if (!conversation.exists || conversation.get('status') !== 'open') continue;
+      const admins = await db.collection('adminUsers').where('active', '==', true).get();
+      for (const admin of admins.docs) {
+        if (admin.id === asString(conversation.get('uid'))) continue;
+        await dispatch('ADMIN_CONVERSATION_REPLY', `${doc.ref.path}:${admin.id}`, admin.id, {
+          kind: 'CHAT_MESSAGE', title: 'QR owner replied in ParkMate',
+          body: asString(msg.text, 'A QR owner sent a support reply.').slice(0, 160),
+          registration: asString(conversation.get('registration'), 'ParkMate Support'),
+          token: asString(conversation.get('token')), threadId: conversationId,
+          conversationId, conversationType: 'admin',
+        });
+      }
+      continue;
+    }
+    if (msg.senderRole !== 'visitor' || p.length !== 6 || p[0] !== 'publicVehicles' || p[2] !== 'chats' || p[4] !== 'messages') continue;
+    recentVisitorMessages++;
     matchingPaths++;
     const token = p[1], threadId = p[3];
+    const thread = await db.collection('publicVehicles').doc(token).collection('chats').doc(threadId).get();
+    if (!thread.exists || thread.get('status') === 'resolved' || thread.get('status') === 'closed') continue;
     const vehicle = await resolveVehicle(token);
     if (!vehicle) { console.warn('PUSH_CHAT_OWNER_LOOKUP_MISS', JSON.stringify({ path: doc.ref.path, tokenHint: crypto.createHash('sha256').update(token).digest('hex').slice(0, 10) })); continue; }
     vehiclesResolved++;
@@ -178,19 +213,39 @@ async function pollUrgentAlerts(cutoff) {
   }
   console.log('PUSH_SCAN_URGENT_RESULT', JSON.stringify({ scanned: snapshot.size, recentUrgentAlerts, matchingPaths, vehiclesResolved }));
 }
+async function updateConversationEmailStatus(alert, status, error = '') {
+  const conversationId = asString(alert.conversationId);
+  if (!conversationId) return;
+  await db.collection('adminConversations').doc(conversationId).set({
+    emailStatus: status,
+    emailUpdatedAt: Date.now(),
+    emailError: error || FieldValue.delete(),
+  }, { merge: true });
+}
 async function sendOwnerAlertEmail(alertDoc, alert) {
-  if (alert.emailStatus !== 'pending') return;
+  const currentStatus = asString(alert.emailStatus, 'pending');
+  if (!['pending', 'failed', 'not_configured', 'sending'].includes(currentStatus)) return;
+  const now = Date.now();
+  const lastAttempt = typeof alert.emailUpdatedAt === 'number' ? alert.emailUpdatedAt : 0;
+  // Retry on later five-minute worker runs, including alerts created before the
+  // Resend secrets were configured. Avoid hammering the provider on every poll.
+  if (lastAttempt && now - lastAttempt < 5 * 60 * 1000) return;
   const to = asString(alert.ownerEmail).trim();
   if (!to) {
-    await alertDoc.ref.update({ emailStatus: 'no_owner_email', emailUpdatedAt: Date.now() });
+    await alertDoc.ref.update({ emailStatus: 'no_owner_email', emailUpdatedAt: now });
+    await updateConversationEmailStatus(alert, 'no_owner_email');
     return;
   }
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
-    await alertDoc.ref.update({ emailStatus: 'not_configured', emailUpdatedAt: Date.now() });
+    const configError = 'Add RESEND_API_KEY and RESEND_FROM_EMAIL GitHub Actions secrets to enable owner email.';
+    await alertDoc.ref.update({ emailStatus: 'not_configured', emailUpdatedAt: now, emailError: configError });
+    await updateConversationEmailStatus(alert, 'not_configured', configError);
     console.warn('OWNER_ALERT_EMAIL_NOT_CONFIGURED', JSON.stringify({ alertId: alertDoc.id }));
     return;
   }
   try {
+    await alertDoc.ref.update({ emailStatus: 'sending', emailUpdatedAt: now, emailAttempts: FieldValue.increment(1), emailError: FieldValue.delete() });
+    await updateConversationEmailStatus(alert, 'sending');
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -202,36 +257,112 @@ async function sendOwnerAlertEmail(alertDoc, alert) {
         from: process.env.RESEND_FROM_EMAIL,
         to: [to],
         subject: 'ParkMate QR: Administrator alert for your vehicle',
-        text: `An administrator has reviewed a report associated with your vehicle ${asString(alert.registration, 'registered vehicle')}. Please open ParkMate to view the update.\n\nParkMate QR Support`,
+        text: `An administrator has sent you a message about your vehicle ${asString(alert.registration, 'registered vehicle')}. Open ParkMate and visit Inbox to reply.\\n\\nParkMate QR Support`,
       }),
     });
     if (!response.ok) throw new Error(`Resend returned HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
     await alertDoc.ref.update({ emailStatus: 'sent', emailSentAt: Date.now(), emailError: FieldValue.delete() });
+    await updateConversationEmailStatus(alert, 'sent');
     console.log('OWNER_ALERT_EMAIL_SENT', JSON.stringify({ alertId: alertDoc.id }));
   } catch (error) {
+    const failureMessage = String(error.message || error).slice(0, 300);
     await alertDoc.ref.update({
       emailStatus: 'failed',
       emailUpdatedAt: Date.now(),
-      emailError: String(error.message || error).slice(0, 300),
+      emailError: failureMessage,
     });
+    await updateConversationEmailStatus(alert, 'failed', failureMessage);
     console.error('OWNER_ALERT_EMAIL_FAILED', JSON.stringify({ alertId: alertDoc.id, message: String(error.message || error) }));
   }
 }
+async function migrateLegacyAdminAlerts() {
+  const snapshot = await db.collection('adminAlerts').get();
+  let migrated = 0;
+  for (const alertDoc of snapshot.docs) {
+    const alert = alertDoc.data();
+    if (asString(alert.conversationId) || !asString(alert.uid) || !asString(alert.body)) continue;
+    const conversationId = asString(alert.reportId) || `legacy_${alertDoc.id}`;
+    const createdAt = typeof alert.createdAt === 'number' ? alert.createdAt : Date.now();
+    const conversationRef = db.collection('adminConversations').doc(conversationId);
+    const existing = await conversationRef.get();
+    let reportStatus = 'open';
+    if (asString(alert.reportId)) {
+      const report = await db.collection('publicAbuseReports').doc(asString(alert.reportId)).get();
+      if (report.exists && ['reviewed', 'resolved', 'dismissed'].includes(asString(report.get('status')))) reportStatus = 'resolved';
+    }
+    const existingMessageAt = existing.exists && typeof existing.get('lastMessageAt') === 'number' ? existing.get('lastMessageAt') : 0;
+    const useLegacyMessageAsPreview = !existing.exists || createdAt >= existingMessageAt;
+    await conversationRef.set({
+      uid: asString(alert.uid),
+      token: asString(alert.token),
+      registration: asString(alert.registration, 'Your vehicle'),
+      reportId: asString(alert.reportId, alertDoc.id),
+      status: reportStatus === 'resolved' ? 'resolved' : (existing.exists ? asString(existing.get('status'), reportStatus) : reportStatus),
+      createdAt: existing.exists ? (existing.get('createdAt') || createdAt) : createdAt,
+      updatedAt: useLegacyMessageAsPreview ? createdAt : (existing.get('updatedAt') || createdAt),
+      lastMessageAt: Math.max(existingMessageAt, createdAt),
+      ...(useLegacyMessageAsPreview ? {
+        lastMessage: asString(alert.body).slice(0, 1000),
+        lastSenderRole: 'admin',
+      } : {}),
+      emailStatus: existing.exists ? asString(existing.get('emailStatus'), asString(alert.emailStatus, 'no_owner_email')) : asString(alert.emailStatus, 'no_owner_email'),
+      ...(reportStatus === 'resolved' && !existing.exists ? { closedAt: createdAt } : {}),
+    }, { merge: true });
+    await conversationRef.collection('messages').doc(`legacy_${alertDoc.id}`).set({
+      text: asString(alert.body).slice(0, 1000),
+      senderUid: 'system',
+      senderRole: 'admin',
+      createdAt,
+    }, { merge: true });
+    await alertDoc.ref.update({ conversationId });
+    migrated++;
+  }
+  if (migrated) console.log('ADMIN_ALERTS_MIGRATED_TO_CHAT', JSON.stringify({ migrated }));
+}
+
 async function pollAdminAlerts(cutoff) {
-  const snapshot = await db.collection('adminAlerts').where('createdAt', '>', cutoff).get();
-  console.log('PUSH_SCAN_ADMIN_RESULT', JSON.stringify({ recentAlerts: snapshot.size }));
-  for (const doc of snapshot.docs) {
+  await migrateLegacyAdminAlerts();
+  const [recentSnapshot, emailRetrySnapshot] = await Promise.all([
+    db.collection('adminAlerts').where('createdAt', '>', cutoff).get(),
+    db.collection('adminAlerts').where('emailStatus', 'in', ['pending', 'failed', 'not_configured', 'sending']).get(),
+  ]);
+  const alertsById = new Map();
+  recentSnapshot.docs.forEach(doc => alertsById.set(doc.id, doc));
+  emailRetrySnapshot.docs.forEach(doc => alertsById.set(doc.id, doc));
+  console.log('PUSH_SCAN_ADMIN_RESULT', JSON.stringify({
+    recentAlerts: recentSnapshot.size, emailRetries: emailRetrySnapshot.size,
+  }));
+  for (const doc of alertsById.values()) {
     const alert = doc.data();
     if (!alert.uid || !alert.body) continue;
-    await Promise.allSettled([
-      dispatch('ADMIN_ALERT', doc.ref.path, alert.uid, {
+    const conversationId = asString(alert.conversationId);
+    if (conversationId) {
+      const conversation = await db.collection('adminConversations').doc(conversationId).get();
+      if (!conversation.exists || conversation.get('status') !== 'open') {
+        if (conversation.exists && ['pending', 'failed', 'not_configured', 'sending'].includes(asString(alert.emailStatus, ''))) {
+          const cancelledAt = Date.now();
+          const cancellation = 'Email cancelled because the support conversation was resolved before dispatch.';
+          await doc.ref.update({ emailStatus: 'cancelled', emailUpdatedAt: cancelledAt, emailError: cancellation });
+          await conversation.ref.set({ emailStatus: 'cancelled', emailUpdatedAt: cancelledAt, emailError: cancellation }, { merge: true });
+        }
+        continue;
+      }
+    }
+    const createdAt = typeof alert.createdAt === 'number' ? alert.createdAt : 0;
+    const tasks = [];
+    if (createdAt > cutoff) {
+      tasks.push(dispatch('ADMIN_ALERT', doc.ref.path, alert.uid, {
         kind: 'ADMIN_ALERT', title: asString(alert.title, 'ParkMate administrator alert'),
         body: asString(alert.body).slice(0, 300),
         registration: asString(alert.registration, 'Your vehicle'),
         reportId: asString(alert.reportId, doc.id), token: asString(alert.token),
-      }),
-      sendOwnerAlertEmail(doc, alert),
-    ]);
+        conversationId: asString(alert.conversationId),
+      }));
+    }
+    if (['pending', 'failed', 'not_configured', 'sending'].includes(asString(alert.emailStatus, ''))) {
+      tasks.push(sendOwnerAlertEmail(doc, alert));
+    }
+    await Promise.allSettled(tasks);
   }
 }
 

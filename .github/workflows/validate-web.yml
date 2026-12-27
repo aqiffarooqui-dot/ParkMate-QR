@@ -19,6 +19,8 @@ on:
       - "package.json"
       - "vite.config.ts"
       - "index.html"
+      - "functions/**"
+      - "firestore.rules"
       - ".github/workflows/validate-web.yml"
 
 permissions:

@@ -246,24 +246,65 @@ export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void
   }, onError)
 }
 
-export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emailStatus: string; owner: QROwner }> {
+export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emailStatus: string; owner: QROwner; conversationId: string }> {
   if (!report.owner?.uid) throw new Error('QR owner was not resolved. Alert was not sent.')
+  const now = Date.now()
+  const conversationId = report.id
+  const conversationRef = doc(db, 'adminConversations', conversationId)
+  const firstMessage = `An administrator has sent you a message about ${report.owner.registration}. Please reply here if you need help.`
+  const existingConversation = await getDoc(conversationRef)
+  if (existingConversation.exists()) {
+    if (existingConversation.data().status !== 'open') throw new Error('This support conversation is already resolved and closed.')
+    await updateDoc(conversationRef, { lastMessage: firstMessage, lastSenderRole: 'admin', lastMessageAt: now, updatedAt: now })
+  } else {
+    await setDoc(conversationRef, {
+      uid: report.owner.uid,
+      token: report.token,
+      registration: report.owner.registration,
+      reportId: report.id,
+      status: 'open',
+      createdAt: now,
+      updatedAt: now,
+      lastMessage: firstMessage,
+      lastSenderRole: 'admin',
+      lastMessageAt: now,
+      emailStatus: report.owner.email && report.owner.email !== 'Email unavailable' ? 'pending' : 'no_owner_email',
+    })
+  }
+  await addDoc(collection(conversationRef, 'messages'), {
+    text: firstMessage,
+    senderUid: auth.currentUser?.uid || '',
+    senderRole: 'admin',
+    createdAt: now,
+  })
+  const emailStatus = report.owner.email && report.owner.email !== 'Email unavailable' ? 'pending' : 'no_owner_email'
   await addDoc(collection(db, 'adminAlerts'), {
     uid: report.owner.uid,
     token: report.token,
     registration: report.owner.registration,
-    ownerEmail: report.owner.email !== 'Email unavailable' ? report.owner.email : '',
-    emailStatus: report.owner.email && report.owner.email !== 'Email unavailable' ? 'pending' : 'no_owner_email',
-    title: 'ParkMate QR: Admin alert',
-    body: `An administrator has reviewed a report for ${report.owner.registration}. Please open ParkMate to view the update.`,
+    ownerEmail: emailStatus === 'pending' ? report.owner.email : '',
+    emailStatus,
+    title: 'ParkMate support message',
+    body: firstMessage,
     reportId: report.id,
-    createdAt: Date.now(),
+    conversationId,
+    createdAt: now,
   })
-  return { owner: report.owner, emailStatus: report.owner.email && report.owner.email !== 'Email unavailable' ? 'pending' : 'no_owner_email' }
+  return { owner: report.owner, emailStatus, conversationId }
 }
 
 export async function updateAbuseReportStatus(reportId: string, status: 'reviewed' | 'dismissed') {
-  await updateDoc(doc(db, 'publicAbuseReports', reportId), { status, reviewedAt: Date.now() })
+  const now = Date.now()
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'publicAbuseReports', reportId), { status, reviewedAt: now })
+  if (status === 'reviewed') {
+    const conversationRef = doc(db, 'adminConversations', reportId)
+    const conversation = await getDoc(conversationRef)
+    if (conversation.exists() && conversation.data().status === 'open') {
+      batch.update(conversationRef, { status: 'resolved', closedAt: now, updatedAt: now })
+    }
+  }
+  await batch.commit()
 }
 
 export async function deleteAbuseReport(reportId: string) {
