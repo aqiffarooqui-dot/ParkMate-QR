@@ -2,6 +2,8 @@ package com.parkmate.companion
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -104,7 +106,7 @@ internal fun NativeExpenseTrackerScreen(db:FirebaseFirestore,uid:String,ink:Colo
         }
     }
 
-    Column(Modifier.fillMaxSize().background(ink).padding(16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
+    Column(Modifier.fillMaxSize().background(ink).verticalScroll(rememberScrollState()).imePadding().padding(16.dp).padding(bottom=52.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
         Text("VEHICLE FINANCE",color=accent,fontSize=10.sp,letterSpacing=1.6.sp,fontWeight=FontWeight.Bold)
         Text("Expense Tracker",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.ExtraBold)
         Text("Track fuel, service, repairs, insurance and everyday running costs.",color=muted,fontSize=12.sp)
@@ -138,7 +140,7 @@ internal fun NativeExpenseTrackerScreen(db:FirebaseFirestore,uid:String,ink:Colo
             }
             if(breakdown.isNotEmpty()) Card(colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text("MONTHLY BREAKDOWN",color=accent,fontSize=10.sp,fontWeight=FontWeight.Bold);breakdown.toList().sortedByDescending{it.second}.forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(row.first,color=Color.White,fontSize=12.sp);Text("₹"+ "%.0f".format(row.second),color=muted,fontSize=12.sp)}}}}
             Text("RECENT EXPENSES",color=accent,fontSize=10.sp,fontWeight=FontWeight.Bold)
-            LazyColumn(Modifier.weight(1f,fill=false),verticalArrangement=Arrangement.spacedBy(7.dp),contentPadding=PaddingValues(bottom=20.dp)){
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max=320.dp),verticalArrangement=Arrangement.spacedBy(7.dp),contentPadding=PaddingValues(bottom=36.dp)){
                 items(expenses,key={it.id}){item->
                     Card(colors=CardDefaults.cardColors(containerColor=panel)){
                         Row(Modifier.fillMaxWidth().padding(11.dp),verticalAlignment=Alignment.CenterVertically){
