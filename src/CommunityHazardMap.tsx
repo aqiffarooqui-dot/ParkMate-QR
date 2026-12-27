@@ -16,8 +16,8 @@ export default function CommunityHazardMap({ items }: { items: Hazard[] }) {
   const [radius, setRadius] = useState(25)
   const [note, setNote] = useState('')
   const selected = items.find(item => item.id === selectedId) ?? items[0] ?? null
-  const nearby = useMemo(() => {
-    if (!viewerLocation) return items
+  const nearby = useMemo((): (Hazard & { distance: number | null })[] => {
+    if (!viewerLocation) return items.map(item => ({ ...item, distance: null }))
     return items.map(item => ({ ...item, distance: distanceKm(viewerLocation, item) }))
       .filter(item => item.distance <= radius)
       .sort((a, b) => a.distance - b.distance)
@@ -47,7 +47,7 @@ export default function CommunityHazardMap({ items }: { items: Hazard[] }) {
     </div>
     {note && <p className="ai-guardian-disclaimer" role="status">{note}</p>}
     <div className="hazard-map-layout">
-      <div className="hazard-map-list">{nearby.map(item => <button type="button" key={item.id} className={selected?.id === item.id ? 'hazard-map-item active' : 'hazard-map-item'} onClick={() => setSelectedId(item.id)}><strong>{item.category}</strong><span>{item.details}</span><small>{item.status.toUpperCase()} · {viewerLocation ? item.distance.toFixed(1) + ' km away' : new Date(item.createdAt).toLocaleDateString()}</small></button>)}{!nearby.length && <p className="ai-guardian-disclaimer">{viewerLocation ? 'No reports in this radius. Increase the radius to explore more.' : 'No reports available to map yet.'}</p>}</div>
+      <div className="hazard-map-list">{nearby.map(item => <button type="button" key={item.id} className={selected?.id === item.id ? 'hazard-map-item active' : 'hazard-map-item'} onClick={() => setSelectedId(item.id)}><strong>{item.category}</strong><span>{item.details}</span><small>{item.status.toUpperCase()} · {viewerLocation ? (item.distance ?? 0).toFixed(1) + ' km away' : new Date(item.createdAt).toLocaleDateString()}</small></button>)}{!nearby.length && <p className="ai-guardian-disclaimer">{viewerLocation ? 'No reports in this radius. Increase the radius to explore more.' : 'No reports available to map yet.'}</p>}</div>
       <div className="hazard-map-frame">{selected ? <iframe title={'Map location for ' + selected.category} src={mapUrl} loading="lazy" referrerPolicy="no-referrer" /> : <p>Select a report to view its location.</p>}</div>
     </div>
     <p className="road-hub-disclaimer">The “Find near me” location is used only in this browser session to sort reports; it is not submitted to ParkMate. Do not interact with the map while driving.</p>
