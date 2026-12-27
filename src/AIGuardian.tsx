@@ -18,7 +18,7 @@ function answerQuestion(question: string, vehicle: Vehicle, docs: CareDoc[], ser
     const state = days < 0 ? `expired ${Math.abs(days)} day(s) ago` : days === 0 ? 'expires today' : `${days} day(s) remaining`
     return `${d.type}: ${dateLabel(d.expiryDate)} — ${state}.`
   }).join('\n')
-  const docType = /insurance|bima/.test(q) ? 'Insurance' : /puc|pollution/.test(q) ? 'PUC' : /\\brc\\b|registration|आरसी/.test(q) ? 'RC' : null
+  const docType = /insurance|bima/.test(q) ? 'Insurance' : /puc|pollution/.test(q) ? 'PUC' : /\brc\b|registration|आरसी/.test(q) ? 'RC' : null
 
   if (/help|what can|kya kar|madad|pooch|ask/.test(q) && !/expiry|expire|service/.test(q)) {
     return 'I can check your saved RC/Insurance/PUC expiry, show overdue or upcoming documents, summarise service history, estimate distance to a service target you entered, and show your vehicle profile. Try: “Which document expires next?”, “Show expired documents”, “Meri last service kab thi?”, or “How many km to my next service?”.'
