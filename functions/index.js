@@ -1,6 +1,8 @@
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getAuth } = require("firebase-admin/auth");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getMessaging } = require("firebase-admin/messaging");
 
 initializeApp();
@@ -145,3 +147,102 @@ exports.sendParkMateChatMessage = onDocumentCreated(
     await Promise.all(invalid.map((ref) => ref.delete()));
   }
 );
+
+// Admin-only QR owner resolution. Admin SDK bypasses client collectionGroup
+// rule/index edge cases while keeping owner identity private from public QR pages.
+async function requireParkMateAdmin(request) {
+  if (!request.auth || !request.auth.uid) throw new HttpsError("unauthenticated", "Sign in with your ParkMate admin account.");
+  const admin = await db.collection("adminUsers").doc(request.auth.uid).get();
+  if (!admin.exists || admin.get("active") !== true) throw new HttpsError("permission-denied", "Administrator access is required.");
+  return request.auth.uid;
+}
+
+async function findQROwner(token) {
+  if (typeof token !== "string" || !/^[a-f0-9]{32}$/i.test(token)) {
+    throw new HttpsError("invalid-argument", "The report QR ID is invalid.");
+  }
+  const matches = await db.collectionGroup("vehicles").where("qrToken", "==", token).limit(2).get();
+  if (matches.empty) throw new HttpsError("not-found", "No registered vehicle currently matches this QR ID.");
+  if (matches.size > 1) throw new HttpsError("failed-precondition", "This QR ID matches more than one vehicle. Alert blocked for safety.");
+  const vehicleDoc = matches.docs[0];
+  const parts = vehicleDoc.ref.path.split("/");
+  if (parts.length !== 4 || parts[0] !== "users" || parts[2] !== "vehicles") {
+    throw new HttpsError("failed-precondition", "The QR owner record has an unexpected path.");
+  }
+  const uid = parts[1];
+  const vehicle = vehicleDoc.data();
+  const publicSnapshot = await db.collection("publicVehicles").doc(token).get();
+  if (publicSnapshot.exists && publicSnapshot.get("vehicleId") !== vehicleDoc.id) {
+    throw new HttpsError("failed-precondition", "The public QR record does not match the private vehicle record.");
+  }
+  const profileSnapshot = await db.collection("userProfiles").doc(uid).get();
+  let authUser = null;
+  try { authUser = await getAuth().getUser(uid); } catch (error) {
+    if (error.code !== "auth/user-not-found") throw error;
+  }
+  const profile = profileSnapshot.exists ? profileSnapshot.data() : {};
+  const email = (typeof profile.email === "string" && profile.email.trim()) || authUser?.email || "";
+  const displayName = (typeof profile.displayName === "string" && profile.displayName.trim()) || authUser?.displayName || "";
+  const publicVehicle = publicSnapshot.exists ? publicSnapshot.data() : {};
+  return {
+    uid,
+    email,
+    displayName: displayName || "Name not provided",
+    vehicleDisplayName: String(vehicle.displayName || ""),
+    registration: String(vehicle.registration || publicVehicle.registration || "Unknown vehicle"),
+    makeModel: String(vehicle.makeModel || publicVehicle.makeModel || ""),
+    type: String(vehicle.type || publicVehicle.type || "Unknown"),
+    color: String(vehicle.color || publicVehicle.color || ""),
+    vehicleId: vehicleDoc.id,
+  };
+}
+
+exports.resolveParkMateQROwner = onCall(async (request) => {
+  await requireParkMateAdmin(request);
+  const owner = await findQROwner(request.data?.token);
+  return { owner };
+});
+
+exports.sendParkMateQROwnerAdminAlert = onCall(async (request) => {
+  await requireParkMateAdmin(request);
+  const token = request.data?.token;
+  const reportId = typeof request.data?.reportId === "string" ? request.data.reportId : "";
+  if (!reportId) throw new HttpsError("invalid-argument", "The report reference is missing.");
+  const owner = await findQROwner(token);
+  const alertRef = await db.collection("adminAlerts").add({
+    uid: owner.uid,
+    token,
+    registration: owner.registration,
+    title: "ParkMate QR: Admin alert",
+    body: `An administrator has reviewed a report for ${owner.registration}. Please open ParkMate to view the update.`,
+    reportId,
+    createdAt: Date.now(),
+  });
+
+  // Resend is optional until a verified sender and API key are configured.
+  // The in-app/FCM alert is still dispatched independently by the trigger above.
+  let emailStatus = "not_configured";
+  if (owner.email && process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) {
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: process.env.RESEND_FROM_EMAIL,
+          to: [owner.email],
+          subject: "ParkMate QR: An administrator has contacted you",
+          text: `An administrator has reviewed a report associated with your vehicle ${owner.registration}. Please open ParkMate to view the update.`,
+        }),
+      });
+      if (!response.ok) throw new Error(`Resend returned HTTP ${response.status}`);
+      emailStatus = "sent";
+    } catch (error) {
+      emailStatus = "failed";
+      console.error("PARKMATE_OWNER_EMAIL_FAILED", { reportId, uid: owner.uid, message: String(error.message || error) });
+    }
+  } else if (!owner.email) {
+    emailStatus = "no_owner_email";
+  }
+  await alertRef.set({ emailStatus, emailAttemptedAt: Date.now() }, { merge: true });
+  return { owner, emailStatus, alertId: alertRef.id };
+});
