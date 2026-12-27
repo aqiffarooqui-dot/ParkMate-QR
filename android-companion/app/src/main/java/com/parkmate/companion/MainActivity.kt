@@ -396,6 +396,7 @@ class MainActivity : ComponentActivity() {
         var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).getString("theme", "Midnight") ?: "Midnight") }
         LaunchedEffect(selectedTheme) { applyParkMatePalette(selectedTheme) }
         var tab by remember { mutableStateOf(if (launchActivity?.intent?.getBooleanExtra("openChat", false) == true) 16 else 0) }
+        var requestedChatConversationId by remember { mutableStateOf<String?>(null) }
         var tabHistory by remember { mutableStateOf(listOf(tab)) }
         LaunchedEffect(tab) { if (tabHistory.lastOrNull() != tab) tabHistory = tabHistory + tab }
         LaunchedEffect(Unit) { launchActivity?.intent?.removeExtra("openChat") }
@@ -605,13 +606,13 @@ class MainActivity : ComponentActivity() {
                     } else {
                         AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen(onNavigate = { destination -> tab = destination }) }
                         AnimatedVisibility(visible = tab == 16, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
-                            NativeNotificationCenterScreen(ink = Ink, panel = Panel, accent = Lime, muted = Muted, onOpenAlerts = { tab = 4 }, onOpenChat = { tab = 5 })
+                            NativeNotificationCenterScreen(ink = Ink, panel = Panel, accent = Lime, muted = Muted, onOpenAlerts = { tab = 4 }, onOpenChat = { conversationId -> requestedChatConversationId = conversationId; tab = 5 })
                         }
                         AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen(onNavigate = { destination -> tab = destination }) }
                         AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
                         AnimatedVisibility(visible = tab == 3, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingHistoryScreen() }
                         AnimatedVisibility(visible = tab == 4, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeParkingAlertsScreen() }
-                        AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen() }
+                        AnimatedVisibility(visible = tab == 5, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeChatInboxScreen(requestedConversationId = requestedChatConversationId, onConversationOpened = { requestedChatConversationId = null }) }
                         AnimatedVisibility(visible = tab == 15, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeRoadSafetyScreen() }
                         AnimatedVisibility(visible = tab == 17, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { signedInUser?.let { NativeAppIconScreen(db, it.uid, Ink, Panel, Lime, Muted) } }
                         AnimatedVisibility(visible = tab == 18, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { signedInUser?.let { NativeExpenseTrackerScreen(db, it.uid, Ink, Panel, Lime, Muted) } }
@@ -3027,7 +3028,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun NativeChatInboxScreen() {
+    private fun NativeChatInboxScreen(requestedConversationId: String? = null, onConversationOpened: () -> Unit = {}) {
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         val uid = auth.currentUser?.uid
@@ -3124,6 +3125,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 onDispose { listener.remove() }
+            }
+        }
+        LaunchedEffect(requestedConversationId, conversations) {
+            val requested = requestedConversationId
+            if (!requested.isNullOrBlank()) {
+                val match = conversations.firstOrNull { it["kind"] == "admin" && it["id"] == requested }
+                if (match != null) {
+                    selected = match
+                    onConversationOpened()
+                }
             }
         }
         DisposableEffect(selected?.get("token"), selected?.get("id"), selected?.get("kind")) {
