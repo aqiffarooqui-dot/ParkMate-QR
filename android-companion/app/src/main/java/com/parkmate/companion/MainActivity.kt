@@ -1147,6 +1147,8 @@ class MainActivity : ComponentActivity() {
         var accessGranted by remember { mutableStateOf(false) }
         var ownerInfo by remember { mutableStateOf<Map<String, Triple<String, String, String>>>(emptyMap()) }
         var ownerEmails by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+        var ownerLookupErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+        var ownerLookupStarted by remember { mutableStateOf<Set<String>>(emptySet()) }
         var qrInventory by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
         var qrOwnerProfiles by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
         var pendingDeleteReport by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
@@ -1209,23 +1211,61 @@ class MainActivity : ComponentActivity() {
             }
         }
         LaunchedEffect(reports, qrInventory, accessGranted) {
-            if (!accessGranted || qrInventory.isEmpty()) return@LaunchedEffect
+            if (!accessGranted) return@LaunchedEffect
             reports.forEach { report ->
-                val token = report.getString("token") ?: return@forEach
-                if (ownerInfo.containsKey(report.id)) return@forEach
-                // Match the report QR ID against the exact inventory already loaded
-                // for the Admin Active users screen; avoid a second collectionGroup query.
-                val vehicle = qrInventory.firstOrNull { it.getString("qrToken") == token } ?: return@forEach
-                val ownerUid = vehicle.reference.parent.parent?.id ?: return@forEach
-                db.collection("userProfiles").document(ownerUid).get().addOnSuccessListener { profile ->
-                    val email = profile.getString("email")?.takeIf { it.isNotBlank() } ?: ""
-                    val name = profile.getString("displayName")?.takeIf { it.isNotBlank() }
-                        ?: email.ifBlank { "ParkMate user" }
-                    val registration = vehicle.getString("registration") ?: "Vehicle"
-                    val model = vehicle.getString("makeModel") ?: ""
-                    val qrName = vehicle.getString("displayName")?.takeIf { it.isNotBlank() } ?: model
-                    ownerInfo = ownerInfo + (report.id to Triple(name, listOf(qrName, registration, model).filter { it.isNotBlank() }.distinct().joinToString(" · "), ownerUid))
-                    ownerEmails = ownerEmails + (report.id to email)
+                if (ownerInfo.containsKey(report.id) || ownerLookupStarted.contains(report.id)) return@forEach
+                val token = report.getString("token")?.trim().orEmpty()
+                if (token.isBlank()) {
+                    ownerLookupErrors = ownerLookupErrors + (report.id to "This report has no QR ID.")
+                    ownerLookupStarted = ownerLookupStarted + report.id
+                    return@forEach
+                }
+                ownerLookupStarted = ownerLookupStarted + report.id
+                fun resolveVehicle(vehicle: com.google.firebase.firestore.DocumentSnapshot?) {
+                    if (vehicle == null || !vehicle.exists()) {
+                        ownerLookupErrors = ownerLookupErrors + (report.id to "QR ID was not found in the active vehicle inventory or public QR mapping.")
+                        return
+                    }
+                    val ownerUid = vehicle.reference.parent.parent?.id
+                    if (ownerUid.isNullOrBlank()) {
+                        ownerLookupErrors = ownerLookupErrors + (report.id to "Vehicle was found, but its owner account could not be identified.")
+                        return
+                    }
+                    db.collection("userProfiles").document(ownerUid).get()
+                        .addOnSuccessListener { profile ->
+                            val email = profile.getString("email")?.takeIf { it.isNotBlank() }.orEmpty()
+                            val name = profile.getString("displayName")?.takeIf { it.isNotBlank() }
+                                ?: email.ifBlank { "ParkMate user" }
+                            val registration = vehicle.getString("registration") ?: "Vehicle"
+                            val model = vehicle.getString("makeModel").orEmpty()
+                            val qrName = vehicle.getString("displayName")?.takeIf { it.isNotBlank() } ?: model
+                            ownerInfo = ownerInfo + (report.id to Triple(name, listOf(qrName, registration, model).filter { it.isNotBlank() }.distinct().joinToString(" · "), ownerUid))
+                            ownerEmails = ownerEmails + (report.id to email)
+                            ownerLookupErrors = ownerLookupErrors - report.id
+                        }
+                        .addOnFailureListener { error ->
+                            ownerLookupErrors = ownerLookupErrors + (report.id to "Vehicle owner found, but profile lookup failed: \${error.localizedMessage ?: "Firestore read denied"}.")
+                        }
+                }
+                val exactMatch = qrInventory.firstOrNull {
+                    it.getString("qrToken")?.trim()?.equals(token, ignoreCase = true) == true
+                }
+                if (exactMatch != null) {
+                    resolveVehicle(exactMatch)
+                } else {
+                    db.collection("publicVehicles").document(token).get()
+                        .addOnSuccessListener { publicQr ->
+                            val vehicleId = publicQr.getString("vehicleId")?.trim().orEmpty()
+                            val mappedVehicle = qrInventory.firstOrNull { vehicle ->
+                                vehicle.id == vehicleId ||
+                                    vehicle.getString("vehicleId") == vehicleId ||
+                                    vehicle.getString("id") == vehicleId
+                            }
+                            resolveVehicle(mappedVehicle)
+                        }
+                        .addOnFailureListener { error ->
+                            ownerLookupErrors = ownerLookupErrors + (report.id to "QR owner lookup failed: \${error.localizedMessage ?: "Firestore read denied"}.")
+                        }
                 }
             }
         }
@@ -1374,9 +1414,20 @@ class MainActivity : ComponentActivity() {
                             Text("QR ID: ${token.ifBlank { "Unknown" }}", color = Muted, fontSize = 10.sp)
                             var alertText by remember(report.id) { mutableStateOf("A complaint has been received for your vehicle QR. Please review it in ParkMate.") }
                             OutlinedTextField(value = alertText, onValueChange = { alertText = it.take(300) }, label = { Text("Alert message to QR owner") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                            ownerLookupErrors[report.id]?.let { lookupError ->
+                                Text(lookupError, color = Color(0xFFFFB4AB), fontSize = 11.sp)
+                                TextButton(onClick = {
+                                    ownerLookupStarted = ownerLookupStarted - report.id
+                                    ownerLookupErrors = ownerLookupErrors - report.id
+                                }) { Text("Retry QR owner lookup", color = Mint) }
+                            }
                             OutlinedButton(
                                 onClick = {
-                                    val target = owner ?: return@OutlinedButton
+                                    val target = owner
+                                    if (target == null) {
+                                        message = ownerLookupErrors[report.id] ?: "QR owner details are still loading. Please retry shortly."
+                                        return@OutlinedButton
+                                    }
                                     if (alertText.isBlank()) { message = "Enter an alert message first."; return@OutlinedButton }
                                     busyId = report.id
                                     val ownerEmail = ownerEmails[report.id].orEmpty()
@@ -1391,7 +1442,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                         .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not send the owner alert." }
                                 },
-                                enabled = owner != null && busyId != report.id,
+                                enabled = busyId != report.id,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Mint)
                             ) { Text(if (busyId == report.id) "Sending alert…" else "Send alert to QR owner") }
