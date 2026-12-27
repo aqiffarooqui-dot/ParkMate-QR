@@ -347,7 +347,7 @@ service cloud.firestore {
     match /adminConversations/{conversationId} {
       function ownerOfConversation() { return request.auth != null && resource.data.uid == request.auth.uid; }
       allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(['uid', 'token', 'registration', 'reportId', 'status', 'createdAt', 'updatedAt', 'lastMessage', 'lastSenderRole'])
+        && request.resource.data.keys().hasOnly(['uid', 'token', 'registration', 'reportId', 'status', 'createdAt', 'updatedAt', 'lastMessage', 'lastSenderRole', 'emailStatus'])
         && request.resource.data.uid is string
         && request.resource.data.token is string
         && request.resource.data.registration is string
@@ -356,7 +356,8 @@ service cloud.firestore {
         && request.resource.data.createdAt is int
         && request.resource.data.updatedAt is int
         && request.resource.data.lastMessage is string
-        && request.resource.data.lastSenderRole == 'admin';
+        && request.resource.data.lastSenderRole == 'admin'
+        && (!('emailStatus' in request.resource.data) || request.resource.data.emailStatus in ['pending', 'no_owner_email']);
       allow get, list: if isAdmin() || ownerOfConversation();
       allow update: if (isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'closedAt', 'updatedAt', 'lastMessage', 'lastSenderRole'])
