@@ -506,3 +506,4 @@ service cloud.firestore {
 }
 
 // Production rules deployment is automated for reviewed updates on ota-release-ready.
+// AI Guardian community hazard access is restricted to active signed-in accounts.
