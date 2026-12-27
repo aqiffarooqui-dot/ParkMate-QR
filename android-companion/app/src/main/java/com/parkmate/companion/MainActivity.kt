@@ -411,23 +411,28 @@ class MainActivity : ComponentActivity() {
             auth.addAuthStateListener(listener)
             onDispose { auth.removeAuthStateListener(listener) }
         }
-        LaunchedEffect(signedInUser?.uid) {
+        DisposableEffect(signedInUser?.uid) {
             val uid = signedInUser?.uid
-            if (uid == null) { accountAccessReady = true; return@LaunchedEffect }
-            accountAccessReady = false
-            db.collection("accountAccess").document(uid).get()
-                .addOnSuccessListener { access ->
-                    if (access.exists() && access.getBoolean("enabled") == false) {
-                        android.util.Log.w("ParkMateAccess", "Account access disabled by administrator; signing out.")
-                        auth.signOut()
-                    } else {
-                        accountAccessReady = true
+            if (uid == null) {
+                accountAccessReady = true
+                onDispose { }
+            } else {
+                accountAccessReady = false
+                val accessListener = db.collection("accountAccess").document(uid)
+                    .addSnapshotListener { access, error ->
+                        if (error != null || access == null) {
+                            android.util.Log.e("ParkMateAccess", "Could not verify account access: ${error?.message}")
+                            accountAccessReady = false
+                        } else if (access.exists() && access.getBoolean("enabled") == false) {
+                            android.util.Log.w("ParkMateAccess", "Account access disabled by administrator; signing out.")
+                            accountAccessReady = true
+                            auth.signOut()
+                        } else {
+                            accountAccessReady = true
+                        }
                     }
-                }
-                .addOnFailureListener { error ->
-                    android.util.Log.e("ParkMateAccess", "Could not verify account access: ${error.message}", error)
-                    accountAccessReady = false
-                }
+                onDispose { accessListener.remove() }
+            }
         }
         LaunchedEffect(signedInUser?.uid, accountAccessReady) {
             val uid = signedInUser?.uid ?: return@LaunchedEffect
