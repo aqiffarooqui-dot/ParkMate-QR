@@ -38,6 +38,12 @@ private data class GuardianService(val id: String, val date: String, val odomete
 fun NativeAIGuardianScreen(uid: String, ink: Color, panel: Color, accent: Color, muted: Color) {
     val context = LocalContext.current
     val db = remember { FirebaseFirestore.getInstance() }
+    val llmController = remember { LocalLlmController(context) }
+    val llmState by llmController.state.collectAsState()
+    DisposableEffect(llmController) {
+        llmController.refresh()
+        onDispose { llmController.close() }
+    }
     var vehicles by remember { mutableStateOf<List<GuardianVehicle>>(emptyList()) }
     var selected by remember { mutableStateOf<GuardianVehicle?>(null) }
     var documents by remember { mutableStateOf<List<GuardianDocument>>(emptyList()) }
@@ -167,12 +173,51 @@ fun NativeAIGuardianScreen(uid: String, ink: Color, panel: Color, accent: Color,
         }
         Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("LOCAL VEHICLE COPILOT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                OutlinedTextField(question, { question = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Ask in English or Hindi") })
-                Button(onClick = { if (question.isNotBlank()) { answer = localAnswer(question); question = ""; status = "Answered on this device." } }, enabled = selected != null && question.isNotBlank()) { Text("Ask locally") }
+                Text("ON-DEVICE AI COPILOT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Optional Qwen3 0.6B · Apache-2.0 · runs locally after download", color = muted, fontSize = 11.sp)
+                if (!llmState.modelReady) {
+                    if (llmState.downloading) {
+                        LinearProgressIndicator(progress = llmState.progress, modifier = Modifier.fillMaxWidth())
+                        Text("Downloading model: ${(llmState.progress * 100).toInt()}%", color = accent, fontSize = 12.sp)
+                    } else {
+                        Button(onClick = { llmController.downloadModel() }) { Text("Download offline AI · 614 MB (Wi-Fi only)") }
+                    }
+                } else {
+                    Button(onClick = { llmController.load() }, enabled = !llmState.loading && !llmState.ready) {
+                        Text(if (llmState.loading) "Loading model…" else if (llmState.ready) "Offline AI loaded" else "Load offline AI")
+                    }
+                }
+                Text(llmState.status, color = muted, fontSize = 11.sp)
+                if (llmState.ready) {
+                    OutlinedTextField(question, { question = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Ask the on-device AI in Hindi or English") })
+                    Button(
+                        onClick = {
+                            val prompt = question.trim()
+                            val contextText = buildString {
+                                append("Selected vehicle: ${selected?.name ?: "None"}; registration: ${selected?.registration ?: "not saved"}.")
+                                append("\\nSaved documents: ")
+                                append(if (documents.isEmpty()) "none" else documents.joinToString("; ") { "${it.type} expiry ${it.expiry}" })
+                                append("\\nSaved service history: ")
+                                append(if (services.isEmpty()) "none" else services.take(12).joinToString("; ") { "${it.date}: ${it.details}, odometer ${it.odometer} km, next service date ${it.nextDate}, next target ${it.nextOdometer} km" })
+                                append("\\nUse these records only; they may be incomplete or outdated.")
+                            }
+                            llmController.send(prompt, contextText)
+                            question = ""
+                        },
+                        enabled = question.isNotBlank() && !llmState.busy
+                    ) { Text(if (llmState.busy) "Thinking on device…" else "Ask offline AI") }
+                    if (llmState.reply.isNotBlank()) Text(llmState.reply, color = Color.White, fontSize = 13.sp)
+                    TextButton(onClick = { tts?.speak(llmState.reply, TextToSpeech.QUEUE_FLUSH, null, "parkmate-offline-answer") }, enabled = llmState.reply.isNotBlank()) {
+                        Text("Read AI answer aloud", color = accent)
+                    }
+                }
+                llmState.error?.let { Text(it, color = Color(0xFFFF9A9A), fontSize = 11.sp) }
+                Divider(color = Color.White.copy(alpha = 0.10f))
+                Text("Quick local lookup (no model required)", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(question, { question = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Insurance / PUC / RC / service") })
+                Button(onClick = { if (question.isNotBlank()) { answer = localAnswer(question); question = ""; status = "Answered on this device." } }, enabled = selected != null && question.isNotBlank()) { Text("Ask using saved records") }
                 Text(answer, color = Color.White, fontSize = 13.sp)
-                TextButton(onClick = { tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "parkmate-local-answer") }) { Text("Read answer aloud", color = accent) }
-                Text("Rule-based local assistant. It does not send your question or saved records to a cloud AI provider.", color = muted, fontSize = 10.sp)
+                Text("The model download is optional. Prompts and vehicle records are processed on this phone after the model is installed; no Gemini or cloud AI inference is used.", color = muted, fontSize = 10.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(20.dp)) {
