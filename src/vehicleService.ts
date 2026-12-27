@@ -311,6 +311,10 @@ export async function deleteAbuseReport(reportId: string) {
   await deleteDoc(doc(db, 'publicAbuseReports', reportId))
 }
 
+export async function deleteAdminAlert(alertId: string) {
+  await deleteDoc(doc(db, 'adminAlerts', alertId))
+}
+
 
 const parkingHistoryCollection = (uid: string, vehicleId: string) =>
   collection(db, 'users', uid, 'vehicles', vehicleId, 'parkingHistory')
