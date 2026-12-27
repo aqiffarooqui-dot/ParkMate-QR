@@ -1,5 +1,6 @@
-import { addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { auth, db } from './firebase'
+import { getFunctions, httpsCallable } from 'firebase/functions'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const vehicleCollection = (uid: string) => collection(db, 'users', uid, 'vehicles')
@@ -150,58 +151,25 @@ export async function submitAbuseReport(token: string, reason: string, details: 
   })
 }
 
-export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<AbuseReport[]> {
-  return Promise.all(reports.map(async report => {
-    try {
-      // Start from the exact QR token. Errors are surfaced to the admin instead of hidden.
-      const publicSnapshot = await getDoc(publicVehicleDoc(report.token))
-      if (!publicSnapshot.exists()) return { ...report, ownerLookupError: 'QR vehicle record not found. It may have been disabled or removed.' }
-      const publicVehicle = publicSnapshot.data()
-      const vehicleId = typeof publicVehicle.vehicleId === 'string' ? publicVehicle.vehicleId : ''
-      if (!vehicleId) return { ...report, ownerLookupError: 'QR record is missing its vehicle reference.' }
+type QROwner = NonNullable<AbuseReport['owner']>
+const functions = getFunctions()
 
-      let resolved: { uid: string; email: string; displayName: string; vehicle: Record<string, unknown> } | null = null
-      // Resolve ownership from the private users/{uid}/vehicles collection.
-      // The public QR document intentionally contains no Firebase UID.
-      const ownedVehicles = await getDocs(query(
-        collectionGroup(db, 'vehicles'),
-        where('qrToken', '==', report.token),
-        limit(1),
-      ))
-      if (!ownedVehicles.empty) {
-        const vehicleSnapshot = ownedVehicles.docs[0]
-        const pathParts = vehicleSnapshot.ref.path.split('/')
-        const uid = pathParts.length >= 4 ? pathParts[1] : ''
-        if (uid && vehicleSnapshot.data().qrToken === report.token) {
-          const profileSnapshot = await getDoc(doc(db, 'userProfiles', uid))
-          const profile = profileSnapshot.exists() ? profileSnapshot.data() : {}
-          resolved = {
-            uid,
-            email: typeof profile.email === 'string' ? profile.email : 'Email unavailable',
-            displayName: typeof profile.displayName === 'string' && profile.displayName.trim() ? profile.displayName : 'Name not provided',
-            vehicle: vehicleSnapshot.data(),
-          }
-        }
-      }
-      if (!resolved) return { ...report, ownerLookupError: 'Owner account could not be matched to this QR. Confirm that the user profile and vehicle QR token are synced.' }
-      return {
-        ...report,
-        owner: {
-          uid: resolved.uid,
-          email: resolved.email,
-          displayName: resolved.displayName,
-          vehicleDisplayName: typeof resolved.vehicle.displayName === 'string' ? resolved.vehicle.displayName : '',
-          registration: typeof resolved.vehicle.registration === 'string' ? resolved.vehicle.registration : (typeof publicVehicle.registration === 'string' ? publicVehicle.registration : 'Unknown vehicle'),
-          makeModel: typeof resolved.vehicle.makeModel === 'string' ? resolved.vehicle.makeModel : (typeof publicVehicle.makeModel === 'string' ? publicVehicle.makeModel : ''),
-          type: typeof resolved.vehicle.type === 'string' ? resolved.vehicle.type : (typeof publicVehicle.type === 'string' ? publicVehicle.type : 'Unknown'),
-          color: typeof resolved.vehicle.color === 'string' ? resolved.vehicle.color : (typeof publicVehicle.color === 'string' ? publicVehicle.color : ''),
-        },
-        ownerLookupError: undefined,
-      }
-    } catch (error) {
-      return { ...report, ownerLookupError: error instanceof Error ? error.message : 'Owner and vehicle lookup failed.' }
-    }
-  }))
+export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<AbuseReport[]> {
+  const tokens = [...new Set(reports.map(report => report.token))]
+  if (!tokens.length) return reports
+  try {
+    const resolveOwners = httpsCallable<{ tokens: string[] }, { owners: Record<string, QROwner>; errors: Record<string, string> }>(functions, 'resolveParkMateQROwners')
+    const result = await resolveOwners({ tokens })
+    return reports.map(report => {
+      const owner = result.data.owners[report.token]
+      return owner
+        ? { ...report, owner, ownerLookupError: undefined }
+        : { ...report, owner: undefined, ownerLookupError: result.data.errors[report.token] || 'QR owner was not found.' }
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Backend QR owner lookup failed.'
+    return reports.map(report => ({ ...report, owner: undefined, ownerLookupError: message }))
+  }
 }
 
 export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void, onError: (error: Error) => void) {
@@ -211,17 +179,10 @@ export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void
   }, onError)
 }
 
-export async function sendQROwnerAdminAlert(report: AbuseReport) {
-  if (!report.owner?.uid) throw new Error('Owner details are not available. Resolve the QR owner before sending an alert.')
-  await addDoc(collection(db, 'adminAlerts'), {
-    uid: report.owner.uid,
-    token: report.token,
-    registration: report.owner.registration,
-    title: 'ParkMate QR: Admin alert',
-    body: `An administrator has reviewed a report for ${report.owner.registration}. Please open ParkMate to view the update.`,
-    reportId: report.id,
-    createdAt: Date.now(),
-  })
+export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emailStatus: string; owner: QROwner }> {
+  const sendAlert = httpsCallable<{ token: string; reportId: string }, { owner: QROwner; emailStatus: string }>(functions, 'sendParkMateQROwnerAdminAlert')
+  const result = await sendAlert({ token: report.token, reportId: report.id })
+  return { owner: result.data.owner, emailStatus: result.data.emailStatus }
 }
 
 export async function updateAbuseReportStatus(reportId: string, status: 'reviewed' | 'dismissed') {
