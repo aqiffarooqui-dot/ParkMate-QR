@@ -1189,6 +1189,7 @@ class MainActivity : ComponentActivity() {
         var ownerLookupErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
         var ownerLookupStarted by remember { mutableStateOf<Set<String>>(emptySet()) }
         var qrInventory by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var accountAccessStates by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
         var qrOwnerProfiles by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
         var pendingDeleteReport by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
 
@@ -1233,7 +1234,11 @@ class MainActivity : ComponentActivity() {
                     if (error != null) message = "QR inventory could not load: ${error.localizedMessage ?: "Firestore access denied"}"
                     else qrInventory = snapshot?.documents.orEmpty().filter { !it.getString("qrToken").isNullOrBlank() }
                 }
-                onDispose { inventoryListener.remove() }
+                val accessListener = db.collection("accountAccess").addSnapshotListener { snapshot, error ->
+                    if (error != null) message = error.localizedMessage ?: "Could not load user access states."
+                    else accountAccessStates = snapshot?.documents.orEmpty().associate { it.id to (it.getBoolean("enabled") != false) }
+                }
+                onDispose { inventoryListener.remove(); accessListener.remove() }
             }
         }
         LaunchedEffect(qrInventory, accessGranted) {
@@ -1438,6 +1443,20 @@ class MainActivity : ComponentActivity() {
                             Text("Type: ${vehicle.getString("type") ?: "—"} · Colour: ${vehicle.getString("color") ?: "—"}", color = Muted, fontSize = 11.sp)
                             Text("Contact: ${vehicle.getString("contactPhone")?.takeIf { it.isNotBlank() } ?: "Not provided"}", color = Muted, fontSize = 11.sp)
                             Text("Owner UID: $ownerUid", color = Muted, fontSize = 10.sp)
+                            val userAccessEnabled = accountAccessStates[ownerUid] != false
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (userAccessEnabled) "ACCOUNT ENABLED" else "ACCOUNT DISABLED", color = if (userAccessEnabled) Lime else Color(0xFFFF9999), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                OutlinedButton(onClick = {
+                                    if (ownerUid == user?.uid) { message = "You cannot disable your own administrator account."; return@OutlinedButton }
+                                    busyId = "access-$ownerUid"
+                                    val next = !userAccessEnabled
+                                    db.collection("accountAccess").document(ownerUid).set(mapOf("uid" to ownerUid, "enabled" to next, "updatedAt" to System.currentTimeMillis(), "updatedBy" to (user?.uid ?: "")))
+                                        .addOnSuccessListener { busyId = ""; message = if (next) "User access enabled." else "User access disabled; user sessions will be signed out." }
+                                        .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not update user access." }
+                                }, enabled = busyId != "access-$ownerUid" && ownerUid != user?.uid) {
+                                    Text(if (busyId == "access-$ownerUid") "Saving…" else if (userAccessEnabled) "Disable" else "Enable")
+                                }
+                            }
                             Text("QR ID: $token", color = Muted, fontSize = 10.sp)
                         }
                     }
