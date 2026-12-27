@@ -3105,8 +3105,8 @@ class MainActivity : ComponentActivity() {
                     listeners.add(listener)
                 }
                 if (chatVehicles.isEmpty() && !isAdminUser) {
-                    conversations = emptyList()
-                    status = "No active QR code found. Enable a vehicle QR in QR Studio to receive chats."
+                    conversations = conversations.filter { it["kind"] == "admin" }
+                    status = "No active vehicle QR found. Your ParkMate support conversations remain available below."
                 }
                 onDispose { listeners.forEach { it.remove() } }
             }
