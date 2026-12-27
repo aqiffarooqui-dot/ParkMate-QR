@@ -5,26 +5,69 @@ import { watchCareDocs, watchServiceEntries, type CareDoc, type ServiceEntry } f
 type Props = { vehicle: Vehicle | null; uid: string }
 
 function answerQuestion(question: string, vehicle: Vehicle, docs: CareDoc[], services: ServiceEntry[]) {
-  const q = question.toLowerCase()
+  const q = question.toLowerCase().normalize('NFKC')
   const today = new Date()
-  const dateLabel = (value: string) => new Date(value + 'T00:00:00').toLocaleDateString()
-  if (/insurance|puc|rc|registration|expiry|expire|valid/.test(q)) {
-    const matching = docs.filter(d => !q.includes('insurance') || d.type === 'Insurance')
-      .filter(d => !q.includes('puc') || d.type === 'PUC')
-      .filter(d => !/\brc\b/.test(q) || d.type === 'RC')
-    if (!matching.length) return 'I could not find matching RC, Insurance or PUC records for this vehicle yet. Add them in Vehicle Care to get expiry guidance.'
-    return matching.map(d => {
-      const days = Math.ceil((new Date(d.expiryDate + 'T23:59:59').getTime() - today.getTime()) / 86400000)
-      return `${d.type}: ${dateLabel(d.expiryDate)} — ${days < 0 ? `expired ${Math.abs(days)} day(s) ago` : days === 0 ? 'expires today' : `${days} day(s) remaining`}.`
-    }).join('\n')
+  const dateLabel = (value: string) => {
+    const date = new Date(value + 'T00:00:00')
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString()
   }
-  if (/service|maintenance|oil|odometer|km|kilomet|last/.test(q)) {
-    if (!services.length) return 'No service history is saved yet. Add your last service date, odometer reading and work details in Vehicle Care; I can then summarise the history.'
-    const latest = services[0]
-    return `Latest saved service: ${dateLabel(latest.date)}, odometer ${latest.odometer.toLocaleString()} km. Work noted: ${latest.details || 'No details recorded.'}${latest.nextDate ? ` Next service date: ${dateLabel(latest.nextDate)}.` : ''}${latest.nextOdometer ? ` Next service target: ${latest.nextOdometer.toLocaleString()} km.` : ''} This is based only on your saved records; follow the manufacturer's schedule for exact intervals.`
+  const daysUntil = (value: string) => Math.ceil((new Date(value + 'T23:59:59').getTime() - today.getTime()) / 86400000)
+  const isHindi = /kya|kab|meri|mera|gaadi|gadi|batao|dikhao|kitne|kaunsi|kaun|hai|hoga|hogi|insurance|puc|seva|service|expiry|expire/.test(q)
+  const labels = (items: CareDoc[]) => items.map(d => {
+    const days = daysUntil(d.expiryDate)
+    const state = days < 0 ? `expired ${Math.abs(days)} day(s) ago` : days === 0 ? 'expires today' : `${days} day(s) remaining`
+    return `${d.type}: ${dateLabel(d.expiryDate)} — ${state}.`
+  }).join('\n')
+  const docType = /insurance|bima/.test(q) ? 'Insurance' : /puc|pollution/.test(q) ? 'PUC' : /\\brc\\b|registration|आरसी/.test(q) ? 'RC' : null
+
+  if (/help|what can|kya kar|madad|pooch|ask/.test(q) && !/expiry|expire|service/.test(q)) {
+    return 'I can check your saved RC/Insurance/PUC expiry, show overdue or upcoming documents, summarise service history, estimate distance to a service target you entered, and show your vehicle profile. Try: “Which document expires next?”, “Show expired documents”, “Meri last service kab thi?”, or “How many km to my next service?”.'
   }
-  if (/vehicle|car|model|registration|number|gaadi/.test(q)) return `Your selected vehicle is ${vehicle.makeModel} (${vehicle.registration}), type ${vehicle.type}.`
-  return `I can currently help with your saved vehicle profile, RC/Insurance/PUC expiry dates and service history. Try asking “When does my insurance expire?” or “Show my last service”. I use saved ParkMate records only; I do not yet connect to live vehicle diagnostics or a generative AI service.`
+
+  if (/insurance|puc|rc|registration|expiry|expire|valid|document|paper|bima|pollution|कागज|बीमा/.test(q)) {
+    const matching = docs.filter(d => !docType || d.type === docType)
+    if (!matching.length) return `No saved ${docType ?? 'RC, Insurance or PUC'} record found for this vehicle. Add the document in Vehicle Care first; I cannot verify government or insurer databases.`
+    const ordered = [...matching].sort((a,b) => a.expiryDate.localeCompare(b.expiryDate))
+    if (/next|soon|pehle|पहले|nearest|upcoming|aage/.test(q)) return `Your next-expiring saved document is:\n${labels(ordered.slice(0,1))}`
+    if (/expired|overdue|khatam|समाप्त/.test(q)) {
+      const overdue = ordered.filter(d => daysUntil(d.expiryDate) < 0)
+      return overdue.length ? `Expired saved documents:\n${labels(overdue)}` : 'Good news: none of the matching saved documents are expired as of today.'
+    }
+    if (/all|sab|saare|सभी|list|show|dikha/.test(q)) return `Saved document status:\n${labels(ordered)}`
+    return labels(ordered)
+  }
+
+  if (/service|maintenance|oil|odometer|km|kilomet|last|next|repair|servicing|सेवा|सर्विस|किलोमीटर/.test(q)) {
+    if (!services.length) return 'No service history is saved yet. Add service date, odometer reading, work details and (if known) your next-service target in Vehicle Care.'
+    const ordered = [...services].sort((a,b) => b.date.localeCompare(a.date))
+    const latest = ordered[0]
+    const summary = `Latest saved service: ${dateLabel(latest.date)}, at ${latest.odometer.toLocaleString()} km. Work: ${latest.details || 'No details recorded'}.`
+    if (/history|all|sab|saare|list|show|record|timeline/.test(q)) {
+      return `Saved service history (${ordered.length} entries):\n${ordered.slice(0,5).map(s => `• ${dateLabel(s.date)} — ${s.odometer.toLocaleString()} km — ${s.details || 'Details not recorded'}`).join('\n')}${ordered.length > 5 ? `\n…and ${ordered.length - 5} older record(s).` : ''}`
+    }
+    if (/next|due|target|kitne|how many|remaining|baaki/.test(q)) {
+      const target = latest.nextOdometer
+      const date = latest.nextDate
+      const parts = [summary]
+      if (typeof target === 'number' && target > latest.odometer) parts.push(`Saved next-service target: ${target.toLocaleString()} km; ${Math.max(0,target-latest.odometer).toLocaleString()} km from the last recorded odometer reading.`)
+      if (date) parts.push(`Saved next-service date: ${dateLabel(date)}.`)
+      if (typeof target !== 'number' && !date) parts.push('No next-service target is saved yet. Add one in Vehicle Care to track it.')
+      return parts.join(' ')
+    }
+    return `${summary}${latest.nextDate ? ` Next service date saved: ${dateLabel(latest.nextDate)}.` : ''}${latest.nextOdometer ? ` Next service target saved: ${latest.nextOdometer.toLocaleString()} km.` : ''} This is based only on your entries; follow the manufacturer's schedule for exact intervals.`
+  }
+
+  if (/vehicle|car|model|registration|number|gaadi|gadi|गाड़ी|मेरी कार/.test(q)) {
+    return `Selected vehicle: ${vehicle.makeModel} (${vehicle.registration}), type ${vehicle.type}${vehicle.color ? `, colour ${vehicle.color}` : ''}. I can also check its saved document and service records.`
+  }
+  const nextDoc = [...docs].sort((a,b) => a.expiryDate.localeCompare(b.expiryDate))[0]
+  const nextService = [...services].sort((a,b) => b.date.localeCompare(a.date))[0]
+  const overview = [
+    `Vehicle: ${vehicle.makeModel} · ${vehicle.registration}`,
+    `Saved documents: ${docs.length}${nextDoc ? `; next expiry is ${nextDoc.type} on ${dateLabel(nextDoc.expiryDate)}` : ''}`,
+    `Service entries: ${services.length}${nextService ? `; latest on ${dateLabel(nextService.date)} at ${nextService.odometer.toLocaleString()} km` : ''}`
+  ].join('\n')
+  return `${isHindi ? 'Aapki saved vehicle details:' : 'Here is your saved vehicle overview:'}\n${overview}\n\nI use only records stored in ParkMate. I do not access live vehicle diagnostics, insurer/RTO databases, or a generative AI service. Ask about “next document expiry”, “expired documents”, “service history”, or “next service target”.`
 }
 
 export default function AIGuardian({ vehicle, uid }: Props) {
@@ -104,10 +147,10 @@ export default function AIGuardian({ vehicle, uid }: Props) {
   }
 
   const modules = [
-    { icon: '✦', title: 'Vehicle Copilot', detail: 'Local guided answers from your saved vehicle and care records.', status: 'Rules-based' },
+    { icon: '✦', title: 'Vehicle Copilot', detail: 'Record-aware guided answers for expiry, service history and vehicle details.', status: 'Smart guided logic' },
     { icon: '⌁', title: 'Predictive Maintenance', detail: 'Usage-rate estimate from saved odometer history and your next-service target.', status: 'Estimate available' },
     { icon: '◈', title: 'Damage Photo Review', detail: 'Private photo preview for manual inspection; no automated damage detection.', status: 'Visual aid only' },
-    { icon: '🎙', title: 'Voice Input', detail: 'Hindi speech-to-text where supported by the browser.', status: 'Browser dependent' },
+    { icon: '🎙', title: 'Voice Input', detail: 'Hindi and English speech-to-text where supported by the browser.', status: 'Browser dependent' },
     { icon: '▤', title: 'Vehicle Life Timeline', detail: 'Timeline of saved care documents and service records.', status: 'Record-based' },
     { icon: '⌖', title: 'Community Road Hazards', detail: 'Signed-in community hazard reports and map links.', status: 'Reporting available' },
   ]
