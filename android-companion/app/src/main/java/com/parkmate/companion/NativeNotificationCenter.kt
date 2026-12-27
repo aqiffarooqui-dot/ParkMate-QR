@@ -353,9 +353,9 @@ fun NativeNotificationCenterScreen(
                                     fontSize = 10.sp
                                 )
                                 Text("Tap to open", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                if (item.type == "Alert" || item.type == "Admin") {
+                                if (item.type == "Alert" || (item.type == "Admin" && isAdmin)) {
                                     TextButton(onClick = { deleteItem(item) }, enabled = deletingId != item.id) {
-                                        Text(if (deletingId == item.id) "Deleting…" else "Delete notification", color = Color(0xFFFF9A9A), fontSize = 11.sp)
+                                        Text(if (deletingId == item.id) "Deleting…" else if (item.type == "Admin") "Delete support conversation" else "Delete notification", color = Color(0xFFFF9A9A), fontSize = 11.sp)
                                     }
                                 }
                             }
