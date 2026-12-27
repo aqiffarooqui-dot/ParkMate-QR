@@ -139,20 +139,44 @@ fun NativeNotificationCenterScreen(
                         return@addSnapshotListener
                     }
                     alerts?.documents.orEmpty().forEach { alert ->
-                        val id = "admin:${alert.id}"
+                        // New alerts are represented by their live support conversation below.
+                        // Keep a fallback inbox item for older alerts created before chat threads existed.
+                        if (alert.getString("conversationId").isNullOrBlank()) {
+                            val id = "admin:${alert.id}"
+                            collected[id] = ParkMateInboxItem(
+                                id = id,
+                                title = alert.getString("title") ?: "ParkMate administrator alert",
+                                body = alert.getString("body") ?: "Please review this update.",
+                                registration = alert.getString("registration") ?: "Account notice",
+                                createdAt = alert.getLong("createdAt") ?: 0L,
+                                type = "Admin",
+                                destination = 5
+                            )
+                        }
+                    }
+                    publish()
+                }
+            val supportListener = db.collection("adminConversations").whereEqualTo("uid", uid)
+                .addSnapshotListener { conversations, conversationError ->
+                    if (conversationError != null) {
+                        loadError = conversationError.localizedMessage ?: "Could not load support conversations."
+                        return@addSnapshotListener
+                    }
+                    conversations?.documents.orEmpty().forEach { conversation ->
+                        val id = "adminconversation:${conversation.id}"
                         collected[id] = ParkMateInboxItem(
                             id = id,
-                            title = alert.getString("title") ?: "ParkMate administrator alert",
-                            body = alert.getString("body") ?: "Please review this update.",
-                            registration = alert.getString("registration") ?: "Account notice",
-                            createdAt = alert.getLong("createdAt") ?: 0L,
+                            title = if (conversation.getString("status") == "resolved") "Resolved ParkMate support chat" else "ParkMate support message",
+                            body = conversation.getString("lastMessage") ?: "ParkMate support sent you a message.",
+                            registration = conversation.getString("registration") ?: "ParkMate Support",
+                            createdAt = conversation.getLong("updatedAt") ?: conversation.getLong("createdAt") ?: 0L,
                             type = "Admin",
                             destination = 5
                         )
                     }
                     publish()
                 }
-            onDispose { vehicleListener.remove(); adminListener.remove(); vehicleListeners.forEach { it.remove() } }
+            onDispose { vehicleListener.remove(); adminListener.remove(); supportListener.remove(); vehicleListeners.forEach { it.remove() } }
         }
     }
 
