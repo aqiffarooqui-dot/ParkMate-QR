@@ -1471,7 +1471,8 @@ class MainActivity : ComponentActivity() {
                                     val conversationData = mapOf(
                                         "uid" to target.third, "token" to token, "registration" to target.second,
                                         "reportId" to report.id, "status" to "open", "createdAt" to now,
-                                        "updatedAt" to now, "lastMessage" to alertText.trim(), "lastSenderRole" to "admin"
+                                        "updatedAt" to now, "lastMessage" to alertText.trim(), "lastSenderRole" to "admin",
+                                        "emailStatus" to if (ownerEmail.isNotBlank()) "pending" else "no_owner_email"
                                     )
                                     conversationRef.get().addOnSuccessListener { existingConversation ->
                                         if (existingConversation.exists() && existingConversation.getString("status") != "open") {
@@ -3105,7 +3106,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { listeners.forEach { it.remove() } }
             }
         }
-        DisposableEffect(uid, isAdminUser) {
+        DisposableEffect(uid, isAdminUser, selected?.get("id")) {
             if (uid.isNullOrBlank()) onDispose { }
             else {
                 val query = if (isAdminUser) db.collection("adminConversations")
@@ -3128,6 +3129,8 @@ class MainActivity : ComponentActivity() {
                         }
                         conversations = (conversations.filterNot { it["kind"] == "admin" } + next)
                             .sortedByDescending { it["updatedAt"] as? Long ?: 0L }
+                        val selectedAdminId = selected?.takeIf { it["kind"] == "admin" }?.get("id")
+                        if (selectedAdminId != null) selected = next.firstOrNull { it["id"] == selectedAdminId } ?: selected
                         if (selected == null && next.isNotEmpty()) selected = next.first()
                     }
                 }
