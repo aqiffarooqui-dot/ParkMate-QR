@@ -1581,6 +1581,11 @@ class MainActivity : ComponentActivity() {
                                     Text("Delete report")
                                 }
                             }
+                            OutlinedButton(onClick = { pendingDeleteReport = report }, enabled = busyId != report.id, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Default.Delete, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Delete report")
+                            }
                         }
                     }
                     if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
