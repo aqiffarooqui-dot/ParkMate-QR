@@ -1146,6 +1146,7 @@ class MainActivity : ComponentActivity() {
         var message by remember { mutableStateOf("") }
         var accessGranted by remember { mutableStateOf(false) }
         var ownerInfo by remember { mutableStateOf<Map<String, Triple<String, String, String>>>(emptyMap()) }
+        var ownerEmails by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
         var qrInventory by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
         var qrOwnerProfiles by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
         var pendingDeleteReport by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
@@ -1207,24 +1208,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        LaunchedEffect(reports, accessGranted) {
-            if (!accessGranted) return@LaunchedEffect
+        LaunchedEffect(reports, qrInventory, accessGranted) {
+            if (!accessGranted || qrInventory.isEmpty()) return@LaunchedEffect
             reports.forEach { report ->
                 val token = report.getString("token") ?: return@forEach
                 if (ownerInfo.containsKey(report.id)) return@forEach
-                db.collectionGroup("vehicles").whereEqualTo("qrToken", token).limit(1).get()
-                    .addOnSuccessListener { matches ->
-                        val vehicle = matches.documents.firstOrNull() ?: return@addOnSuccessListener
-                        val ownerUid = vehicle.reference.parent.parent?.id ?: return@addOnSuccessListener
-                        db.collection("userProfiles").document(ownerUid).get().addOnSuccessListener { profile ->
-                            val name = profile.getString("displayName")?.takeIf { it.isNotBlank() }
-                                ?: profile.getString("email")?.takeIf { it.isNotBlank() } ?: "ParkMate user"
-                            val registration = vehicle.getString("registration") ?: "Vehicle"
-                            val model = vehicle.getString("makeModel") ?: ""
-                            val qrName = vehicle.getString("displayName")?.takeIf { it.isNotBlank() } ?: model
-                            ownerInfo = ownerInfo + (report.id to Triple(name, listOf(qrName, registration, model).filter { it.isNotBlank() }.distinct().joinToString(" · "), ownerUid))
-                        }
-                    }
+                // Match the report QR ID against the exact inventory already loaded
+                // for the Admin Active users screen; avoid a second collectionGroup query.
+                val vehicle = qrInventory.firstOrNull { it.getString("qrToken") == token } ?: return@forEach
+                val ownerUid = vehicle.reference.parent.parent?.id ?: return@forEach
+                db.collection("userProfiles").document(ownerUid).get().addOnSuccessListener { profile ->
+                    val email = profile.getString("email")?.takeIf { it.isNotBlank() } ?: ""
+                    val name = profile.getString("displayName")?.takeIf { it.isNotBlank() }
+                        ?: email.ifBlank { "ParkMate user" }
+                    val registration = vehicle.getString("registration") ?: "Vehicle"
+                    val model = vehicle.getString("makeModel") ?: ""
+                    val qrName = vehicle.getString("displayName")?.takeIf { it.isNotBlank() } ?: model
+                    ownerInfo = ownerInfo + (report.id to Triple(name, listOf(qrName, registration, model).filter { it.isNotBlank() }.distinct().joinToString(" · "), ownerUid))
+                    ownerEmails = ownerEmails + (report.id to email)
+                }
             }
         }
         if (pendingDeleteReport != null) AlertDialog(
@@ -1377,11 +1379,16 @@ class MainActivity : ComponentActivity() {
                                     val target = owner ?: return@OutlinedButton
                                     if (alertText.isBlank()) { message = "Enter an alert message first."; return@OutlinedButton }
                                     busyId = report.id
+                                    val ownerEmail = ownerEmails[report.id].orEmpty()
                                     db.collection("adminAlerts").add(mapOf(
                                         "uid" to target.third, "token" to token, "registration" to target.second,
+                                        "ownerEmail" to ownerEmail, "emailStatus" to if (ownerEmail.isNotBlank()) "pending" else "no_owner_email",
                                         "title" to "ParkMate QR complaint notice", "body" to alertText.trim(),
                                         "reportId" to report.id, "createdAt" to System.currentTimeMillis()
-                                    )).addOnSuccessListener { busyId = ""; message = "Alert sent to ${target.first}." }
+                                    )).addOnSuccessListener {
+                                        busyId = ""
+                                        message = if (ownerEmail.isNotBlank()) "App alert and email queued for ${target.first}." else "App alert queued for ${target.first}; owner email unavailable."
+                                    }
                                         .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not send the owner alert." }
                                 },
                                 enabled = owner != null && busyId != report.id,
