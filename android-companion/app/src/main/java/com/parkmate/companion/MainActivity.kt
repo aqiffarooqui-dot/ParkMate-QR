@@ -1355,6 +1355,16 @@ class MainActivity : ComponentActivity() {
                             }
                             Text(report.getString("reason") ?: "Abuse report", color = Color.White, fontWeight = FontWeight.Bold)
                             Text(report.getString("details")?.ifBlank { "No additional details provided." } ?: "No additional details provided.", color = Muted, fontSize = 12.sp)
+                            val reporterUid = report.getString("reporterUid")
+                            val reporterName = report.getString("reporterName")?.takeIf { it.isNotBlank() }
+                                ?: if (reporterUid.isNullOrBlank()) "Anonymous visitor" else "Name not provided"
+                            Text("Reported by: $reporterName", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            report.getString("reporterEmail")?.takeIf { it.isNotBlank() }?.let {
+                                Text("Reporter email: $it", color = Muted, fontSize = 11.sp)
+                            }
+                            reporterUid?.takeIf { it.isNotBlank() }?.let {
+                                Text("Reporter UID: $it", color = Muted, fontSize = 10.sp)
+                            }
                             val token = report.getString("token") ?: ""
                             val owner = ownerInfo[report.id]
                             Text("QR owner: ${owner?.first ?: "Loading owner details…"}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
