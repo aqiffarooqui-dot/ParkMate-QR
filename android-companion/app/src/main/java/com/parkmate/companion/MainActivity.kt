@@ -3202,12 +3202,32 @@ class MainActivity : ComponentActivity() {
         }
         if (deleteTarget != null) AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("Delete conversation?") }, text = { Text("All messages in this conversation will be deleted.") }, confirmButton = { TextButton(onClick = {
             val item = deleteTarget ?: return@TextButton
-            val token = item["token"] as? String ?: return@TextButton
             val id = item["id"] as? String ?: return@TextButton
-            val ref = db.collection("publicVehicles").document(token).collection("chats").document(id)
+            val isAdminConversation = item["kind"] == "admin"
+            if (isAdminConversation && !isAdminUser) { status = "Only an administrator can delete support conversations."; deleteTarget = null; return@TextButton }
+            val ref = if (isAdminConversation) db.collection("adminConversations").document(id)
+                else {
+                    val token = item["token"] as? String ?: return@TextButton
+                    db.collection("publicVehicles").document(token).collection("chats").document(id)
+                }
             ref.collection("messages").get().addOnSuccessListener { snap ->
-                val batch = db.batch(); snap.documents.forEach { batch.delete(it.reference) }
-                batch.commit().addOnSuccessListener { ref.delete().addOnSuccessListener { if (selected?.get("id") == id) selected = null; status = "Conversation deleted." }.addOnFailureListener { status = it.localizedMessage ?: "Delete failed." } }.addOnFailureListener { status = it.localizedMessage ?: "Could not delete messages." }
+                val batch = db.batch()
+                snap.documents.forEach { batch.delete(it.reference) }
+                if (isAdminConversation) {
+                    db.collection("adminAlerts").whereEqualTo("conversationId", id).get()
+                        .addOnSuccessListener { alerts ->
+                            alerts.documents.forEach { batch.delete(it.reference) }
+                            batch.delete(ref)
+                            batch.commit().addOnSuccessListener {
+                                if (selected?.get("id") == id) selected = null
+                                status = "Support conversation and its inbox alert deleted for the owner."
+                            }.addOnFailureListener { status = it.localizedMessage ?: "Could not delete support conversation." }
+                        }.addOnFailureListener { status = it.localizedMessage ?: "Could not remove the linked owner inbox alert." }
+                } else {
+                    batch.delete(ref)
+                    batch.commit().addOnSuccessListener { if (selected?.get("id") == id) selected = null; status = "Conversation deleted." }
+                        .addOnFailureListener { status = it.localizedMessage ?: "Could not delete conversation." }
+                }
             }.addOnFailureListener { status = it.localizedMessage ?: "Could not load messages." }
             deleteTarget = null
         }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
@@ -3236,7 +3256,7 @@ class MainActivity : ComponentActivity() {
                                     Text(thread["lastMessage"] as? String ?: "New message", color = Muted, fontSize = 12.sp, maxLines = 1)
                                 }
                             }
-                            if (thread["kind"] != "admin") {
+                            if (thread["kind"] != "admin" || isAdminUser) {
                                 IconButton(onClick = { deleteTarget = thread }) { Icon(Icons.Default.Delete, contentDescription = "Delete conversation", tint = Color(0xFFFF9999)) }
                             }
                         }
