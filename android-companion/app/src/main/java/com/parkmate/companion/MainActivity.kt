@@ -1467,8 +1467,15 @@ class MainActivity : ComponentActivity() {
                                         "reportId" to report.id, "status" to "open", "createdAt" to now,
                                         "updatedAt" to now, "lastMessage" to alertText.trim(), "lastSenderRole" to "admin"
                                     )
-                                    conversationRef.set(conversationData, com.google.firebase.firestore.SetOptions.merge())
-                                        .addOnSuccessListener {
+                                    conversationRef.get().addOnSuccessListener { existingConversation ->
+                                        if (existingConversation.exists() && existingConversation.getString("status") != "open") {
+                                            alertSending = false; busyId = ""
+                                            alertFeedback = "This support conversation is already resolved and closed."
+                                        } else {
+                                            val saveConversation = if (existingConversation.exists()) {
+                                                conversationRef.update(mapOf("lastMessage" to alertText.trim(), "lastSenderRole" to "admin", "updatedAt" to now))
+                                            } else conversationRef.set(conversationData)
+                                            saveConversation.addOnSuccessListener {
                                             conversationRef.collection("messages").add(mapOf(
                                                 "text" to alertText.trim(), "senderUid" to user?.uid.orEmpty(),
                                                 "senderRole" to "admin", "createdAt" to now
@@ -1493,12 +1500,17 @@ class MainActivity : ComponentActivity() {
                                                 alertSending = false; busyId = ""
                                                 alertFeedback = "Chat created, but first message failed: ${error.localizedMessage ?: "Unknown error"}"
                                             }
-                                        }.addOnFailureListener { error ->
-                                            alertSending = false; busyId = ""
-                                            alertFeedback = "Could not create admin chat: ${error.localizedMessage ?: "Firestore permission or network error"}"
-                                            message = alertFeedback
-                                            android.util.Log.e("ParkMateAdmin", "QR owner admin chat failed for report ${report.id}", error)
+                                            }.addOnFailureListener { error ->
+                                                alertSending = false; busyId = ""
+                                                alertFeedback = "Could not create admin chat: ${error.localizedMessage ?: "Firestore permission or network error"}"
+                                                message = alertFeedback
+                                                android.util.Log.e("ParkMateAdmin", "QR owner admin chat failed for report ${report.id}", error)
+                                            }
                                         }
+                                    }.addOnFailureListener { error ->
+                                        alertSending = false; busyId = ""
+                                        alertFeedback = "Could not check admin chat: ${error.localizedMessage ?: "Firestore permission or network error"}"
+                                    }
                                 },
                                 enabled = !alertSending && busyId != report.id,
                                 modifier = Modifier.fillMaxWidth(),
