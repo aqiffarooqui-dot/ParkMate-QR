@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -78,7 +80,7 @@ internal fun NativeAppIconScreen(db: FirebaseFirestore, uid: String, ink: Color,
             message = "Your Pro access has ended. ParkMate has switched back to the default icon."
         }
     }
-    Column(Modifier.fillMaxSize().background(ink).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(ink).verticalScroll(rememberScrollState()).imePadding().padding(18.dp).padding(bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("APP ICON STUDIO", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Text("Make ParkMate yours", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         Text("Choose a launcher icon. Android may take a few seconds to refresh the home-screen icon.", color = muted, fontSize = 12.sp)
