@@ -13,3 +13,5 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run build
+      - name: Validate notification worker syntax
+        run: node --check functions/free-push-worker.cjs
