@@ -1,6 +1,6 @@
 {
-  "versionName": "1.2.3",
-  "versionCode": 23,
-  "releaseNotes": "Improved native Admin Reported Issues QR owner lookup, added retry and visible diagnostics, and fixed Send Alert action feedback. Includes stability improvements.",
+  "versionName": "1.2.4",
+  "versionCode": 24,
+  "releaseNotes": "Fixed native Admin Reported Issues Send Alert feedback with per-report progress, success confirmation and Firestore error details. Includes stability improvements.",
   "attempt": 1
 }
