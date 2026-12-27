@@ -1303,21 +1303,26 @@ class MainActivity : ComponentActivity() {
             busyId = report.id
             val storedStatus = if (status == "resolved") "reviewed" else status
             val now = System.currentTimeMillis()
-            db.collection("publicAbuseReports").document(report.id)
-                .update(mapOf("status" to storedStatus, "reviewedAt" to now))
-                .addOnSuccessListener {
-                    if (status == "resolved") {
-                        db.collection("adminConversations").document(report.id).get()
-                            .addOnSuccessListener { conversation ->
-                                if (conversation.exists() && conversation.getString("status") == "open") {
-                                    conversation.reference.update(mapOf("status" to "resolved", "closedAt" to now, "updatedAt" to now))
-                                }
-                            }
-                    }
-                    busyId = ""
-                    message = if (status == "resolved") "Report resolved. Admin chat is now closed; no further replies are accepted." else "Report marked $status."
+            val reportRef = db.collection("publicAbuseReports").document(report.id)
+            val conversationRef = db.collection("adminConversations").document(report.id)
+            fun commitResolution(conversationExists: Boolean) {
+                val batch = db.batch()
+                batch.update(reportRef, mapOf("status" to storedStatus, "reviewedAt" to now))
+                if (status == "resolved" && conversationExists) {
+                    batch.update(conversationRef, mapOf("status" to "resolved", "closedAt" to now, "updatedAt" to now))
                 }
-                .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not update report." }
+                batch.commit()
+                    .addOnSuccessListener {
+                        busyId = ""
+                        message = if (status == "resolved") "Report resolved. Admin chat is now closed; no further replies are accepted." else "Report marked $status."
+                    }
+                    .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not update report." }
+            }
+            if (status == "resolved") {
+                conversationRef.get()
+                    .addOnSuccessListener { conversation -> commitResolution(conversation.exists() && conversation.getString("status") == "open") }
+                    .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not check support conversation before resolving." }
+            } else commitResolution(false)
         }
         val pending = reports.count { it.getString("status").isNullOrBlank() }
         val resolved = reports.count { it.getString("status") == "resolved" || it.getString("status") == "reviewed" }
