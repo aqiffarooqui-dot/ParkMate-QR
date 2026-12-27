@@ -203,6 +203,19 @@ exports.resolveParkMateQROwner = onCall(async (request) => {
   return { owner };
 });
 
+exports.resolveParkMateQROwners = onCall(async (request) => {
+  await requireParkMateAdmin(request);
+  const tokens = Array.isArray(request.data?.tokens) ? [...new Set(request.data.tokens)] : [];
+  if (!tokens.length || tokens.length > 100) throw new HttpsError("invalid-argument", "Provide between 1 and 100 QR IDs.");
+  const owners = {};
+  const errors = {};
+  await Promise.all(tokens.map(async (token) => {
+    try { owners[token] = await findQROwner(token); }
+    catch (error) { errors[token] = error instanceof Error ? error.message : "QR owner lookup failed."; }
+  }));
+  return { owners, errors };
+});
+
 exports.sendParkMateQROwnerAdminAlert = onCall(async (request) => {
   await requireParkMateAdmin(request);
   const token = request.data?.token;
