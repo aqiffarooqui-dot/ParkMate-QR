@@ -3097,7 +3097,7 @@ class MainActivity : ComponentActivity() {
                                         "updatedAt" to (d.getLong("updatedAt") ?: 0L)
                                     )
                                 }
-                                conversations = (conversations.filterNot { it["token"] == token } + next)
+                                conversations = (conversations.filterNot { it["kind"] != "admin" && it["token"] == token } + next)
                                     .sortedByDescending { it["updatedAt"] as? Long ?: 0L }
                                 status = "Live chat sync active · ${chatVehicles.size} active QR code(s)."
                             }
