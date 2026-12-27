@@ -126,7 +126,7 @@ async function resolveVehicle(token) {
   return { uid: parts[1], registration: asString(vehicle.get('registration'), 'Your vehicle') };
 }
 async function pollChatMessages(cutoff) {
-  const snapshot = await db.collectionGroup('messages').where('createdAt', '>', cutoff).get();
+  const snapshot = await db.collectionGroup('messages').get();
   let recentVisitorMessages = 0, matchingPaths = 0, vehiclesResolved = 0;
   console.log('PUSH_SCAN_CHAT_START', JSON.stringify({ scanned: snapshot.size }));
   // Prioritize the newest visitor messages so a large historical chat collection
@@ -156,7 +156,7 @@ async function pollChatMessages(cutoff) {
   console.log('PUSH_SCAN_CHAT_RESULT', JSON.stringify({ scanned: snapshot.size, recentVisitorMessages, matchingPaths, vehiclesResolved }));
 }
 async function pollUrgentAlerts(cutoff) {
-  const snapshot = await db.collectionGroup('reports').where('createdAt', '>', cutoff).get();
+  const snapshot = await db.collectionGroup('reports').get();
   let recentUrgentAlerts = 0, matchingPaths = 0, vehiclesResolved = 0;
   console.log('PUSH_SCAN_URGENT_START', JSON.stringify({ scanned: snapshot.size }));
   for (const doc of snapshot.docs) {
