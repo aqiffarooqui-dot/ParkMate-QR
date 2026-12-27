@@ -138,10 +138,25 @@ async function pollChatMessages(cutoff) {
     const msg = doc.data();
     const createdAtMs = timestampMillis(msg.createdAt);
     console.log('PUSH_CHAT_MESSAGE_INSPECT', JSON.stringify({ pathHash: crypto.createHash('sha256').update(doc.ref.path).digest('hex').slice(0, 12), senderRole: asString(msg.senderRole, '<missing>'), createdAtType: msg.createdAt === null || msg.createdAt === undefined ? 'missing' : typeof msg.createdAt, createdAtMs, ageMs: createdAtMs === null ? null : Date.now() - createdAtMs }));
-    if (createdAtMs === null || createdAtMs <= cutoff || msg.senderRole !== 'visitor') continue;
-    recentVisitorMessages++;
+    if (createdAtMs === null || createdAtMs <= cutoff) continue;
     const p = doc.ref.path.split('/');
-    if (p.length !== 6 || p[0] !== 'publicVehicles' || p[2] !== 'chats' || p[4] !== 'messages') continue;
+    if (p.length === 4 && p[0] === 'adminConversations' && p[2] === 'messages' && msg.senderRole === 'admin') {
+      const conversationId = p[1];
+      const conversation = await db.collection('adminConversations').doc(conversationId).get();
+      if (!conversation.exists || conversation.get('status') !== 'open') continue;
+      const uid = asString(conversation.get('uid'));
+      if (!uid) continue;
+      await dispatch('ADMIN_CONVERSATION_MESSAGE', doc.ref.path, uid, {
+        kind: 'CHAT_MESSAGE', title: 'New ParkMate support message',
+        body: asString(msg.text, 'ParkMate support sent you a message.').slice(0, 160),
+        registration: asString(conversation.get('registration'), 'ParkMate Support'),
+        token: asString(conversation.get('token')), threadId: conversationId,
+        conversationId, conversationType: 'admin',
+      });
+      continue;
+    }
+    if (msg.senderRole !== 'visitor' || p.length !== 6 || p[0] !== 'publicVehicles' || p[2] !== 'chats' || p[4] !== 'messages') continue;
+    recentVisitorMessages++;
     matchingPaths++;
     const token = p[1], threadId = p[3];
     const thread = await db.collection('publicVehicles').doc(token).collection('chats').doc(threadId).get();
@@ -182,7 +197,7 @@ async function pollUrgentAlerts(cutoff) {
 }
 async function sendOwnerAlertEmail(alertDoc, alert) {
   const currentStatus = asString(alert.emailStatus, 'pending');
-  if (!['pending', 'failed', 'not_configured'].includes(currentStatus)) return;
+  if (!['pending', 'failed', 'not_configured', 'sending'].includes(currentStatus)) return;
   const now = Date.now();
   const lastAttempt = typeof alert.emailUpdatedAt === 'number' ? alert.emailUpdatedAt : 0;
   // Retry on later five-minute worker runs, including alerts created before the
