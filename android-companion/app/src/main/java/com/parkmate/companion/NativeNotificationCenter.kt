@@ -164,13 +164,16 @@ fun NativeNotificationCenterScreen(
                         return@addSnapshotListener
                     }
                     conversations?.documents.orEmpty().forEach { conversation ->
-                        val id = "adminconversation:${conversation.id}"
+                        val updatedAt = conversation.getLong("updatedAt") ?: conversation.getLong("createdAt") ?: 0L
+                        val prefix = "adminconversation:${conversation.id}:"
+                        collected.keys.removeAll { it.startsWith(prefix) }
+                        val id = prefix + updatedAt
                         collected[id] = ParkMateInboxItem(
                             id = id,
                             title = if (conversation.getString("status") == "resolved") "Resolved ParkMate support chat" else "ParkMate support message",
                             body = conversation.getString("lastMessage") ?: "ParkMate support sent you a message.",
                             registration = conversation.getString("registration") ?: "ParkMate Support",
-                            createdAt = conversation.getLong("updatedAt") ?: conversation.getLong("createdAt") ?: 0L,
+                            createdAt = updatedAt,
                             type = "Admin",
                             destination = 5,
                             conversationId = conversation.id
