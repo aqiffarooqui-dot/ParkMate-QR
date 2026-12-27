@@ -10,6 +10,8 @@ on:
       - "vite.config.ts"
       - "index.html"
       - ".github/workflows/validate-web.yml"
+      - "functions/**"
+      - ".github/workflows/deploy-functions.yml"
   pull_request:
     paths:
       - "src/**"
@@ -33,6 +35,10 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Validate Cloud Functions syntax
+        if: hashFiles('functions/index.js') != ''
+        working-directory: functions
+        run: node --check index.js && node --check free-push-worker.cjs
       - name: Build web app
         run: npm run build
         env:
