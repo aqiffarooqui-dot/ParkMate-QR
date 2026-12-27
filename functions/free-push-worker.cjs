@@ -243,20 +243,34 @@ async function sendOwnerAlertEmail(alertDoc, alert) {
   }
 }
 async function pollAdminAlerts(cutoff) {
-  const snapshot = await db.collection('adminAlerts').where('emailStatus', 'in', ['pending', 'failed', 'not_configured', 'sending']).get();
-  console.log('PUSH_SCAN_ADMIN_RESULT', JSON.stringify({ recentAlerts: snapshot.size }));
-  for (const doc of snapshot.docs) {
+  const [recentSnapshot, emailRetrySnapshot] = await Promise.all([
+    db.collection('adminAlerts').where('createdAt', '>', cutoff).get(),
+    db.collection('adminAlerts').where('emailStatus', 'in', ['pending', 'failed', 'not_configured', 'sending']).get(),
+  ]);
+  const alertsById = new Map();
+  recentSnapshot.docs.forEach(doc => alertsById.set(doc.id, doc));
+  emailRetrySnapshot.docs.forEach(doc => alertsById.set(doc.id, doc));
+  console.log('PUSH_SCAN_ADMIN_RESULT', JSON.stringify({
+    recentAlerts: recentSnapshot.size, emailRetries: emailRetrySnapshot.size,
+  }));
+  for (const doc of alertsById.values()) {
     const alert = doc.data();
     if (!alert.uid || !alert.body) continue;
-    await Promise.allSettled([
-      dispatch('ADMIN_ALERT', doc.ref.path, alert.uid, {
+    const createdAt = typeof alert.createdAt === 'number' ? alert.createdAt : 0;
+    const tasks = [];
+    if (createdAt > cutoff) {
+      tasks.push(dispatch('ADMIN_ALERT', doc.ref.path, alert.uid, {
         kind: 'ADMIN_ALERT', title: asString(alert.title, 'ParkMate administrator alert'),
         body: asString(alert.body).slice(0, 300),
         registration: asString(alert.registration, 'Your vehicle'),
         reportId: asString(alert.reportId, doc.id), token: asString(alert.token),
-      }),
-      sendOwnerAlertEmail(doc, alert),
-    ]);
+        conversationId: asString(alert.conversationId),
+      }));
+    }
+    if (['pending', 'failed', 'not_configured', 'sending'].includes(asString(alert.emailStatus, ''))) {
+      tasks.push(sendOwnerAlertEmail(doc, alert));
+    }
+    await Promise.allSettled(tasks);
   }
 }
 
