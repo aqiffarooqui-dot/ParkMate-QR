@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
 import { collection, limit, onSnapshot, query, where } from 'firebase/firestore'
 import { db } from './firebase'
-import { deleteAdminAlert } from './vehicleService'
 
 type Notice = { id: string; title: string; body: string; createdAt: number; kind: 'admin' | 'update'; registration?: string }
 
 export default function NotificationCenter({ uid }: { uid: string }) {
   const [items, setItems] = useState<Notice[]>([])
   const [error, setError] = useState('')
-  const [deletingId, setDeletingId] = useState('')
 
   useEffect(() => {
     const adminQuery = query(collection(db, 'adminAlerts'), where('uid', '==', uid), limit(50))
@@ -31,15 +29,6 @@ export default function NotificationCenter({ uid }: { uid: string }) {
     }, e => setError(e.message))
     return () => { adminStop(); updateStop() }
   }, [uid])
-
-  async function removeAdminAlert(item: Notice) {
-    if (item.kind !== 'admin' || deletingId) return
-    if (!window.confirm('Delete this administrator alert from your inbox?')) return
-    setDeletingId(item.id); setError('')
-    try { await deleteAdminAlert(item.id); setItems(current => current.filter(entry => !(entry.kind === 'admin' && entry.id === item.id))) }
-    catch (e) { setError(e instanceof Error ? e.message : 'Could not delete this alert.') }
-    finally { setDeletingId('') }
-  }
 
   return <section className="notification-center">
     <div className="notification-heading"><div><p className="eyebrow">YOUR INBOX</p><h2>Notifications</h2><p>Admin alerts and the latest ParkMate updates.</p></div><span>{items.length} items</span></div>
