@@ -41,5 +41,5 @@ jobs:
         run: |
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
-      - name: Deploy Hosting, Firestore rules, and collection-group indexes
-        run: npx --yes firebase-tools deploy --only hosting,firestore:rules,firestore:indexes --project parkmate-qr
+      - name: Deploy Hosting and Firestore rules
+        run: npx --yes firebase-tools deploy --only hosting,firestore:rules --project parkmate-qr
