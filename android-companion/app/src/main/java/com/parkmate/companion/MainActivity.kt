@@ -1292,9 +1292,21 @@ class MainActivity : ComponentActivity() {
         fun updateStatus(report: com.google.firebase.firestore.DocumentSnapshot, status: String) {
             busyId = report.id
             val storedStatus = if (status == "resolved") "reviewed" else status
+            val now = System.currentTimeMillis()
             db.collection("publicAbuseReports").document(report.id)
-                .update(mapOf("status" to storedStatus, "reviewedAt" to System.currentTimeMillis()))
-                .addOnSuccessListener { busyId = ""; message = if (status == "resolved") "Report marked resolved." else "Report marked $status." }
+                .update(mapOf("status" to storedStatus, "reviewedAt" to now))
+                .addOnSuccessListener {
+                    if (status == "resolved") {
+                        db.collection("adminConversations").document(report.id).get()
+                            .addOnSuccessListener { conversation ->
+                                if (conversation.exists() && conversation.getString("status") == "open") {
+                                    conversation.reference.update(mapOf("status" to "resolved", "closedAt" to now, "updatedAt" to now))
+                                }
+                            }
+                    }
+                    busyId = ""
+                    message = if (status == "resolved") "Report resolved. Admin chat is now closed; no further replies are accepted." else "Report marked $status."
+                }
                 .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not update report." }
         }
         val pending = reports.count { it.getString("status").isNullOrBlank() }
@@ -1439,23 +1451,45 @@ class MainActivity : ComponentActivity() {
                                     alertFeedback = "Sending alert to ${target.first}…"
                                     busyId = report.id
                                     val ownerEmail = ownerEmails[report.id].orEmpty()
-                                    db.collection("adminAlerts").add(mapOf(
+                                    val now = System.currentTimeMillis()
+                                    val conversationRef = db.collection("adminConversations").document(report.id)
+                                    val conversationData = mapOf(
                                         "uid" to target.third, "token" to token, "registration" to target.second,
-                                        "ownerEmail" to ownerEmail, "emailStatus" to if (ownerEmail.isNotBlank()) "pending" else "no_owner_email",
-                                        "title" to "ParkMate QR complaint notice", "body" to alertText.trim(),
-                                        "reportId" to report.id, "createdAt" to System.currentTimeMillis()
-                                    )).addOnSuccessListener {
-                                        alertSending = false
-                                        busyId = ""
-                                        alertFeedback = if (ownerEmail.isNotBlank()) "✓ Alert saved and queued for ${target.first}. Email is also queued." else "✓ App alert saved and queued for ${target.first}. Owner email is unavailable."
-                                        message = alertFeedback
-                                    }.addOnFailureListener { error ->
-                                        alertSending = false
-                                        busyId = ""
-                                        alertFeedback = "Could not send alert: ${error.localizedMessage ?: "Firestore permission or network error"}"
-                                        message = alertFeedback
-                                        android.util.Log.e("ParkMateAdmin", "QR owner alert write failed for report ${report.id}", error)
-                                    }
+                                        "reportId" to report.id, "status" to "open", "createdAt" to now,
+                                        "updatedAt" to now, "lastMessage" to alertText.trim(), "lastSenderRole" to "admin"
+                                    )
+                                    conversationRef.set(conversationData, com.google.firebase.firestore.SetOptions.merge())
+                                        .addOnSuccessListener {
+                                            conversationRef.collection("messages").add(mapOf(
+                                                "text" to alertText.trim(), "senderUid" to user?.uid.orEmpty(),
+                                                "senderRole" to "admin", "createdAt" to now
+                                            )).addOnSuccessListener {
+                                                db.collection("adminAlerts").add(mapOf(
+                                                    "uid" to target.third, "token" to token, "registration" to target.second,
+                                                    "ownerEmail" to ownerEmail, "emailStatus" to if (ownerEmail.isNotBlank()) "pending" else "no_owner_email",
+                                                    "title" to "ParkMate support message", "body" to alertText.trim(),
+                                                    "reportId" to report.id, "conversationId" to report.id, "createdAt" to now
+                                                )).addOnSuccessListener {
+                                                    alertSending = false
+                                                    busyId = ""
+                                                    alertFeedback = if (ownerEmail.isNotBlank()) "✓ Chat opened and message queued. Email delivery is pending worker confirmation." else "✓ Chat opened. Owner email is unavailable."
+                                                    message = alertFeedback
+                                                }.addOnFailureListener { error ->
+                                                    alertSending = false
+                                                    busyId = ""
+                                                    alertFeedback = "Chat saved, but notification/email queue failed: ${error.localizedMessage ?: "Unknown error"}"
+                                                    message = alertFeedback
+                                                }
+                                            }.addOnFailureListener { error ->
+                                                alertSending = false; busyId = ""
+                                                alertFeedback = "Chat created, but first message failed: ${error.localizedMessage ?: "Unknown error"}"
+                                            }
+                                        }.addOnFailureListener { error ->
+                                            alertSending = false; busyId = ""
+                                            alertFeedback = "Could not create admin chat: ${error.localizedMessage ?: "Firestore permission or network error"}"
+                                            message = alertFeedback
+                                            android.util.Log.e("ParkMateAdmin", "QR owner admin chat failed for report ${report.id}", error)
+                                        }
                                 },
                                 enabled = !alertSending && busyId != report.id,
                                 modifier = Modifier.fillMaxWidth(),
