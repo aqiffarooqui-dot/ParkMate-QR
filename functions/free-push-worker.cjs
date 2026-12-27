@@ -156,6 +156,23 @@ async function pollChatMessages(cutoff) {
       });
       continue;
     }
+    if (p.length === 4 && p[0] === 'adminConversations' && p[2] === 'messages' && msg.senderRole === 'user') {
+      const conversationId = p[1];
+      const conversation = await db.collection('adminConversations').doc(conversationId).get();
+      if (!conversation.exists || conversation.get('status') !== 'open') continue;
+      const admins = await db.collection('adminUsers').where('active', '==', true).get();
+      for (const admin of admins.docs) {
+        if (admin.id === asString(conversation.get('uid'))) continue;
+        await dispatch('ADMIN_CONVERSATION_REPLY', `${doc.ref.path}:${admin.id}`, admin.id, {
+          kind: 'CHAT_MESSAGE', title: 'QR owner replied in ParkMate',
+          body: asString(msg.text, 'A QR owner sent a support reply.').slice(0, 160),
+          registration: asString(conversation.get('registration'), 'ParkMate Support'),
+          token: asString(conversation.get('token')), threadId: conversationId,
+          conversationId, conversationType: 'admin',
+        });
+      }
+      continue;
+    }
     if (msg.senderRole !== 'visitor' || p.length !== 6 || p[0] !== 'publicVehicles' || p[2] !== 'chats' || p[4] !== 'messages') continue;
     recentVisitorMessages++;
     matchingPaths++;
