@@ -793,3 +793,20 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
 .header-download-link{padding:8px 12px;font-size:11px;white-space:nowrap}
 .visitor-download-link{margin:14px auto 10px}
 @media(max-width:520px){.header-download-link{padding:8px 10px}.header-download-link span{display:none}.auth-card{padding:28px 22px}}
+
+.ai-guardian{margin:28px 0;padding:26px;border:1px solid #34465a;border-radius:24px;background:linear-gradient(135deg,#152638,#101b29 68%);box-shadow:0 18px 48px #0002}
+.ai-guardian-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:22px}
+.ai-guardian-hero h2{font:800 clamp(25px,4vw,34px) Manrope;margin:0 0 8px;letter-spacing:-1px}
+.ai-guardian-hero p:not(.eyebrow){color:#a9b8c9;max-width:620px;line-height:1.6;margin:0}
+.ai-guardian-mark{width:58px;height:58px;display:grid;place-items:center;flex:none;border-radius:19px;background:#c7f36b18;border:1px solid #c7f36b55;color:#c7f36b;font-size:32px}
+.ai-guardian-context{display:grid;gap:5px;padding:15px 17px;margin-bottom:16px;border:1px solid #34465a;border-radius:15px;background:#0c1725}
+.ai-guardian-context span,.ai-guardian-module small{font-size:9px;letter-spacing:1.5px;font-weight:800;color:#a6c76e}
+.ai-guardian-context strong{font:700 17px Manrope;color:#edf4fb}
+.ai-guardian-context small{color:#91a3b8}
+.ai-guardian-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ai-guardian-module{display:flex;gap:12px;min-width:0;padding:16px;border:1px solid #304256;border-radius:16px;background:#19293a}
+.ai-guardian-module-icon{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:11px;background:#c7f36b18;color:#c7f36b;font-size:19px}
+.ai-guardian-module h3{font:700 14px Manrope;margin:7px 0 5px;color:#edf4fb}
+.ai-guardian-module p{font-size:12px;line-height:1.5;color:#9baabd;margin:0}
+.ai-guardian-privacy{font-size:11px;line-height:1.6;color:#9baabd;margin:18px 0 0}
+@media(max-width:760px){.ai-guardian{padding:18px}.ai-guardian-grid{grid-template-columns:1fr}.ai-guardian-module{padding:14px}.ai-guardian-hero{align-items:flex-start}}
