@@ -60,4 +60,5 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
 }
