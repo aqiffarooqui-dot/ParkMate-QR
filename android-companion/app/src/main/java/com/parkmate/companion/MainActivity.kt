@@ -395,7 +395,9 @@ class MainActivity : ComponentActivity() {
         val launchActivity = context as? MainActivity
         var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).getString("theme", "Midnight") ?: "Midnight") }
         LaunchedEffect(selectedTheme) { applyParkMatePalette(selectedTheme) }
-        var tab by remember { mutableStateOf(if (launchActivity?.intent?.getBooleanExtra("openChat", false) == true) 5 else 0) }
+        var tab by remember { mutableStateOf(if (launchActivity?.intent?.getBooleanExtra("openChat", false) == true) 16 else 0) }
+        var tabHistory by remember { mutableStateOf(listOf(tab)) }
+        LaunchedEffect(tab) { if (tabHistory.lastOrNull() != tab) tabHistory = tabHistory + tab }
         LaunchedEffect(Unit) { launchActivity?.intent?.removeExtra("openChat") }
         var showExitDialog by remember { mutableStateOf(false) }
         val auth = remember { FirebaseAuth.getInstance() }
@@ -503,7 +505,11 @@ class MainActivity : ComponentActivity() {
         }
         LaunchedEffect(isAdmin) { if (!isAdmin && (tab == 6 || tab == 9)) tab = 0 }
         BackHandler(enabled = signedInUser != null) {
-            if (tab != 0) tab = 0 else showExitDialog = true
+            if (tabHistory.size > 1) {
+                val previousTab = tabHistory[tabHistory.lastIndex - 1]
+                tabHistory = tabHistory.dropLast(1)
+                tab = previousTab
+            } else showExitDialog = true
         }
         if (showExitDialog) AlertDialog(
             onDismissRequest = { showExitDialog = false },
@@ -544,8 +550,6 @@ class MainActivity : ComponentActivity() {
                                 add(Triple(0, "Home", Icons.Default.Home))
                                 add(Triple(16, "Inbox", Icons.Default.Notifications))
                                 add(Triple(1, "Garage", Icons.Default.DirectionsCar))
-                                add(Triple(4, "Alerts", Icons.Default.Notifications))
-                                add(Triple(5, "Chat", Icons.Default.Chat))
                                 add(Triple(15, "Safety", Icons.Default.Security))
                                 add(Triple(7, "Account", Icons.Default.AccountCircle))
                             }
@@ -738,7 +742,7 @@ class MainActivity : ComponentActivity() {
                         val registration = vehicle.getString("registration") ?: return@mapNotNull null
                         vehicle.id to registration
                     }
-                    if (selectedVehicle == null) selectedVehicle = vehicles.firstOrNull()
+                    if (selectedVehicle == null || vehicles.none { it.first == selectedVehicle?.first }) selectedVehicle = vehicles.firstOrNull()
                 }
                 .addOnFailureListener { status = it.localizedMessage ?: "Could not load your vehicles." }
         }
@@ -934,7 +938,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
             Text("QR PERFORMANCE · LAST 30 DAYS", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
             Text("QR Analytics", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
             Text("Only page visits and contact-button clicks are counted. Visitor identity, phone numbers and location are not collected.", color = Muted, fontSize = 12.sp)
@@ -1001,7 +1005,7 @@ class MainActivity : ComponentActivity() {
             }.getOrNull()
         }
         Column(
-            Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp),
+            Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
@@ -1091,7 +1095,7 @@ class MainActivity : ComponentActivity() {
             Triple("Sunset", Color(0xFFFFB36B), "Warm amber and plum")
         )
         Column(
-            Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(18.dp),
+            Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SectionTitle("Appearance", "Choose a ParkMate look. Your selection stays saved on this device.")
@@ -1494,7 +1498,7 @@ class MainActivity : ComponentActivity() {
             dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text("Cancel") } }
         )
 
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).padding(horizontal = 20.dp).padding(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(top = 20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -2013,7 +2017,7 @@ class MainActivity : ComponentActivity() {
                 message = error.localizedMessage ?: "Could not export sticker."
             }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).padding(horizontal = 20.dp).padding(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(top = 20.dp)) {
                 Text("PARKMATE QR STUDIO", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
                 Text("Your parking QR", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
@@ -2223,7 +2227,7 @@ class MainActivity : ComponentActivity() {
         }
 
         Column(
-            Modifier.fillMaxSize().verticalScroll(garageScrollState).imePadding().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().verticalScroll(garageScrollState).imePadding().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp).padding(bottom = 52.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2613,7 +2617,7 @@ class MainActivity : ComponentActivity() {
                                 .filterNotNull().filter { it.isNotBlank() }.distinct().joinToString("  •  ")
                             doc.id to label
                         }.orEmpty()
-                        if (selectedVehicle == null) selectedVehicle = vehicles.firstOrNull()
+                        if (selectedVehicle == null || vehicles.none { it.first == selectedVehicle?.first }) selectedVehicle = vehicles.firstOrNull()
                     }
                 onDispose { registration.remove() }
             }
@@ -2652,7 +2656,7 @@ class MainActivity : ComponentActivity() {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(bottom = 18.dp)
+                contentPadding = PaddingValues(bottom = 104.dp)
             ) {
                 item {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2674,70 +2678,53 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 item {
-                    CardBlock {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("YOUR MEMBERSHIP", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-                                Text(if (homePlan == "FREE") "FREE PLAN" else "$homePlan MEMBER", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                                Text(homePlanExpiry?.let { "Active until ${SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(it))}" } ?: "Explore premium features and plan benefits.", color = Muted, fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            onClick = { onNavigate(8) },
+                            shape = RoundedCornerShape(18.dp),
+                            color = PanelSoft.copy(alpha = 0.72f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.32f))
+                        ) {
+                            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Icon(Icons.Default.Star, contentDescription = null, tint = Lime, modifier = Modifier.size(15.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text("$homePlan MEMBERSHIP", color = Lime, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(homePlanExpiry?.let { "Active until ${SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(it))}" } ?: "Current plan", color = Muted, fontSize = 9.sp)
+                                }
                             }
-                            Surface(shape = CircleShape, color = Lime.copy(alpha = 0.16f), border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.55f))) {
-                                Text("$homePlan PLAN", color = Lime, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
-                            }
-                        }
-                        Button(onClick = { onNavigate(8) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = PanelSoft, contentColor = Lime)) {
-                            Text(if (homePlan == "PRO") "Manage Pro membership" else "Explore plans & benefits")
                         }
                     }
                 }
                 item {
-                    CardBlock {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text("SELECT VEHICLE", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
-                                Text(
-                                    selectedVehicle?.second ?: if (vehicles.isEmpty()) "No vehicle added yet" else "Choose your vehicle",
-                                    color = Color.White,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2
-                                )
-                            }
-                            TextButton(onClick = { onNavigate(1) }) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = Lime)
-                                Text("Add", color = Lime, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        if (vehicles.isNotEmpty()) {
-                            ExposedDropdownMenuBox(
-                                expanded = dashboardVehicleMenu,
-                                onExpandedChange = { dashboardVehicleMenu = !dashboardVehicleMenu }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            Surface(
+                                onClick = { dashboardVehicleMenu = !dashboardVehicleMenu },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(22.dp),
+                                color = Panel.copy(alpha = 0.82f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, ThemeSurfaceBorder)
                             ) {
-                                OutlinedTextField(
-                                    value = selectedVehicle?.second ?: "Select vehicle",
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Active vehicle") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dashboardVehicleMenu) },
-                                    modifier = Modifier.fillMaxWidth().menuAnchor(),
-                                    colors = fieldColors()
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = dashboardVehicleMenu,
-                                    onDismissRequest = { dashboardVehicleMenu = false }
-                                ) {
-                                    vehicles.forEach { vehicle ->
-                                        DropdownMenuItem(
-                                            text = { Text(vehicle.second) },
-                                            onClick = { selectedVehicle = vehicle; dashboardVehicleMenu = false }
-                                        )
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Box(Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)).background(PanelSoft), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.DirectionsCar, contentDescription = "Selected vehicle", tint = Lime, modifier = Modifier.size(31.dp))
                                     }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("CURRENT VEHICLE", color = Mint, fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
+                                        Text(selectedVehicle?.second ?: if (vehicles.isEmpty()) "Add your first vehicle" else "Choose a vehicle", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                        Text(if (vehicles.isEmpty()) "Garage is empty" else "Tap to switch vehicle", color = Muted, fontSize = 10.sp)
+                                    }
+                                    Icon(Icons.Default.ExpandMore, contentDescription = "Choose vehicle", tint = Mint)
                                 }
                             }
+                            DropdownMenu(expanded = dashboardVehicleMenu, onDismissRequest = { dashboardVehicleMenu = false }) {
+                                vehicles.forEach { vehicle ->
+                                    DropdownMenuItem(text = { Text(vehicle.second) }, onClick = { selectedVehicle = vehicle; dashboardVehicleMenu = false })
+                                }
+                            }
+                        }
+                        Surface(onClick = { onNavigate(1) }, shape = CircleShape, color = Lime, contentColor = Ink) {
+                            Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, contentDescription = "Add vehicle") }
                         }
                     }
                 }
@@ -2773,8 +2760,7 @@ class MainActivity : ComponentActivity() {
                         val actions = listOf(
                             Triple("QR Studio", 2, Icons.Default.QrCode2),
                             Triple("Parking History", 3, Icons.Default.History),
-                            Triple("Parking Alerts", 4, Icons.Default.Notifications),
-                            Triple("Visitor Messages", 5, Icons.Default.Chat),
+                            Triple("Inbox", 16, Icons.Default.Notifications),
                             Triple("Expense Tracker", 18, Icons.Default.Add)
                         )
                         actions.chunked(2).forEach { pair ->
@@ -3000,7 +2986,7 @@ class MainActivity : ComponentActivity() {
                 ref.collection("messages").get().addOnSuccessListener { snap -> val batch = db.batch(); snap.documents.forEach { batch.delete(it.reference) }; batch.commit().addOnSuccessListener { ref.delete().addOnCompleteListener { remaining--; if (remaining == 0) { selected = null; status = "All conversations deleted."; clearAllChats = false } } } }
             }
         }) { Text("Delete all") } }, dismissButton = { TextButton(onClick = { clearAllChats = false }) { Text("Cancel") } })
-        Column(Modifier.fillMaxSize().background(Ink).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 56.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { SectionTitle("Vehicle chat", "Reply to visitors who contact you through your QR sticker.") }; TextButton(onClick = { clearAllChats = true }, enabled = conversations.isNotEmpty()) { Text("Delete all", color = Color(0xFFFF9999)) } }
             if (conversations.isEmpty()) {
                 CardBlock { Text("No conversations yet", color = Color.White, fontWeight = FontWeight.Bold); Text("When a visitor starts a chat from your vehicle QR, it will appear here.", color = Muted, fontSize = 12.sp) }
