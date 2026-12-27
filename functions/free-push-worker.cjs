@@ -178,20 +178,63 @@ async function pollUrgentAlerts(cutoff) {
   }
   console.log('PUSH_SCAN_URGENT_RESULT', JSON.stringify({ scanned: snapshot.size, recentUrgentAlerts, matchingPaths, vehiclesResolved }));
 }
+async function sendOwnerAlertEmail(alertDoc, alert) {
+  if (alert.emailStatus !== 'pending') return;
+  const to = asString(alert.ownerEmail).trim();
+  if (!to) {
+    await alertDoc.ref.update({ emailStatus: 'no_owner_email', emailUpdatedAt: Date.now() });
+    return;
+  }
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+    await alertDoc.ref.update({ emailStatus: 'not_configured', emailUpdatedAt: Date.now() });
+    console.warn('OWNER_ALERT_EMAIL_NOT_CONFIGURED', JSON.stringify({ alertId: alertDoc.id }));
+    return;
+  }
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': `parkmate-admin-alert-${alertDoc.id}`,
+      },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM_EMAIL,
+        to: [to],
+        subject: 'ParkMate QR: Administrator alert for your vehicle',
+        text: `An administrator has reviewed a report associated with your vehicle ${asString(alert.registration, 'registered vehicle')}. Please open ParkMate to view the update.\n\nParkMate QR Support`,
+      }),
+    });
+    if (!response.ok) throw new Error(`Resend returned HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+    await alertDoc.ref.update({ emailStatus: 'sent', emailSentAt: Date.now(), emailError: FieldValue.delete() });
+    console.log('OWNER_ALERT_EMAIL_SENT', JSON.stringify({ alertId: alertDoc.id }));
+  } catch (error) {
+    await alertDoc.ref.update({
+      emailStatus: 'failed',
+      emailUpdatedAt: Date.now(),
+      emailError: String(error.message || error).slice(0, 300),
+    });
+    console.error('OWNER_ALERT_EMAIL_FAILED', JSON.stringify({ alertId: alertDoc.id, message: String(error.message || error) }));
+  }
+}
 async function pollAdminAlerts(cutoff) {
   const snapshot = await db.collection('adminAlerts').where('createdAt', '>', cutoff).get();
   console.log('PUSH_SCAN_ADMIN_RESULT', JSON.stringify({ recentAlerts: snapshot.size }));
   for (const doc of snapshot.docs) {
     const alert = doc.data();
     if (!alert.uid || !alert.body) continue;
-    await dispatch('ADMIN_ALERT', doc.ref.path, alert.uid, {
-      kind: 'ADMIN_ALERT', title: asString(alert.title, 'ParkMate administrator alert'),
-      body: asString(alert.body).slice(0, 300),
-      registration: asString(alert.registration, 'Your vehicle'),
-      reportId: asString(alert.reportId, doc.id), token: asString(alert.token),
-    });
+    await Promise.allSettled([
+      dispatch('ADMIN_ALERT', doc.ref.path, alert.uid, {
+        kind: 'ADMIN_ALERT', title: asString(alert.title, 'ParkMate administrator alert'),
+        body: asString(alert.body).slice(0, 300),
+        registration: asString(alert.registration, 'Your vehicle'),
+        reportId: asString(alert.reportId, doc.id), token: asString(alert.token),
+      }),
+      sendOwnerAlertEmail(doc, alert),
+    ]);
   }
 }
+
 async function main() {
   const cutoff = Date.now() - WINDOW_MS;
   console.log('PUSH_POLL_STARTED', JSON.stringify({ projectId: 'parkmate-qr', cutoff }));

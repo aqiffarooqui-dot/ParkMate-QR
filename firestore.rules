@@ -346,10 +346,13 @@ service cloud.firestore {
 
     match /adminAlerts/{alertId} {
       allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(['uid', 'token', 'registration', 'title', 'body', 'reportId', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'token', 'registration', 'ownerEmail', 'emailStatus', 'title', 'body', 'reportId', 'createdAt'])
         && request.resource.data.uid is string
         && request.resource.data.token is string
         && request.resource.data.registration is string
+        && request.resource.data.ownerEmail is string
+        && request.resource.data.ownerEmail.size() <= 254
+        && request.resource.data.emailStatus in ['pending', 'no_owner_email']
         && request.resource.data.title is string
         && request.resource.data.body is string
         && request.resource.data.body.size() > 0

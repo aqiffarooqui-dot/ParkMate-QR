@@ -2,12 +2,6 @@ name: Deploy ParkMate Cloud Functions
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'functions/**'
-      - 'firebase.json'
-      - '.github/workflows/deploy-functions.yml'
 
 permissions:
   contents: read

@@ -1,6 +1,5 @@
-import { addDoc, collection, deleteDoc, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { auth, db } from './firebase'
-import { getFunctions, httpsCallable } from 'firebase/functions'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const vehicleCollection = (uid: string) => collection(db, 'users', uid, 'vehicles')
@@ -152,24 +151,92 @@ export async function submitAbuseReport(token: string, reason: string, details: 
 }
 
 type QROwner = NonNullable<AbuseReport['owner']>
-const functions = getFunctions()
 
 export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<AbuseReport[]> {
-  const tokens = [...new Set(reports.map(report => report.token))]
-  if (!tokens.length) return reports
+  if (!reports.length) return reports
+  // Use the same private account registry shown in Admin → Users & plans.
+  // The collection-group token query is the fast path; direct per-user vehicle
+  // reads provide a fallback when collection-group rules or indexes block it.
+  let profiles: Array<{ uid: string; email?: string; displayName?: string }> = []
   try {
-    const resolveOwners = httpsCallable<{ tokens: string[] }, { owners: Record<string, QROwner>; errors: Record<string, string> }>(functions, 'resolveParkMateQROwners')
-    const result = await resolveOwners({ tokens })
-    return reports.map(report => {
-      const owner = result.data.owners[report.token]
-      return owner
-        ? { ...report, owner, ownerLookupError: undefined }
-        : { ...report, owner: undefined, ownerLookupError: result.data.errors[report.token] || 'QR owner was not found.' }
-    })
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Backend QR owner lookup failed.'
-    return reports.map(report => ({ ...report, owner: undefined, ownerLookupError: message }))
+    const profileSnapshot = await getDocs(query(collection(db, 'userProfiles'), orderBy('updatedAt', 'desc'), limit(500)))
+    profiles = profileSnapshot.docs.map(item => item.data() as { uid: string; email?: string; displayName?: string }).filter(item => !!item.uid)
+  } catch {
+    // The QR token lookup below can still resolve an owner without profile data.
   }
+
+  return Promise.all(reports.map(async report => {
+    try {
+      const publicSnapshot = await getDoc(publicVehicleDoc(report.token))
+      const publicVehicle = publicSnapshot.exists() ? publicSnapshot.data() : {}
+      const vehicleId = typeof publicVehicle.vehicleId === 'string' ? publicVehicle.vehicleId : ''
+      let vehicleData: Record<string, unknown> | null = null
+      let matchedVehicleId = ''
+      let uid = ''
+
+      try {
+        const matches = await getDocs(query(collectionGroup(db, 'vehicles'), where('qrToken', '==', report.token), limit(2)))
+        const exactMatches = matches.docs.filter(item => item.data().qrToken === report.token)
+        if (exactMatches.length > 1) throw new Error('This QR ID is linked to multiple vehicles. Alert blocked for safety.')
+        if (exactMatches.length === 1) {
+          vehicleData = exactMatches[0].data() as Record<string, unknown>
+          matchedVehicleId = exactMatches[0].id
+          const parts = exactMatches[0].ref.path.split('/')
+          uid = parts.length === 4 && parts[0] === 'users' && parts[2] === 'vehicles' ? parts[1] : ''
+        }
+      } catch (lookupError) {
+        if (lookupError instanceof Error && lookupError.message.includes('multiple vehicles')) throw lookupError
+      }
+
+      // Fallback: use the admin user registry and directly inspect the vehicle
+      // document referenced by the public QR record. No owner data is exposed publicly.
+      if ((!vehicleData || !uid) && vehicleId && profiles.length) {
+        const candidates = await Promise.all(profiles.map(async profile => {
+          try {
+            const snapshot = await getDoc(doc(db, 'users', profile.uid, 'vehicles', vehicleId))
+            return snapshot.exists() && snapshot.data().qrToken === report.token
+              ? { uid: profile.uid, data: snapshot.data() as Record<string, unknown>, profile }
+              : null
+          } catch { return null }
+        }))
+        const found = candidates.filter((item): item is NonNullable<typeof item> => item !== null)
+        if (found.length > 1) throw new Error('This QR ID is linked to multiple accounts. Alert blocked for safety.')
+        if (found.length === 1) {
+          uid = found[0].uid
+          vehicleData = found[0].data
+          matchedVehicleId = vehicleId
+        }
+      }
+
+      if (!vehicleData || !uid) {
+        return { ...report, owner: undefined, ownerLookupError: publicSnapshot.exists()
+          ? 'QR ID was not found in the Active/Inactive Users vehicle records. Confirm the owner has synced their Garage.'
+          : 'The public QR record has been removed and no matching private vehicle was found.' }
+      }
+      if (vehicleId && matchedVehicleId !== vehicleId) {
+        return { ...report, owner: undefined, ownerLookupError: 'Private vehicle ID does not match the QR record. Alert blocked for safety.' }
+      }
+
+      const profile = profiles.find(item => item.uid === uid)
+      const vehicle = vehicleData
+      return {
+        ...report,
+        owner: {
+          uid,
+          email: profile?.email || 'Email unavailable',
+          displayName: profile?.displayName?.trim() || 'Name not provided',
+          vehicleDisplayName: typeof vehicle.displayName === 'string' ? vehicle.displayName : '',
+          registration: typeof vehicle.registration === 'string' ? vehicle.registration : (typeof publicVehicle.registration === 'string' ? publicVehicle.registration : 'Unknown vehicle'),
+          makeModel: typeof vehicle.makeModel === 'string' ? vehicle.makeModel : (typeof publicVehicle.makeModel === 'string' ? publicVehicle.makeModel : ''),
+          type: typeof vehicle.type === 'string' ? vehicle.type : (typeof publicVehicle.type === 'string' ? publicVehicle.type : 'Unknown'),
+          color: typeof vehicle.color === 'string' ? vehicle.color : (typeof publicVehicle.color === 'string' ? publicVehicle.color : ''),
+        },
+        ownerLookupError: undefined,
+      }
+    } catch (error) {
+      return { ...report, owner: undefined, ownerLookupError: error instanceof Error ? error.message : 'QR owner lookup failed.' }
+    }
+  }))
 }
 
 export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void, onError: (error: Error) => void) {
@@ -180,9 +247,19 @@ export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void
 }
 
 export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emailStatus: string; owner: QROwner }> {
-  const sendAlert = httpsCallable<{ token: string; reportId: string }, { owner: QROwner; emailStatus: string }>(functions, 'sendParkMateQROwnerAdminAlert')
-  const result = await sendAlert({ token: report.token, reportId: report.id })
-  return { owner: result.data.owner, emailStatus: result.data.emailStatus }
+  if (!report.owner?.uid) throw new Error('QR owner was not resolved. Alert was not sent.')
+  await addDoc(collection(db, 'adminAlerts'), {
+    uid: report.owner.uid,
+    token: report.token,
+    registration: report.owner.registration,
+    ownerEmail: report.owner.email !== 'Email unavailable' ? report.owner.email : '',
+    emailStatus: report.owner.email && report.owner.email !== 'Email unavailable' ? 'pending' : 'no_owner_email',
+    title: 'ParkMate QR: Admin alert',
+    body: `An administrator has reviewed a report for ${report.owner.registration}. Please open ParkMate to view the update.`,
+    reportId: report.id,
+    createdAt: Date.now(),
+  })
+  return { owner: report.owner, emailStatus: report.owner.email && report.owner.email !== 'Email unavailable' ? 'pending' : 'no_owner_email' }
 }
 
 export async function updateAbuseReportStatus(reportId: string, status: 'reviewed' | 'dismissed') {
