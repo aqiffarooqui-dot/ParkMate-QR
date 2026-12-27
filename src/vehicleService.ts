@@ -170,7 +170,8 @@ export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<
       const publicSnapshot = await getDoc(publicVehicleDoc(report.token))
       const publicVehicle = publicSnapshot.exists() ? publicSnapshot.data() : {}
       const vehicleId = typeof publicVehicle.vehicleId === 'string' ? publicVehicle.vehicleId : ''
-      let vehicleSnapshot: Awaited<ReturnType<typeof getDoc>> | null = null
+      let vehicleData: Record<string, unknown> | null = null
+      let matchedVehicleId = ''
       let uid = ''
 
       try {
@@ -178,8 +179,9 @@ export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<
         const exactMatches = matches.docs.filter(item => item.data().qrToken === report.token)
         if (exactMatches.length > 1) throw new Error('This QR ID is linked to multiple vehicles. Alert blocked for safety.')
         if (exactMatches.length === 1) {
-          vehicleSnapshot = exactMatches[0]
-          const parts = vehicleSnapshot.ref.path.split('/')
+          vehicleData = exactMatches[0].data() as Record<string, unknown>
+          matchedVehicleId = exactMatches[0].id
+          const parts = exactMatches[0].ref.path.split('/')
           uid = parts.length === 4 && parts[0] === 'users' && parts[2] === 'vehicles' ? parts[1] : ''
         }
       } catch (lookupError) {
@@ -188,12 +190,12 @@ export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<
 
       // Fallback: use the admin user registry and directly inspect the vehicle
       // document referenced by the public QR record. No owner data is exposed publicly.
-      if ((!vehicleSnapshot || !uid) && vehicleId && profiles.length) {
+      if ((!vehicleData || !uid) && vehicleId && profiles.length) {
         const candidates = await Promise.all(profiles.map(async profile => {
           try {
             const snapshot = await getDoc(doc(db, 'users', profile.uid, 'vehicles', vehicleId))
             return snapshot.exists() && snapshot.data().qrToken === report.token
-              ? { uid: profile.uid, snapshot, profile }
+              ? { uid: profile.uid, data: snapshot.data() as Record<string, unknown>, profile }
               : null
           } catch { return null }
         }))
@@ -201,21 +203,22 @@ export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<
         if (found.length > 1) throw new Error('This QR ID is linked to multiple accounts. Alert blocked for safety.')
         if (found.length === 1) {
           uid = found[0].uid
-          vehicleSnapshot = found[0].snapshot
+          vehicleData = found[0].data
+          matchedVehicleId = vehicleId
         }
       }
 
-      if (!vehicleSnapshot || !uid) {
+      if (!vehicleData || !uid) {
         return { ...report, owner: undefined, ownerLookupError: publicSnapshot.exists()
           ? 'QR ID was not found in the Active/Inactive Users vehicle records. Confirm the owner has synced their Garage.'
           : 'The public QR record has been removed and no matching private vehicle was found.' }
       }
-      if (vehicleId && vehicleSnapshot.id !== vehicleId) {
+      if (vehicleId && matchedVehicleId !== vehicleId) {
         return { ...report, owner: undefined, ownerLookupError: 'Private vehicle ID does not match the QR record. Alert blocked for safety.' }
       }
 
       const profile = profiles.find(item => item.uid === uid)
-      const vehicle = vehicleSnapshot.data()
+      const vehicle = vehicleData
       return {
         ...report,
         owner: {
@@ -245,7 +248,7 @@ export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void
 
 export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emailStatus: string; owner: QROwner }> {
   if (!report.owner?.uid) throw new Error('QR owner was not resolved. Alert was not sent.')
-  const alertRef = await addDoc(collection(db, 'adminAlerts'), {
+  await addDoc(collection(db, 'adminAlerts'), {
     uid: report.owner.uid,
     token: report.token,
     registration: report.owner.registration,
