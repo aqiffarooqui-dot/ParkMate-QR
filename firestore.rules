@@ -1,8 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function accountEnabled(uid) {
+      return !exists(/databases/$(database)/documents/accountAccess/$(uid))
+        || get(/databases/$(database)/documents/accountAccess/$(uid)).data.enabled == true;
+    }
+
     function signedInAs(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return request.auth != null && request.auth.uid == uid && accountEnabled(uid);
     }
 
     function isAdmin() {
@@ -36,6 +41,19 @@ service cloud.firestore {
     function hasVehicleSecurityAccess(uid) { return featureEnabled(uid, 'vehicleSecurity', ['pro']); }
     function hasVehicleCareAccess(uid) { return featureEnabled(uid, 'vehicleCare', ['pro']); }
     function hasQrAnalyticsAccess(uid) { return featureEnabled(uid, 'qrAnalytics', ['pro']); }
+
+    match /accountAccess/{uid} {
+      // A disabled user must still be able to read their own access flag so the app can sign them out.
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['uid', 'enabled', 'updatedAt', 'updatedBy'])
+        && request.resource.data.uid == uid
+        && request.resource.data.enabled is bool
+        && request.resource.data.updatedAt is int
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
 
     match /adminUsers/{uid} {
       allow get: if signedInAs(uid);
