@@ -77,7 +77,7 @@ export default function AIGuardian({ vehicle, uid }: Props) {
     setVoiceNote('Photo loaded for your visual review. No AI damage diagnosis is performed.')
   }
 
-  function startVoice() {
+  function startVoice(language: 'hi-IN' | 'en-IN' = 'hi-IN') {
     type SpeechResult = { 0: { transcript: string } }
     type SpeechEvent = { results: ArrayLike<SpeechResult> }
     type SpeechRecognizer = { lang: string; onresult: ((event: SpeechEvent) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void }
@@ -85,11 +85,11 @@ export default function AIGuardian({ vehicle, uid }: Props) {
     const Speech = (window as SpeechWindow).SpeechRecognition || (window as SpeechWindow).webkitSpeechRecognition
     if (!Speech) { setVoiceNote('Voice input is not supported by this browser. You can type your question instead.'); return }
     const recognition = new Speech()
-    recognition.lang = 'hi-IN'
+    recognition.lang = language
     recognition.onresult = event => { const spoken = event.results[0]?.[0]?.transcript || ''; setQuestion(spoken); setVoiceNote('Voice input captured. Press Ask to submit it.') }
     recognition.onerror = () => setVoiceNote('Voice input could not start. Please type your question.')
     recognition.onend = () => {}
-    try { recognition.start(); setVoiceNote('Listening… Hindi voice input enabled.') } catch { setVoiceNote('Microphone could not start. Check browser permission.') }
+    try { recognition.start(); setVoiceNote(language === 'hi-IN' ? 'Listening… Hindi voice input enabled.' : 'Listening… English (India) voice input enabled.') } catch { setVoiceNote('Microphone could not start. Check browser permission.') }
   }
 
   function ask(e: FormEvent) {
@@ -138,7 +138,7 @@ export default function AIGuardian({ vehicle, uid }: Props) {
       <div className="ai-guardian-timeline">{[...(vehicle.createdAt ? [{key:'vehicle-created',date:vehicle.createdAt,title:'Vehicle added to ParkMate',detail:vehicle.makeModel+' · '+vehicle.registration}] : []),...docs.map(d=>({key:'doc-'+d.id,date:d.createdAt||new Date(d.expiryDate+'T12:00:00').getTime(),title:d.type+' document added',detail:'Expiry '+d.expiryDate})),...services.map(s=>({key:'service-'+s.id,date:new Date(s.date+'T12:00:00').getTime(),title:'Service recorded',detail:s.odometer.toLocaleString()+' km · '+s.details}))].sort((a,b)=>b.date-a.date).map(item=><article key={item.key}><b>{item.title}</b><small>{new Date(item.date).toLocaleDateString()} · {item.detail}</small></article>)}</div>
     </div>}
     {vehicle && <div className="ai-guardian-copilot">
-      <div className="ai-guardian-section-heading"><div><p className="eyebrow">VOICE ASSISTANT</p><h3>Speak to your copilot</h3></div><button type="button" onClick={startVoice}>🎙 Speak Hindi</button></div>
+      <div className="ai-guardian-section-heading"><div><p className="eyebrow">VOICE ASSISTANT</p><h3>Speak to your copilot</h3></div><div className="ai-guardian-voice-actions"><button type="button" onClick={() => startVoice('hi-IN')}>🎙 Speak Hindi</button><button type="button" onClick={() => startVoice('en-IN')}>🎙 Speak English</button></div></div>
       <p className="ai-guardian-disclaimer">Uses your browser's speech recognition where supported. Audio is not stored by ParkMate; browser/provider behavior may vary.</p>
       {voiceNote && <small>{voiceNote}</small>}
     </div>}
