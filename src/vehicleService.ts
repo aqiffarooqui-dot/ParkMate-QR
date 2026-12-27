@@ -1,4 +1,4 @@
-import { addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { getFunctions, httpsCallable } from 'firebase/functions'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
