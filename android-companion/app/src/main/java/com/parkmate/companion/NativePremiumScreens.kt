@@ -101,7 +101,7 @@ fun NativePremiumCenter(db: FirebaseFirestore, user: FirebaseUser, ink: Color, p
             Text("Premium plans", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
             Text("Unlock more room for your vehicles and parking history.", color = muted, fontSize = 12.sp)
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 52.dp)) {
             item {
                 NativePremiumCard(panel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -393,7 +393,7 @@ fun NativeVehicleCareScreen() {
             db.collection("users").document(uid).collection("vehicles").document(selectedId).collection("serviceRecords").orderBy("date", com.google.firebase.firestore.Query.Direction.DESCENDING).addSnapshotListener { snap, _ -> services = snap?.documents ?: emptyList() }
         } else { docs = emptyList(); services = emptyList() }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF09131F)).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF09131F)).verticalScroll(rememberScrollState()).imePadding().padding(18.dp).padding(bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("PRO VEHICLE CARE", color = Color(0xFF70E1D1), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("Keep your vehicle road-ready.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         if (uid == null) Text("Please sign in to continue.", color = Color(0xFF9BAABD))

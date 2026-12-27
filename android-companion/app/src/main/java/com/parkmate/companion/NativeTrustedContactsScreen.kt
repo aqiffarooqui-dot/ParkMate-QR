@@ -151,7 +151,7 @@ internal fun NativeTrustedContactsScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().background(bg).padding(18.dp),
+        Modifier.fillMaxSize().background(bg).imePadding().padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -193,7 +193,7 @@ internal fun NativeTrustedContactsScreen() {
                 Text("No trusted contacts added yet. Add someone you would want to contact in an emergency.", color = muted, modifier = Modifier.padding(16.dp), fontSize = 13.sp)
             }
         }
-        if (securityEnabled) LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (securityEnabled) LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 44.dp)) {
             items(contacts, key = { it.id }) { contact ->
                 Card(
                     onClick = { openEditor(contact) },
