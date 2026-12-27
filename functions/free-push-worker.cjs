@@ -258,7 +258,47 @@ async function sendOwnerAlertEmail(alertDoc, alert) {
     console.error('OWNER_ALERT_EMAIL_FAILED', JSON.stringify({ alertId: alertDoc.id, message: String(error.message || error) }));
   }
 }
+async function migrateLegacyAdminAlerts() {
+  const snapshot = await db.collection('adminAlerts').get();
+  let migrated = 0;
+  for (const alertDoc of snapshot.docs) {
+    const alert = alertDoc.data();
+    if (asString(alert.conversationId) || !asString(alert.uid) || !asString(alert.body)) continue;
+    const conversationId = `legacy_${alertDoc.id}`;
+    const createdAt = typeof alert.createdAt === 'number' ? alert.createdAt : Date.now();
+    let status = 'open';
+    if (asString(alert.reportId)) {
+      const report = await db.collection('publicAbuseReports').doc(asString(alert.reportId)).get();
+      if (report.exists && ['reviewed', 'resolved', 'dismissed'].includes(asString(report.get('status')))) status = 'resolved';
+    }
+    const conversationRef = db.collection('adminConversations').doc(conversationId);
+    await conversationRef.set({
+      uid: asString(alert.uid),
+      token: asString(alert.token),
+      registration: asString(alert.registration, 'Your vehicle'),
+      reportId: asString(alert.reportId, alertDoc.id),
+      status,
+      createdAt,
+      updatedAt: createdAt,
+      lastMessage: asString(alert.body).slice(0, 1000),
+      lastSenderRole: 'admin',
+      emailStatus: asString(alert.emailStatus, 'no_owner_email'),
+      ...(status === 'resolved' ? { closedAt: createdAt } : {}),
+    }, { merge: true });
+    await conversationRef.collection('messages').doc(`legacy_${alertDoc.id}`).set({
+      text: asString(alert.body).slice(0, 1000),
+      senderUid: 'system',
+      senderRole: 'admin',
+      createdAt,
+    }, { merge: true });
+    await alertDoc.ref.update({ conversationId });
+    migrated++;
+  }
+  if (migrated) console.log('ADMIN_ALERTS_MIGRATED_TO_CHAT', JSON.stringify({ migrated }));
+}
+
 async function pollAdminAlerts(cutoff) {
+  await migrateLegacyAdminAlerts();
   const [recentSnapshot, emailRetrySnapshot] = await Promise.all([
     db.collection('adminAlerts').where('createdAt', '>', cutoff).get(),
     db.collection('adminAlerts').where('emailStatus', 'in', ['pending', 'failed', 'not_configured', 'sending']).get(),
