@@ -203,7 +203,7 @@ export default function AIGuardian({ vehicle, uid }: Props) {
         {!messages.length && <p>Try: “When does my insurance expire?” or “Show my last service”.</p>}
         {messages.map((message, i) => <div className={'ai-guardian-message ' + message.role} key={i}><small>{message.role === 'user' ? 'YOU' : 'COPILOT'}</small><p>{message.text}</p></div>)}
       </div>
-      <label className="ai-guardian-consent"><input type="checkbox" checked={aiConsent} onChange={e => setAiConsent(e.target.checked)} /> I agree to send my question and selected vehicle document/service details to Google AI for an answer. Optional; never shown on public QR.</label>
+      <label className="ai-guardian-consent"><input type="checkbox" checked={aiConsent} onChange={e => setAiConsent(e.target.checked)} /> I agree that my question and selected vehicle records, and a photo only if I press Analyse, may be sent to Google AI. Optional; never shown on public QR.</label>
       <form className="ai-guardian-ask" onSubmit={ask}><input value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask about your vehicle records…" aria-label="Ask your vehicle copilot" /><button type="submit" disabled={!question.trim() || loading || !aiConsent}>{loading ? "Thinking…" : "Ask AI"}</button></form>
       <small className="ai-guardian-disclaimer">Generative AI uses a secure Firebase function. It can make mistakes and is not a live diagnostic tool; verify important guidance with your vehicle manufacturer or mechanic.</small>
     </div>}
