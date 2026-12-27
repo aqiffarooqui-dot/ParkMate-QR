@@ -1,6 +1,6 @@
 {
-  "versionName": "1.2.1",
-  "versionCode": 21,
-  "releaseNotes": "Improved Admin Reported Issues: authenticated reporter name, email and UID are now captured securely and displayed in web and Android admin views. Also includes the modern dashboard, unified Inbox, scrolling and Back navigation refinements.",
-  "attempt": 3
+  "versionName": "1.2.2",
+  "versionCode": 22,
+  "releaseNotes": "Fixed Admin Reported Issues owner matching using the Active Users QR inventory. Native and web admin now resolve QR owner details more reliably; Send Alert queues in-app/FCM and optional email delivery. Improved free notification worker reliability and admin alert status.",
+  "attempt": 4
 }
