@@ -136,7 +136,7 @@ class LocalLlmController(context: Context) {
                         digest.update(buffer, 0, count)
                     }
                 }
-                val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+                val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
                 if (!actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
                     modelFile.delete()
                     throw IllegalStateException("Model integrity check failed. The file was removed; please retry.")
