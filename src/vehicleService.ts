@@ -155,16 +155,21 @@ type QROwner = NonNullable<AbuseReport['owner']>
 const functions = getFunctions()
 
 export async function resolveAbuseReportOwners(reports: AbuseReport[]): Promise<AbuseReport[]> {
-  return Promise.all(reports.map(async report => {
-    try {
-      const resolveOwner = httpsCallable<{ token: string }, { owner: QROwner }>(functions, 'resolveParkMateQROwner')
-      const result = await resolveOwner({ token: report.token })
-      return { ...report, owner: result.data.owner, ownerLookupError: undefined }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Backend QR owner lookup failed.'
-      return { ...report, owner: undefined, ownerLookupError: message }
-    }
-  }))
+  const tokens = [...new Set(reports.map(report => report.token))]
+  if (!tokens.length) return reports
+  try {
+    const resolveOwners = httpsCallable<{ tokens: string[] }, { owners: Record<string, QROwner>; errors: Record<string, string> }>(functions, 'resolveParkMateQROwners')
+    const result = await resolveOwners({ tokens })
+    return reports.map(report => {
+      const owner = result.data.owners[report.token]
+      return owner
+        ? { ...report, owner, ownerLookupError: undefined }
+        : { ...report, owner: undefined, ownerLookupError: result.data.errors[report.token] || 'QR owner was not found.' }
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Backend QR owner lookup failed.'
+    return reports.map(report => ({ ...report, owner: undefined, ownerLookupError: message }))
+  }
 }
 
 export function subscribeAbuseReports(callback: (reports: AbuseReport[]) => void, onError: (error: Error) => void) {
