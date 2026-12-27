@@ -196,6 +196,15 @@ async function pollUrgentAlerts(cutoff) {
   }
   console.log('PUSH_SCAN_URGENT_RESULT', JSON.stringify({ scanned: snapshot.size, recentUrgentAlerts, matchingPaths, vehiclesResolved }));
 }
+async function updateConversationEmailStatus(alert, status, error = '') {
+  const conversationId = asString(alert.conversationId);
+  if (!conversationId) return;
+  await db.collection('adminConversations').doc(conversationId).set({
+    emailStatus: status,
+    emailUpdatedAt: Date.now(),
+    emailError: error || FieldValue.delete(),
+  }, { merge: true });
+}
 async function sendOwnerAlertEmail(alertDoc, alert) {
   const currentStatus = asString(alert.emailStatus, 'pending');
   if (!['pending', 'failed', 'not_configured', 'sending'].includes(currentStatus)) return;
@@ -207,15 +216,19 @@ async function sendOwnerAlertEmail(alertDoc, alert) {
   const to = asString(alert.ownerEmail).trim();
   if (!to) {
     await alertDoc.ref.update({ emailStatus: 'no_owner_email', emailUpdatedAt: now });
+    await updateConversationEmailStatus(alert, 'no_owner_email');
     return;
   }
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
-    await alertDoc.ref.update({ emailStatus: 'not_configured', emailUpdatedAt: now, emailError: 'Add RESEND_API_KEY and RESEND_FROM_EMAIL GitHub Actions secrets to enable owner email.' });
+    const configError = 'Add RESEND_API_KEY and RESEND_FROM_EMAIL GitHub Actions secrets to enable owner email.';
+    await alertDoc.ref.update({ emailStatus: 'not_configured', emailUpdatedAt: now, emailError: configError });
+    await updateConversationEmailStatus(alert, 'not_configured', configError);
     console.warn('OWNER_ALERT_EMAIL_NOT_CONFIGURED', JSON.stringify({ alertId: alertDoc.id }));
     return;
   }
   try {
     await alertDoc.ref.update({ emailStatus: 'sending', emailUpdatedAt: now, emailAttempts: FieldValue.increment(1), emailError: FieldValue.delete() });
+    await updateConversationEmailStatus(alert, 'sending');
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -232,13 +245,16 @@ async function sendOwnerAlertEmail(alertDoc, alert) {
     });
     if (!response.ok) throw new Error(`Resend returned HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
     await alertDoc.ref.update({ emailStatus: 'sent', emailSentAt: Date.now(), emailError: FieldValue.delete() });
+    await updateConversationEmailStatus(alert, 'sent');
     console.log('OWNER_ALERT_EMAIL_SENT', JSON.stringify({ alertId: alertDoc.id }));
   } catch (error) {
+    const failureMessage = String(error.message || error).slice(0, 300);
     await alertDoc.ref.update({
       emailStatus: 'failed',
       emailUpdatedAt: Date.now(),
-      emailError: String(error.message || error).slice(0, 300),
+      emailError: failureMessage,
     });
+    await updateConversationEmailStatus(alert, 'failed', failureMessage);
     console.error('OWNER_ALERT_EMAIL_FAILED', JSON.stringify({ alertId: alertDoc.id, message: String(error.message || error) }));
   }
 }
