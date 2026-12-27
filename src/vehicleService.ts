@@ -255,7 +255,7 @@ export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emai
   const existingConversation = await getDoc(conversationRef)
   if (existingConversation.exists()) {
     if (existingConversation.data().status !== 'open') throw new Error('This support conversation is already resolved and closed.')
-    await updateDoc(conversationRef, { lastMessage: firstMessage, lastSenderRole: 'admin', updatedAt: now })
+    await updateDoc(conversationRef, { lastMessage: firstMessage, lastSenderRole: 'admin', lastMessageAt: now, updatedAt: now })
   } else {
     await setDoc(conversationRef, {
       uid: report.owner.uid,
@@ -267,6 +267,7 @@ export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emai
       updatedAt: now,
       lastMessage: firstMessage,
       lastSenderRole: 'admin',
+      lastMessageAt: now,
       emailStatus: report.owner.email && report.owner.email !== 'Email unavailable' ? 'pending' : 'no_owner_email',
     })
   }
