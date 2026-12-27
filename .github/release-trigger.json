@@ -1,6 +1,6 @@
 {
   "versionName": "1.2.0",
   "versionCode": 20,
-  "releaseNotes": "Modern Home dashboard with compact membership status and vehicle dropdown, unified Inbox navigation for chats and alerts, one-step Back navigation history, improved scrolling and keyboard-safe action access across Garage, QR Studio, Settings, Automation, Chat, Expense Tracker, Vehicle Care, Road Safety, Trusted Contacts and App Icon Studio.",
-  "attempt": 1
+  "releaseNotes": "Modern Home dashboard, unified Inbox navigation, improved scrolling and Back navigation, plus improved Admin Reported Issues with authenticated reporter name, email and UID. Includes previous dashboard, QR Studio, vehicle, safety and stability improvements.",
+  "attempt": 2
 }
