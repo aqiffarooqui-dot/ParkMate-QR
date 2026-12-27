@@ -49,6 +49,7 @@ fun NativeNotificationCenterScreen(
     val db = remember { FirebaseFirestore.getInstance() }
     val context = androidx.compose.ui.platform.LocalContext.current
     var items by remember { mutableStateOf<List<ParkMateInboxItem>>(emptyList()) }
+    var isAdmin by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All") }
@@ -57,13 +58,16 @@ fun NativeNotificationCenterScreen(
     }
     var readIds by remember(user?.uid) { mutableStateOf(prefs.getStringSet("read_ids", emptySet())?.toSet() ?: emptySet()) }
 
-    DisposableEffect(user?.uid) {
+    DisposableEffect(user?.uid, isAdmin) {
         val uid = user?.uid
         if (uid.isNullOrBlank()) {
+            isAdmin = false
             loading = false
             items = emptyList()
             onDispose { }
         } else {
+            val adminAccessListener = db.collection("adminUsers").document(uid)
+                .addSnapshotListener { admin, _ -> isAdmin = admin?.getBoolean("active") == true }
             val vehicleListeners = mutableListOf<ListenerRegistration>()
             val collected = linkedMapOf<String, ParkMateInboxItem>()
             fun publish() {
@@ -157,7 +161,9 @@ fun NativeNotificationCenterScreen(
                     }
                     publish()
                 }
-            val supportListener = db.collection("adminConversations").whereEqualTo("uid", uid)
+            val supportQuery = if (isAdmin) db.collection("adminConversations")
+                else db.collection("adminConversations").whereEqualTo("uid", uid)
+            val supportListener = supportQuery
                 .addSnapshotListener { conversations, conversationError ->
                     if (conversationError != null) {
                         loadError = conversationError.localizedMessage ?: "Could not load support conversations."
@@ -170,7 +176,7 @@ fun NativeNotificationCenterScreen(
                         val id = prefix + updatedAt
                         collected[id] = ParkMateInboxItem(
                             id = id,
-                            title = if (conversation.getString("status") == "resolved") "Resolved ParkMate support chat" else "ParkMate support message",
+                            title = if (conversation.getString("status") == "resolved") "Resolved ParkMate support chat" else if (isAdmin && conversation.getString("lastSenderRole") == "user") "QR owner replied" else "ParkMate support message",
                             body = conversation.getString("lastMessage") ?: "ParkMate support sent you a message.",
                             registration = conversation.getString("registration") ?: "ParkMate Support",
                             createdAt = updatedAt,
@@ -181,7 +187,7 @@ fun NativeNotificationCenterScreen(
                     }
                     publish()
                 }
-            onDispose { vehicleListener.remove(); adminListener.remove(); supportListener.remove(); vehicleListeners.forEach { it.remove() } }
+            onDispose { vehicleListener.remove(); adminListener.remove(); adminAccessListener.remove(); supportListener.remove(); vehicleListeners.forEach { it.remove() } }
         }
     }
 
