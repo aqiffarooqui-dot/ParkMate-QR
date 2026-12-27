@@ -267,6 +267,7 @@ export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emai
       updatedAt: now,
       lastMessage: firstMessage,
       lastSenderRole: 'admin',
+      emailStatus: report.owner.email && report.owner.email !== 'Email unavailable' ? 'pending' : 'no_owner_email',
     })
   }
   await addDoc(collection(conversationRef, 'messages'), {
