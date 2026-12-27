@@ -185,6 +185,8 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
     var requests by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
     var profiles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
     var subscriptions by remember { mutableStateOf<Map<String, com.google.firebase.firestore.DocumentSnapshot>>(emptyMap()) }
+    var accountAccess by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    val adminUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
     var upiId by remember { mutableStateOf("") }
     var payee by remember { mutableStateOf("ParkMate QR") }
     var instructions by remember { mutableStateOf("") }
@@ -193,12 +195,13 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
 
     DisposableEffect(Unit) {
         val a = db.collection("premiumRequests").orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(200).addSnapshotListener { s, e -> if (e == null) requests = s?.documents.orEmpty() else message = e.localizedMessage ?: "Could not load requests." }
-        val b = db.collection("userProfiles").orderBy("updatedAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(500).addSnapshotListener { s, e -> if (e == null) profiles = s?.documents.orEmpty() else message = e.localizedMessage ?: "Could not load users." }
+        val b = db.collection("userProfiles").limit(500).addSnapshotListener { s, e -> if (e == null) profiles = s?.documents.orEmpty().sortedByDescending { it.getLong("updatedAt") ?: it.getLong("createdAt") ?: 0L } else message = e.localizedMessage ?: "Could not load users." }
+        val accessListener = db.collection("accountAccess").addSnapshotListener { s, e -> if (e == null) accountAccess = s?.documents.orEmpty().associate { it.id to (it.getBoolean("enabled") != false) } else message = e.localizedMessage ?: "Could not load account access." }
         val c = db.collection("subscriptions").orderBy("updatedAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(500).addSnapshotListener { s, _ -> subscriptions = s?.documents.orEmpty().associateBy { it.id } }
         val d = db.collection("appConfig").document("payment").addSnapshotListener { s, _ ->
             if (s != null && s.exists()) { upiId = s.getString("upiId") ?: ""; payee = s.getString("payeeName") ?: ""; instructions = s.getString("instructions") ?: "" }
         }
-        onDispose { a.remove(); b.remove(); c.remove(); d.remove() }
+        onDispose { a.remove(); b.remove(); c.remove(); accessListener.remove(); d.remove() }
     }
 
     fun savePlan(uid: String, plan: String, enabled: Boolean) {
@@ -274,7 +277,7 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
             }
             "Users" -> {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
-                    item { Text("${profiles.size} registered profiles · up to 500 shown", color = muted, fontSize = 12.sp) }
+                    item { Text("${profiles.size} registered profiles · account access is independent of Premium status", color = muted, fontSize = 12.sp) }
                     items(profiles, key = { it.id }) { profile ->
                         val uid = profile.id
                         val current = subscriptions[uid]
@@ -291,6 +294,23 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
                                 Text(if (isActive) "ACTIVE" else "INACTIVE", color = if (isActive) lime else muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                             Text("Current plan: $currentPlan", color = muted, fontSize = 12.sp)
+                            val accountIsEnabled = accountAccess[uid] != false
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("App account access", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(if (accountIsEnabled) "ENABLED · user can sign in" else "DISABLED · user is blocked and signed out", color = if (accountIsEnabled) lime else Color(0xFFFF9999), fontSize = 10.sp)
+                                }
+                                OutlinedButton(onClick = {
+                                    if (uid == adminUid) { message = "The current administrator account cannot be disabled."; return@OutlinedButton }
+                                    busyId = "account-$uid"
+                                    val next = !accountIsEnabled
+                                    db.collection("accountAccess").document(uid).set(mapOf("uid" to uid, "enabled" to next, "updatedAt" to System.currentTimeMillis(), "updatedBy" to (adminUid ?: "")))
+                                        .addOnSuccessListener { busyId = ""; message = if (next) "User account access enabled." else "User account disabled; active sessions will be signed out." }
+                                        .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not change user access." }
+                                }, enabled = busyId != "account-$uid" && uid != adminUid) {
+                                    Text(if (busyId == "account-$uid") "Saving…" else if (accountIsEnabled) "Disable access" else "Enable access")
+                                }
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 listOf("basic", "plus", "pro").forEach { p ->
                                     FilterChip(selected = selectedPlan == p, onClick = { selectedPlan = p }, label = { Text(p.replaceFirstChar { it.uppercase() }) }, modifier = Modifier.weight(1f))

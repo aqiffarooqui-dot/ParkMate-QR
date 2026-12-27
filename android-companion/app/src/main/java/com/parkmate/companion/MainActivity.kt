@@ -1189,6 +1189,7 @@ class MainActivity : ComponentActivity() {
         var ownerLookupErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
         var ownerLookupStarted by remember { mutableStateOf<Set<String>>(emptySet()) }
         var qrInventory by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        var accountAccessStates by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
         var qrOwnerProfiles by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
         var pendingDeleteReport by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
 
@@ -1233,7 +1234,11 @@ class MainActivity : ComponentActivity() {
                     if (error != null) message = "QR inventory could not load: ${error.localizedMessage ?: "Firestore access denied"}"
                     else qrInventory = snapshot?.documents.orEmpty().filter { !it.getString("qrToken").isNullOrBlank() }
                 }
-                onDispose { inventoryListener.remove() }
+                val accessListener = db.collection("accountAccess").addSnapshotListener { snapshot, error ->
+                    if (error != null) message = error.localizedMessage ?: "Could not load user access states."
+                    else accountAccessStates = snapshot?.documents.orEmpty().associate { it.id to (it.getBoolean("enabled") != false) }
+                }
+                onDispose { inventoryListener.remove(); accessListener.remove() }
             }
         }
         LaunchedEffect(qrInventory, accessGranted) {
@@ -1310,8 +1315,8 @@ class MainActivity : ComponentActivity() {
         }
         if (pendingDeleteReport != null) AlertDialog(
             onDismissRequest = { pendingDeleteReport = null },
-            title = { Text("Delete resolved issue?") },
-            text = { Text("This issue record will be permanently deleted from the admin inbox.") },
+            title = { Text("Delete report?") },
+            text = { Text("This report will be permanently deleted from the admin inbox, regardless of its current status.") },
             confirmButton = { TextButton(onClick = {
                 val target = pendingDeleteReport ?: return@TextButton
                 busyId = target.id
@@ -1319,7 +1324,7 @@ class MainActivity : ComponentActivity() {
                     .addOnSuccessListener {
                         busyId = ""
                         pendingDeleteReport = null
-                        message = "Resolved issue deleted."
+                        message = "Report deleted."
                     }
                     .addOnFailureListener {
                         busyId = ""
@@ -1438,6 +1443,20 @@ class MainActivity : ComponentActivity() {
                             Text("Type: ${vehicle.getString("type") ?: "—"} · Colour: ${vehicle.getString("color") ?: "—"}", color = Muted, fontSize = 11.sp)
                             Text("Contact: ${vehicle.getString("contactPhone")?.takeIf { it.isNotBlank() } ?: "Not provided"}", color = Muted, fontSize = 11.sp)
                             Text("Owner UID: $ownerUid", color = Muted, fontSize = 10.sp)
+                            val userAccessEnabled = accountAccessStates[ownerUid] != false
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (userAccessEnabled) "ACCOUNT ENABLED" else "ACCOUNT DISABLED", color = if (userAccessEnabled) Lime else Color(0xFFFF9999), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                OutlinedButton(onClick = {
+                                    if (ownerUid == user?.uid) { message = "You cannot disable your own administrator account."; return@OutlinedButton }
+                                    busyId = "access-$ownerUid"
+                                    val next = !userAccessEnabled
+                                    db.collection("accountAccess").document(ownerUid).set(mapOf("uid" to ownerUid, "enabled" to next, "updatedAt" to System.currentTimeMillis(), "updatedBy" to (user?.uid ?: "")))
+                                        .addOnSuccessListener { busyId = ""; message = if (next) "User access enabled." else "User access disabled; user sessions will be signed out." }
+                                        .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not update user access." }
+                                }, enabled = busyId != "access-$ownerUid" && ownerUid != user?.uid) {
+                                    Text(if (busyId == "access-$ownerUid") "Saving…" else if (userAccessEnabled) "Disable" else "Enable")
+                                }
+                            }
                             Text("QR ID: $token", color = Muted, fontSize = 10.sp)
                         }
                     }
@@ -1575,13 +1594,11 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else {
                                 Text("Resolved/reviewed at: ${report.getLong("reviewedAt")?.let { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(it)) } ?: "—"}", color = Muted, fontSize = 10.sp)
-                                if (status == "resolved" || status == "reviewed") {
-                                    OutlinedButton(onClick = { pendingDeleteReport = report }, enabled = busyId != report.id, modifier = Modifier.fillMaxWidth()) {
-                                        Icon(Icons.Default.Delete, contentDescription = null)
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Delete resolved issue")
-                                    }
-                                }
+                            }
+                            OutlinedButton(onClick = { pendingDeleteReport = report }, enabled = busyId != report.id, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Default.Delete, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Delete report")
                             }
                         }
                     }
@@ -3204,12 +3221,32 @@ class MainActivity : ComponentActivity() {
         }
         if (deleteTarget != null) AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("Delete conversation?") }, text = { Text("All messages in this conversation will be deleted.") }, confirmButton = { TextButton(onClick = {
             val item = deleteTarget ?: return@TextButton
-            val token = item["token"] as? String ?: return@TextButton
             val id = item["id"] as? String ?: return@TextButton
-            val ref = db.collection("publicVehicles").document(token).collection("chats").document(id)
+            val isAdminConversation = item["kind"] == "admin"
+            if (isAdminConversation && !isAdminUser) { status = "Only an administrator can delete support conversations."; deleteTarget = null; return@TextButton }
+            val ref = if (isAdminConversation) db.collection("adminConversations").document(id)
+                else {
+                    val token = item["token"] as? String ?: return@TextButton
+                    db.collection("publicVehicles").document(token).collection("chats").document(id)
+                }
             ref.collection("messages").get().addOnSuccessListener { snap ->
-                val batch = db.batch(); snap.documents.forEach { batch.delete(it.reference) }
-                batch.commit().addOnSuccessListener { ref.delete().addOnSuccessListener { if (selected?.get("id") == id) selected = null; status = "Conversation deleted." }.addOnFailureListener { status = it.localizedMessage ?: "Delete failed." } }.addOnFailureListener { status = it.localizedMessage ?: "Could not delete messages." }
+                val batch = db.batch()
+                snap.documents.forEach { batch.delete(it.reference) }
+                if (isAdminConversation) {
+                    db.collection("adminAlerts").whereEqualTo("conversationId", id).get()
+                        .addOnSuccessListener { alerts ->
+                            alerts.documents.forEach { batch.delete(it.reference) }
+                            batch.delete(ref)
+                            batch.commit().addOnSuccessListener {
+                                if (selected?.get("id") == id) selected = null
+                                status = "Support conversation and its inbox alert deleted for the owner."
+                            }.addOnFailureListener { status = it.localizedMessage ?: "Could not delete support conversation." }
+                        }.addOnFailureListener { status = it.localizedMessage ?: "Could not remove the linked owner inbox alert." }
+                } else {
+                    batch.delete(ref)
+                    batch.commit().addOnSuccessListener { if (selected?.get("id") == id) selected = null; status = "Conversation deleted." }
+                        .addOnFailureListener { status = it.localizedMessage ?: "Could not delete conversation." }
+                }
             }.addOnFailureListener { status = it.localizedMessage ?: "Could not load messages." }
             deleteTarget = null
         }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
@@ -3238,7 +3275,7 @@ class MainActivity : ComponentActivity() {
                                     Text(thread["lastMessage"] as? String ?: "New message", color = Muted, fontSize = 12.sp, maxLines = 1)
                                 }
                             }
-                            if (thread["kind"] != "admin") {
+                            if (thread["kind"] != "admin" || isAdminUser) {
                                 IconButton(onClick = { deleteTarget = thread }) { Icon(Icons.Default.Delete, contentDescription = "Delete conversation", tint = Color(0xFFFF9999)) }
                             }
                         }

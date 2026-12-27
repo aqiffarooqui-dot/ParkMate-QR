@@ -56,8 +56,9 @@ export async function setUserPremium(uid: string, plan: PremiumPlan | 'free', ac
 
 export type UserProfile = { uid: string; email: string; displayName?: string; updatedAt?: number; createdAt?: number }
 export function subscribeAllUserProfiles(callback: (items: UserProfile[]) => void, onError: (error: Error) => void) {
-  const q = query(collection(db, 'userProfiles'), orderBy('updatedAt', 'desc'), limit(500))
-  return onSnapshot(q, snap => callback(snap.docs.map(d => d.data() as UserProfile)), onError)
+  // Include legacy profile records that do not have updatedAt yet.
+  const q = query(collection(db, 'userProfiles'), limit(500))
+  return onSnapshot(q, snap => callback(snap.docs.map(d => d.data() as UserProfile).sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0))), onError)
 }
 export async function syncUserProfile(uid: string, email: string, displayName?: string) {
   const ref = doc(db, 'userProfiles', uid)

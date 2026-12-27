@@ -396,7 +396,7 @@ service cloud.firestore {
           && request.resource.data.lastMessage.size() <= 1000
           && request.resource.data.lastMessageAt is int
           && request.resource.data.updatedAt is int);
-      allow delete: if isAdmin() || ownerOfConversation();
+      allow delete: if isAdmin();
       match /messages/{messageId} {
         function parentConversation() {
           return get(/databases/$(database)/documents/adminConversations/$(conversationId)).data;
@@ -412,7 +412,7 @@ service cloud.firestore {
           && ((isAdmin() && request.resource.data.senderRole == 'admin')
             || (activeAccount() && parentConversation().uid == request.auth.uid && request.resource.data.senderRole == 'user'));
         allow update: if isAdmin();
-        allow delete: if isAdmin() || (activeAccount() && parentConversation().uid == request.auth.uid);
+        allow delete: if isAdmin();
       }
     }
 
@@ -432,10 +432,10 @@ service cloud.firestore {
         && request.resource.data.reportId is string
         && (!('conversationId' in request.resource.data) || request.resource.data.conversationId is string)
         && request.resource.data.createdAt is int;
-      allow get, list: if activeAccount() && resource.data.uid == request.auth.uid;
+      allow get, list: if isAdmin() || (activeAccount() && resource.data.uid == request.auth.uid);
       allow update: if false;
       // An alert can be removed by its recipient or by an administrator.
-      allow delete: if (activeAccount() && resource.data.uid == request.auth.uid) || isAdmin();
+      allow delete: if isAdmin();
     }
 
     match /appUpdates/{updateId} {
