@@ -366,7 +366,7 @@ service cloud.firestore {
     }
 
     match /publicAbuseReports/{reportId} {
-      allow create: if request.resource.data.keys().hasOnly(['token', 'reason', 'details', 'reporterName', 'createdAt'])
+      allow create: if request.resource.data.keys().hasOnly(['token', 'reason', 'details', 'reporterName', 'reporterUid', 'reporterEmail', 'createdAt'])
         && request.resource.data.token is string
         && request.resource.data.token.size() == 32
         && exists(/databases/$(database)/documents/publicVehicles/$(request.resource.data.token))
@@ -380,6 +380,14 @@ service cloud.firestore {
         && request.resource.data.details is string
         && request.resource.data.details.size() <= 500
         && (!('reporterName' in request.resource.data) || (request.resource.data.reporterName is string && request.resource.data.reporterName.size() <= 60))
+        // Bind authenticated report identity to the caller; never trust a client-supplied UID.
+        && (request.auth == null
+          ? !('reporterUid' in request.resource.data) && !('reporterEmail' in request.resource.data)
+          : ('reporterUid' in request.resource.data
+            && request.resource.data.reporterUid == request.auth.uid
+            && (!('reporterEmail' in request.resource.data)
+              || (request.resource.data.reporterEmail is string
+                && request.resource.data.reporterEmail == request.auth.token.get('email', '')))))
         && request.resource.data.createdAt is int;
       allow read: if isAdmin();
       allow update: if isAdmin()
