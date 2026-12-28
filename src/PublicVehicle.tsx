@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getPublicVehicle, submitParkingReport, submitAbuseReport, trackQrAnalytics } from './vehicleService'
-import { sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
+import { enableVisitorChatNotifications, sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
 
 function readChatThread(token: string): string | null {
   try { return window.localStorage.getItem(`parkmate-chat-${token}`) } catch { return null }
@@ -51,6 +51,9 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
   const [chatSending, setChatSending] = useState(false)
   const [chatError, setChatError] = useState('')
+  const [chatPushBusy, setChatPushBusy] = useState(false)
+  const [chatPushEnabled, setChatPushEnabled] = useState(false)
+  const [chatPushMessage, setChatPushMessage] = useState('')
 
   useEffect(() => {
     let active = true
@@ -137,6 +140,21 @@ export default function PublicVehicle({ token }: { token: string }) {
       setChatError(code ? `Chat failed (${code}): ${detail}` : `Chat failed: ${detail}`)
     }
     finally { setChatSending(false) }
+  }
+
+  async function enableChatReplyNotifications() {
+    if (!chatThread || chatPushBusy || chatPushEnabled) return
+    setChatPushBusy(true)
+    setChatPushMessage('')
+    try {
+      await enableVisitorChatNotifications(token, chatThread)
+      setChatPushEnabled(true)
+      setChatPushMessage('Notifications enabled. You’ll be notified when the owner replies.')
+    } catch (reason: unknown) {
+      setChatPushMessage(reason instanceof Error ? reason.message : 'Could not enable notifications. Please try again.')
+    } finally {
+      setChatPushBusy(false)
+    }
   }
 
   async function report(e: FormEvent) {
@@ -264,6 +282,12 @@ export default function PublicVehicle({ token }: { token: string }) {
         <section className="visitor-report-card visitor-chat-card">
           <div className="visitor-report-heading"><div className="visitor-report-icon">✉</div><div><p className="visitor-kicker">PRIVATE IN-APP CHAT</p><h2>Chat with the owner</h2><p>Send a message without sharing your phone number. Replies appear here.</p></div></div>
           {chatThread && <div className="visitor-chat-messages" aria-live="polite">{chatMessages.map(item => <div key={item.id} className={item.senderRole === "visitor" ? "visitor-chat-bubble mine" : "visitor-chat-bubble"}><small>{item.senderRole === "visitor" ? "You" : "Vehicle owner"}</small><p>{item.text}</p></div>)}</div>}
+          {chatThread && <div className="visitor-chat-push-optin">
+            <button type="button" className="visitor-secondary-button" onClick={enableChatReplyNotifications} disabled={chatPushBusy || chatPushEnabled}>
+              {chatPushBusy ? 'Enabling…' : chatPushEnabled ? 'Reply notifications enabled' : 'Enable reply notifications'}
+            </button>
+            <small>{chatPushMessage || 'Allow browser notifications to know when the owner replies, even when this page is in the background.'}</small>
+          </div>}
           <form className="visitor-form" onSubmit={sendChat}><label>Your message<textarea rows={3} maxLength={1000} value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Hi, I’m contacting you about your vehicle…" required /></label>{chatError && <p className="error">{chatError}</p>}<button className="visitor-submit-button" disabled={chatSending || !chatText.trim()}>{chatSending ? "Sending…" : chatThread ? "Send message" : "Start chat"} <span>→</span></button></form>
           <small className="visitor-chat-privacy">Your chat is linked to this QR. Your phone number is not shared.</small>
         </section>
