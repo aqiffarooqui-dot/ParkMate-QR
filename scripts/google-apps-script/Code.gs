@@ -155,29 +155,11 @@ function firestoreRequest_(suffix, method, body) {
 }
 
 function accessToken_() {
-  const cache = CacheService.getScriptCache();
-  const cached = cache.get('parkmate_google_access_token');
-  if (cached) return cached;
-  const raw = PropertiesService.getScriptProperties().getProperty('PARKMATE_SERVICE_ACCOUNT_JSON');
-  if (!raw) throw new Error('PARKMATE_SERVICE_ACCOUNT_JSON is not configured');
-  const account = JSON.parse(raw);
-  const now = Math.floor(Date.now() / 1000);
-  const header = base64Url_(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const claim = base64Url_(JSON.stringify({
-    iss: account.client_email,
-    scope: 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging',
-    aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3500
-  }));
-  const unsigned = header + '.' + claim;
-  const signature = Utilities.computeRsaSha256Signature(unsigned, account.private_key);
-  const assertion = unsigned + '.' + Utilities.base64EncodeWebSafe(signature).replace(/=+$/, '');
-  const response = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', {
-    method: 'post', payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: assertion },
-    muteHttpExceptions: true
-  });
-  if (response.getResponseCode() !== 200) throw new Error('Google OAuth failed: ' + response.getContentText().slice(0, 300));
-  const token = JSON.parse(response.getContentText()).access_token;
-  cache.put('parkmate_google_access_token', token, 3000);
+  // The web app executes as its deploying owner. ScriptApp returns that
+  // owner's OAuth token with the scopes declared in appsscript.json.
+  // No service-account private key or long-lived credential is stored.
+  const token = ScriptApp.getOAuthToken();
+  if (!token) throw new Error('Could not obtain the Apps Script owner OAuth token');
   return token;
 }
 
