@@ -48,7 +48,8 @@ fun NativeAIGuardianScreen(uid: String, ink: Color, panel: Color, accent: Color,
     var selected by remember { mutableStateOf<GuardianVehicle?>(null) }
     var documents by remember { mutableStateOf<List<GuardianDocument>>(emptyList()) }
     var services by remember { mutableStateOf<List<GuardianService>>(emptyList()) }
-    var question by remember { mutableStateOf("") }
+    var aiQuestion by remember { mutableStateOf("") }
+    var lookupQuestion by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("I work locally with your saved ParkMate vehicle records. Ask about RC, insurance, PUC, service history or maintenance reminders.") }
     var status by remember { mutableStateOf("Local mode · No cloud AI requests") }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
@@ -189,10 +190,10 @@ fun NativeAIGuardianScreen(uid: String, ink: Color, panel: Color, accent: Color,
                 }
                 Text(llmState.status, color = muted, fontSize = 11.sp)
                 if (llmState.ready) {
-                    OutlinedTextField(question, { question = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Ask the on-device AI in Hindi or English") })
+                    OutlinedTextField(aiQuestion, { aiQuestion = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Ask the on-device AI in Hindi or English") })
                     Button(
                         onClick = {
-                            val prompt = question.trim()
+                            val prompt = aiQuestion.trim()
                             val contextText = buildString {
                                 append("Selected vehicle: ${selected?.name ?: "None"}; registration: ${selected?.registration ?: "not saved"}.")
                                 append("\\nSaved documents: ")
@@ -202,9 +203,9 @@ fun NativeAIGuardianScreen(uid: String, ink: Color, panel: Color, accent: Color,
                                 append("\\nUse these records only; they may be incomplete or outdated.")
                             }
                             llmController.send(prompt, contextText)
-                            question = ""
+                            aiQuestion = ""
                         },
-                        enabled = question.isNotBlank() && !llmState.busy
+                        enabled = aiQuestion.isNotBlank() && !llmState.busy
                     ) { Text(if (llmState.busy) "Thinking on device…" else "Ask offline AI") }
                     if (llmState.reply.isNotBlank()) Text(llmState.reply, color = Color.White, fontSize = 13.sp)
                     TextButton(onClick = { tts?.speak(llmState.reply, TextToSpeech.QUEUE_FLUSH, null, "parkmate-offline-answer") }, enabled = llmState.reply.isNotBlank()) {
@@ -214,8 +215,8 @@ fun NativeAIGuardianScreen(uid: String, ink: Color, panel: Color, accent: Color,
                 llmState.error?.let { Text(it, color = Color(0xFFFF9A9A), fontSize = 11.sp) }
                 Divider(color = Color.White.copy(alpha = 0.10f))
                 Text("Quick local lookup (no model required)", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                OutlinedTextField(question, { question = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Insurance / PUC / RC / service") })
-                Button(onClick = { if (question.isNotBlank()) { answer = localAnswer(question); question = ""; status = "Answered on this device." } }, enabled = selected != null && question.isNotBlank()) { Text("Ask using saved records") }
+                OutlinedTextField(lookupQuestion, { lookupQuestion = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Insurance / PUC / RC / service") })
+                Button(onClick = { if (lookupQuestion.isNotBlank()) { answer = localAnswer(lookupQuestion); lookupQuestion = ""; status = "Answered on this device." } }, enabled = selected != null && lookupQuestion.isNotBlank()) { Text("Ask using saved records") }
                 Text(answer, color = Color.White, fontSize = 13.sp)
                 Text("The model download is optional. Prompts and vehicle records are processed on this phone after the model is installed; no Gemini or cloud AI inference is used.", color = muted, fontSize = 10.sp)
             }
