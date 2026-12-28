@@ -59,7 +59,7 @@ export function BetaFeedbackInbox() {
       <div className="admin-report-top"><span className={'admin-status ' + (item.status === 'resolved' ? 'reviewed' : item.status === 'in_progress' ? 'pending' : 'dismissed')}>{item.status.replace('_', ' ')}</span><time>{new Date(item.createdAt).toLocaleString()}</time></div>
       <p className="admin-eyebrow">{item.category} · {item.appVersion}</p><h3>{item.title}</h3><p>{item.details}</p>
       <div className="admin-report-meta"><span>Reporter: <b>{item.reporterName || 'Name not set'}</b></span><span>Email: <b>{item.reporterEmail || 'Unavailable'}</b></span><span>UID: <code>{item.reporterUid}</code></span><span>Platform: {item.platform}</span><details><summary>Device diagnostics</summary><code>{item.deviceInfo}</code></details></div>
-      {item.adminNotes && <p className="muted">Admin notes: {item.adminNotes}</p>}
+      {item.adminNotes && <p className="muted">Admin notes: {item.adminNotes}</p>}{item.emailStatus && <p className="muted">Email notification: {item.emailStatus === 'queued' ? 'Queued for email delivery' : item.emailStatus}</p>}
       <div className="admin-report-actions"><button disabled={busyId === item.id || item.status === 'in_progress'} onClick={() => void setStatus(item, 'in_progress')}>Mark in progress</button><button disabled={busyId === item.id || item.status === 'resolved'} onClick={() => void setStatus(item, 'resolved')}>Mark resolved</button><button className="admin-dismiss" disabled={busyId === item.id || item.status === 'pending'} onClick={() => void setStatus(item, 'pending')}>Reopen</button></div>
     </article>)}
   </section>
