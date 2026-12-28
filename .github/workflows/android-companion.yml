@@ -50,7 +50,7 @@ jobs:
         if: steps.firebase-config.outputs.configured == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '9.6.0'
       - name: Run Android unit tests
         if: steps.firebase-config.outputs.configured == 'true'
         working-directory: android-companion
