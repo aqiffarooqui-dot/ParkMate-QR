@@ -1,0 +1,27 @@
+name: iOS Companion CI
+
+on:
+  pull_request:
+    paths:
+      - "ios-companion/**"
+      - ".github/workflows/ios-companion.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ios-companion/**"
+      - ".github/workflows/ios-companion.yml"
+  workflow_dispatch:
+
+jobs:
+  build-ios-simulator:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios-companion
+        run: xcodegen generate
+      - name: Build iOS Simulator app
+        working-directory: ios-companion
+        run: xcodebuild -project ParkMate.xcodeproj -scheme ParkMate -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
