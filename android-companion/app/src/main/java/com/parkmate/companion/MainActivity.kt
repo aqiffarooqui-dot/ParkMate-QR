@@ -112,8 +112,6 @@ import android.graphics.pdf.PdfDocument
 import android.graphics.RectF
 import java.io.FileOutputStream
 
-private const val PARKMATE_ADMIN_UID = "TNgeP3B7iJf3NevBAGVBXyy8igg1"
-
 private var Ink by mutableStateOf(Color(0xFF080F1D))
 private var Panel by mutableStateOf(Color(0xB31A2B48))
 private var PanelSoft by mutableStateOf(Color(0xCC263D60))
