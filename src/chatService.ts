@@ -57,15 +57,17 @@ export async function enableVisitorChatNotifications(token: string, threadId: st
   }
   const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY
   if (!vapidKey) throw new Error('Web notifications are not configured on this ParkMate website yet.')
-  const { isSupported, getMessaging, getToken } = await import('firebase/messaging')
-  if (!(await isSupported())) throw new Error('This browser does not support Firebase web push.')
   if (Notification.permission === 'denied') {
     throw new Error('Notifications are blocked in browser settings. Allow them for parkmate-qr.web.app and try again.')
   }
+  // Trigger the permission prompt directly from the visitor's button click,
+  // before any asynchronous imports can consume the browser user gesture.
   const permission = Notification.permission === 'granted'
     ? 'granted'
     : await Notification.requestPermission()
   if (permission !== 'granted') throw new Error('Notification permission was not granted.')
+  const { isSupported, getMessaging, getToken } = await import('firebase/messaging')
+  if (!(await isSupported())) throw new Error('This browser does not support Firebase web push.')
   const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js')
   const messaging = getMessaging(app)
   const fcmToken = await getToken(messaging, { vapidKey, serviceWorkerRegistration: registration })
