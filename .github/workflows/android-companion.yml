@@ -58,6 +58,8 @@ jobs:
       - name: Build debug APK
         if: steps.firebase-config.outputs.configured == 'true'
         working-directory: android-companion
+        env:
+          PARKMATE_EVENT_RELAY_URL: ${{ vars.VITE_PARKMATE_EVENT_RELAY_URL }}
         run: gradle assembleDebug
       - name: Upload APK
         if: steps.firebase-config.outputs.configured == 'true'
