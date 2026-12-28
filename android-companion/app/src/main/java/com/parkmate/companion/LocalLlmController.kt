@@ -170,30 +170,55 @@ class LocalLlmController(context: Context) {
                 var loadedEngine: Engine? = null
                 var loadedConversation: Conversation? = null
                 try {
-                        val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.GPU(), cacheDir = appContext.cacheDir.absolutePath))
+                    try {
+                        val candidate = Engine(
+                            EngineConfig(
+                                modelPath = modelFile.absolutePath,
+                                backend = Backend.GPU(),
+                                cacheDir = appContext.cacheDir.absolutePath
+                            )
+                        )
                         candidate.initialize()
                         loadedEngine = candidate
                     } catch (_: Exception) {
                         // GPU may be unavailable on a given firmware; retry on CPU.
                     }
+
                     if (loadedEngine == null) {
-                        val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU(), cacheDir = appContext.cacheDir.absolutePath))
+                        val candidate = Engine(
+                            EngineConfig(
+                                modelPath = modelFile.absolutePath,
+                                backend = Backend.CPU(),
+                                cacheDir = appContext.cacheDir.absolutePath
+                            )
+                        )
                         candidate.initialize()
                         loadedEngine = candidate
                     }
-                    val readyEngine = loadedEngine ?: throw IllegalStateException("No local inference backend is available.")
+
+                    val readyEngine = loadedEngine
+                        ?: throw IllegalStateException("No local inference backend is available.")
                     loadedConversation = readyEngine.createConversation(
                         ConversationConfig(systemInstruction = Contents.of(systemPrompt))
                     )
                     engine = readyEngine
                     conversation = loadedConversation
-                    _state.value = _state.value.copy(loading = false, ready = true, status = "Offline AI ready · running on this device")
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        ready = true,
+                        status = "Offline AI ready · running on this device"
+                    )
                 } catch (error: Exception) {
                     runCatching { loadedConversation?.close() }
-                    runCatching { if (loadedEngine?.isInitialized() == true) loadedEngine?.close() }
+                    runCatching { loadedEngine?.close() }
                     engine = null
                     conversation = null
-                    _state.value = _state.value.copy(loading = false, ready = false, status = "Could not load the on-device model", error = error.localizedMessage ?: "Model runtime failed to initialize.")
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        ready = false,
+                        status = "Could not load the on-device model",
+                        error = error.localizedMessage ?: "Model runtime failed to initialize."
+                    )
                 }
             }
         }
