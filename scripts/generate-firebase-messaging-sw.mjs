@@ -1,0 +1,42 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+
+const keys = ['VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_MESSAGING_SENDER_ID', 'VITE_FIREBASE_APP_ID']
+const missing = keys.filter(key => !process.env[key])
+if (missing.length) {
+  console.warn('ParkMate web push service worker not generated; missing Firebase build values: ' + missing.join(', '))
+  process.exit(0)
+}
+const config = {
+  apiKey: process.env.VITE_FIREBASE_API_KEY,
+  authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.VITE_FIREBASE_APP_ID,
+}
+const source = `importScripts('https://www.gstatic.com/firebasejs/12.0.0/firebase-app-compat.js')
+importScripts('https://www.gstatic.com/firebasejs/12.0.0/firebase-messaging-compat.js')
+
+firebase.initializeApp(${JSON.stringify(config)})
+const messaging = firebase.messaging()
+
+messaging.onBackgroundMessage(payload => {
+  // FCM automatically displays notification payloads in the background.
+  // This fallback covers data-only messages without creating duplicate notices.
+  if (payload.notification) return
+  const data = payload.data || {}
+  const title = data.title || 'ParkMate notification'
+  self.registration.showNotification(title, {
+    body: data.body || 'You have a new ParkMate update.',
+    icon: '/favicon.ico',
+    data,
+    tag: data.threadId ? 'parkmate-chat-' + data.threadId : 'parkmate-update',
+  })
+})
+
+
+`
+await mkdir(resolve('dist'), { recursive: true })
+await writeFile(resolve('dist/firebase-messaging-sw.js'), source, 'utf8')
+console.log('Generated root-scoped Firebase Messaging service worker.')

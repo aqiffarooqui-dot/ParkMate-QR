@@ -217,6 +217,24 @@ service cloud.firestore {
           && request.resource.data.updatedAt is int;
         allow delete: if chatOwner();
 
+        // A visitor may register only their own browser push token for their own chat.
+        // The vehicle owner and other visitors cannot read or overwrite this token.
+        match /visitorDevices/{visitorUid} {
+          function ownsVisitorThread() {
+            return activeAccount()
+              && request.auth.uid == visitorUid
+              && get(/databases/$(database)/documents/publicVehicles/$(token)/chats/$(threadId)).data.visitorUid == request.auth.uid;
+          }
+          allow create, update: if ownsVisitorThread()
+            && request.resource.data.keys().hasOnly(['fcmToken', 'updatedAt'])
+            && request.resource.data.keys().hasAll(['fcmToken', 'updatedAt'])
+            && request.resource.data.fcmToken is string
+            && request.resource.data.fcmToken.size() > 0
+            && request.resource.data.fcmToken.size() <= 4096
+            && request.resource.data.updatedAt is int;
+          allow read, delete: if ownsVisitorThread();
+        }
+
         match /messages/{messageId} {
           function parentThread() {
             return get(/databases/$(database)/documents/publicVehicles/$(token)/chats/$(threadId)).data;
