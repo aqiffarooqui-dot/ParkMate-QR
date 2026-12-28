@@ -519,7 +519,7 @@ class MainActivity : ComponentActivity() {
         }
         DisposableEffect(signedInUser?.uid) {
             val uid = signedInUser?.uid
-            if (uid != PARKMATE_ADMIN_UID) {
+            if (uid.isNullOrBlank()) {
                 isAdmin = false
                 onDispose { }
             } else {
@@ -649,6 +649,7 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrAnalyticsScreen() }
                         AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeVehicleCareScreen() }
                         AnimatedVisibility(visible = tab == 19, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { signedInUser?.let { NativeAIGuardianScreen(it.uid, Ink, Panel, Lime, Muted) } }
+                        AnimatedVisibility(visible = tab == 20, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeBetaFeedbackFormScreen() }
                         AnimatedVisibility(visible = tab == 8, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             signedInUser?.let { NativePremiumCenter(db, it, Ink, Panel, Lime, Muted) }
                         }
@@ -666,6 +667,7 @@ class MainActivity : ComponentActivity() {
                                 onAnalytics = { tab = 13 },
                                 onAutomation = { tab = 11 },
                                 onCheckUpdates = { launchActivity?.let { OTAUpdateManager.check(it, manual = true) } },
+                                onBetaFeedback = { tab = 20 },
                                 onAdmin = { if (isAdmin) tab = 6 },
                                 onSignOut = {
                 val uid = auth.currentUser?.uid
@@ -1017,6 +1019,7 @@ class MainActivity : ComponentActivity() {
         onAnalytics: () -> Unit,
         onAutomation: () -> Unit,
         onCheckUpdates: () -> Unit,
+        onBetaFeedback: () -> Unit,
         onAdmin: () -> Unit,
         onSignOut: () -> Unit
     ) {
@@ -1110,6 +1113,8 @@ class MainActivity : ComponentActivity() {
                 Text("APP & ACCOUNT", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 CardBlock {
                     NativeSettingsAction("App updates", "Manually check for updates; download only when you choose", "Check for updates", onCheckUpdates)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    NativeSettingsAction("Feedback & Bug Reports", "Report beta bugs, crashes, login issues or suggestions", "Send feedback", onBetaFeedback, highlight = true)
                 }
                 CardBlock {
                     Text("ParkMate Companion", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -1205,7 +1210,7 @@ class MainActivity : ComponentActivity() {
         }
         DisposableEffect(user?.uid) {
             val current = user
-            if (current == null || current.uid != PARKMATE_ADMIN_UID) {
+            if (current == null) {
                 accessGranted = false
                 reports = emptyList()
                 onDispose { }
@@ -1400,8 +1405,8 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.width(8.dp))
                     Text("Open owner support chats")
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Active users", "Reported issues").forEach { section ->
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Active users", "Reported issues", "Beta feedback").forEach { section ->
                         FilterChip(selected = adminSection == section, onClick = { adminSection = section }, label = { Text(section) }, modifier = Modifier.weight(1f))
                     }
                 }
@@ -1466,7 +1471,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     }
-                } else {
+                } else if (adminSection == "Reported issues") {
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                     item { Text("ISSUE & ABUSE REPORTS", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp) }
                     if (visible.isEmpty()) item {
@@ -1609,6 +1614,8 @@ class MainActivity : ComponentActivity() {
                     }
                     if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
                     }
+                } else {
+                    NativeBetaFeedbackInboxScreen()
                 }
             }
         }
