@@ -5,6 +5,7 @@ on:
     branches: [ota-release-ready]
     paths:
       - "src/**"
+      - "scripts/**"
       - "public/**"
       - "package.json"
       - "vite.config.ts"
@@ -43,6 +44,8 @@ jobs:
         run: node --check index.js && node --check free-push-worker.cjs
       - name: Build web app
         run: npm run build
+      - name: Generate Firebase Messaging service worker
+        run: node scripts/generate-firebase-messaging-sw.mjs
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
