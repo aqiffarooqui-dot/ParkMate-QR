@@ -65,9 +65,30 @@ class LocalLlmController(context: Context) {
     private var engine: Engine? = null
     private var conversation: Conversation? = null
     @Volatile private var closed = false
+    @Volatile private var activeDownloadId: Long? = null
 
     private val _state = MutableStateFlow(LocalLlmState())
     val state: StateFlow<LocalLlmState> = _state.asStateFlow()
+
+    private fun verifyModelIntegrity() {
+        if (!modelFile.isFile || modelFile.length() != MODEL_BYTES) {
+            throw IllegalStateException("Model file is missing or has an unexpected size. Download it again.")
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(modelFile).use { input ->
+            val buffer = ByteArray(1024 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        if (!actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
+            modelFile.delete()
+            throw IllegalStateException("Model integrity check failed. The file was removed; please download it again.")
+        }
+    }
 
     fun refresh() {
         val valid = modelFile.isFile && modelFile.length() == MODEL_BYTES
@@ -95,6 +116,7 @@ class LocalLlmController(context: Context) {
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalFilesDir(appContext, Environment.DIRECTORY_DOWNLOADS, MODEL_FILE)
                 val id = manager.enqueue(request)
+                activeDownloadId = id
                 _state.value = _state.value.copy(downloading = true, progress = 0f, error = null, status = "Downloading model over Wi-Fi…")
                 var finished = false
                 while (!finished && !closed) {
@@ -128,25 +150,14 @@ class LocalLlmController(context: Context) {
                     modelFile.delete()
                     throw IllegalStateException("Downloaded model size does not match the verified 614 MB file.")
                 }
-                val digest = MessageDigest.getInstance("SHA-256")
-                FileInputStream(modelFile).use { input ->
-                    val buffer = ByteArray(1024 * 1024)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        digest.update(buffer, 0, count)
-                    }
-                }
-                val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
-                if (!actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
-                    modelFile.delete()
-                    throw IllegalStateException("Model integrity check failed. The file was removed; please retry.")
-                }
+                verifyModelIntegrity()
+                activeDownloadId = null
                 _state.value = _state.value.copy(
                     modelReady = true, downloading = false, progress = 1f,
                     status = "Verified Qwen3 model installed · ready to load offline", error = null
                 )
             } catch (error: Exception) {
+                activeDownloadId = null
                 if (!closed) _state.value = _state.value.copy(
                     downloading = false, modelReady = false,
                     status = "Model download did not finish",
@@ -161,7 +172,7 @@ class LocalLlmController(context: Context) {
         scope.launch {
             mutex.withLock {
                 if (engine != null && conversation != null) return@withLock
-                if (!modelFile.isFile || modelFile.length() != MODEL_BYTES) {
+                if (!modelFile.isFile) {
                     _state.value = _state.value.copy(error = "Download and verify the model first.")
                     return@withLock
                 }
@@ -170,6 +181,7 @@ class LocalLlmController(context: Context) {
                 var loadedEngine: Engine? = null
                 var loadedConversation: Conversation? = null
                 try {
+                    verifyModelIntegrity()
                     try {
                         val candidate = Engine(
                             EngineConfig(
@@ -248,6 +260,12 @@ class LocalLlmController(context: Context) {
         if (closed) return
         closed = true
         downloadScope.cancel()
+        activeDownloadId?.let { id ->
+            runCatching {
+                (appContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id)
+            }
+        }
+        activeDownloadId = null
         scope.launch {
             mutex.withLock {
                 conversation?.let { runCatching { it.close() } }
