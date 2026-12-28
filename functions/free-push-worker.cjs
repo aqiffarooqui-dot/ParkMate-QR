@@ -93,6 +93,66 @@ async function sendToOwner(uid, data, alreadySentTokens = [], ttlSeconds = 86400
   console.log('FCM_BATCH_RESULT', JSON.stringify({ attempted: devices.length, accepted: sentTokens.length, failed: failedTokens.length, failures }));
   return { sentTokens, failedTokens, sent: sentTokens.length, failed: failedTokens.length };
 }
+async function sendToVisitor(token, threadId, data, alreadySentTokens = []) {
+  const snapshot = await db.collection('publicVehicles').doc(token).collection('chats').doc(threadId).collection('visitorDevices').get();
+  const sent = new Set(alreadySentTokens);
+  const devices = snapshot.docs.map(doc => ({ ref: doc.ref, token: doc.get('fcmToken') }))
+    .filter(item => typeof item.token === 'string' && item.token.length > 0 && !sent.has(item.token));
+  if (!devices.length) {
+    return { sentTokens: [], failedTokens: [], sent: 0, failed: 0, noDevices: alreadySentTokens.length === 0 };
+  }
+  const response = await messaging.sendEachForMulticast({
+    tokens: devices.map(item => item.token),
+    notification: {
+      title: String(data.title || 'ParkMate message'),
+      body: String(data.body || 'The vehicle owner replied to your message.'),
+    },
+    data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')])),
+    webpush: {
+      headers: { Urgency: 'high' },
+      notification: { icon: '/favicon.ico', tag: 'parkmate-chat-' + threadId },
+      fcmOptions: { link: 'https://parkmate-qr.web.app/v/' + encodeURIComponent(token) },
+    },
+  });
+  const invalid = [];
+  const sentTokens = [];
+  const failedTokens = [];
+  const failures = [];
+  response.responses.forEach((result, index) => {
+    const tokenValue = devices[index].token;
+    const code = result.error && result.error.code;
+    if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') invalid.push(devices[index].ref);
+    if (result.success) sentTokens.push(tokenValue);
+    else {
+      failedTokens.push(tokenValue);
+      failures.push({ code: code || 'unknown', message: String(result.error?.message || '').slice(0, 180) });
+    }
+  });
+  await Promise.all(invalid.map(ref => ref.delete()));
+  console.log('FCM_VISITOR_BATCH_RESULT', JSON.stringify({ attempted: devices.length, accepted: sentTokens.length, failed: failedTokens.length, failures }));
+  return { sentTokens, failedTokens, sent: sentTokens.length, failed: failedTokens.length, noDevices: false };
+}
+async function dispatchVisitorReply(id, token, threadId, visitorUid, data) {
+  const marker = await claim('VISITOR_CHAT_REPLY', id);
+  if (!marker) return;
+  try {
+    const result = await sendToVisitor(token, threadId, data, marker.sentTokens);
+    const sentTokens = [...new Set([...marker.sentTokens, ...(result.sentTokens || [])])];
+    const status = result.failed > 0 ? 'partial_failed' : 'sent';
+    await marker.ref.set({
+      status, sentTokens,
+      lastResult: { sent: result.sent, failed: result.failed, noDevices: result.noDevices === true },
+      sentAt: status === 'sent' ? Date.now() : null,
+      lastAttemptAt: Date.now(),
+      error: result.failed ? 'Some visitor devices failed; retrying on next poll.' : FieldValue.delete(),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    console.log('VISITOR_CHAT_REPLY_' + status.toUpperCase(), JSON.stringify({ eventId: id, visitorUid, sent: result.sent, failed: result.failed, noDevices: result.noDevices === true }));
+  } catch (error) {
+    await marker.ref.set({ status: 'failed', error: String(error.message || error).slice(0, 500), lastAttemptAt: Date.now(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    console.error('VISITOR_CHAT_REPLY_FAILED', JSON.stringify({ eventId: id, message: String(error.message || error) }));
+  }
+}
 async function dispatch(kind, id, uid, data, ttlSeconds = 86400) {
   const marker = await claim(kind, id);
   if (!marker) {
@@ -171,6 +231,20 @@ async function pollChatMessages(cutoff) {
           conversationId, conversationType: 'admin',
         });
       }
+      continue;
+    }
+    if (p.length === 6 && p[0] === 'publicVehicles' && p[2] === 'chats' && p[4] === 'messages' && msg.senderRole === 'owner') {
+      const token = p[1], threadId = p[3];
+      const thread = await db.collection('publicVehicles').doc(token).collection('chats').doc(threadId).get();
+      if (!thread.exists || thread.get('status') === 'resolved' || thread.get('status') === 'closed') continue;
+      const visitorUid = asString(thread.get('visitorUid'));
+      if (!visitorUid) continue;
+      await dispatchVisitorReply(doc.ref.path, token, threadId, visitorUid, {
+        kind: 'CHAT_MESSAGE',
+        title: 'ParkMate: owner replied',
+        body: asString(msg.text, 'The vehicle owner replied to your message.').slice(0, 160),
+        token, threadId, conversationType: 'public',
+      });
       continue;
     }
     if (msg.senderRole !== 'visitor' || p.length !== 6 || p[0] !== 'publicVehicles' || p[2] !== 'chats' || p[4] !== 'messages') continue;
