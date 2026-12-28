@@ -118,7 +118,11 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" ParkMate-Companion.apk --clobber
           else
-            gh release create "$TAG" ParkMate-Companion.apk --title "ParkMate $VERSION_NAME" --notes "$RELEASE_NOTES"
+            if [[ "$VERSION_NAME" == *-beta* ]]; then
+              gh release create "$TAG" ParkMate-Companion.apk --title "ParkMate $VERSION_NAME (Beta)" --notes "$RELEASE_NOTES" --prerelease
+            else
+              gh release create "$TAG" ParkMate-Companion.apk --title "ParkMate $VERSION_NAME" --notes "$RELEASE_NOTES"
+            fi
           fi
 
       - name: Generate Hosting manifest
@@ -131,7 +135,8 @@ jobs:
             minSupportedVersionCode: 1,
             mandatory: false,
             releaseNotes: (process.env.RELEASE_NOTES || 'Bug fixes and improvements.').trim(),
-            apkUrl: 'https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk',
+            releaseChannel: process.env.VERSION_NAME.includes('-beta') ? 'beta' : 'stable',
+            apkUrl: `https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/download/parkmate-v${process.env.VERSION_NAME}/ParkMate-Companion.apk`,
             sha256: fs.readFileSync(process.env.RUNNER_TEMP + '/parkmate.sha256', 'utf8').trim(),
             publishedAt: new Date().toISOString()
           };

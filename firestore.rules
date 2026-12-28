@@ -443,6 +443,35 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    match /betaFeedbackReports/{reportId} {
+      allow create: if activeAccount()
+        && request.resource.data.keys().hasOnly(['reporterUid', 'reporterEmail', 'reporterName', 'category', 'title', 'details', 'appVersion', 'platform', 'deviceInfo', 'createdAt', 'status'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reporterEmail == request.auth.token.get('email', '')
+        && request.resource.data.reporterName is string
+        && request.resource.data.reporterName.size() <= 80
+        && request.resource.data.category in ['Bug', 'App crash', 'Login / account', 'AI feature', 'Notifications', 'QR / parking', 'Performance', 'Suggestion', 'Other']
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+        && request.resource.data.details is string
+        && request.resource.data.details.size() >= 10 && request.resource.data.details.size() <= 2000
+        && request.resource.data.appVersion is string
+        && request.resource.data.appVersion.size() <= 40
+        && request.resource.data.platform is string
+        && request.resource.data.platform.size() <= 80
+        && request.resource.data.deviceInfo is string
+        && request.resource.data.deviceInfo.size() <= 400
+        && request.resource.data.createdAt is int
+        && request.resource.data.status == 'pending';
+      allow get, list: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminNotes', 'reviewedAt', 'emailStatus', 'emailQueuedAt', 'mailDocumentId'])
+        && request.resource.data.status in ['pending', 'in_progress', 'resolved']
+        && (!('adminNotes' in request.resource.data) || (request.resource.data.adminNotes is string && request.resource.data.adminNotes.size() <= 1000))
+        && (!('reviewedAt' in request.resource.data) || request.resource.data.reviewedAt is int);
+      allow delete: if isAdmin();
+    }
+
     match /publicAbuseReports/{reportId} {
       allow create: if request.resource.data.keys().hasOnly(['token', 'reason', 'details', 'reporterName', 'reporterUid', 'reporterEmail', 'createdAt'])
         && request.resource.data.token is string

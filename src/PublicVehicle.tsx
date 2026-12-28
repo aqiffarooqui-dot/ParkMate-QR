@@ -236,7 +236,7 @@ export default function PublicVehicle({ token }: { token: string }) {
             <h2>Manage your vehicle with the ParkMate app</h2>
             <p>Install the Android app for Bluetooth parking monitoring, instant alerts and your complete vehicle dashboard.</p>
           </div>
-          <a className="visitor-app-download-button" href="https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk" target="_blank" rel="noopener noreferrer">
+          <a className="visitor-app-download-button" href="https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/download/parkmate-v1.2.10-beta.1/ParkMate-Companion.apk" target="_blank" rel="noopener noreferrer">
             <span aria-hidden="true">↓</span> Download Android App
           </a>
           <small>Official ParkMate APK · Latest available release</small>
@@ -336,7 +336,7 @@ export default function PublicVehicle({ token }: { token: string }) {
       <footer className="visitor-footer">
         <div className="visitor-footer-brand"><span className="visitor-footer-mark">P</span><span>ParkMate QR</span></div>
         <p><span>🔒</span> Your privacy matters. Contact details are shown only when the owner chooses to share them.</p>
-        <a className="app-download-link visitor-download-link" href="https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk">↓ Get the ParkMate Android app</a>
+        <a className="app-download-link visitor-download-link" href="https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/download/parkmate-v1.2.10-beta.1/ParkMate-Companion.apk">↓ Get the ParkMate Android app</a>
         <small>SMARTER PARKING. BETTER TOGETHER.</small>
       </footer>
     </section>

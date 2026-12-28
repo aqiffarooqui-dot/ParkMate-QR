@@ -1,6 +1,5 @@
 {
-  "versionName": "1.2.9",
-  "versionCode": 29,
-  "releaseNotes": "AI Vehicle Guardian with offline local AI foundation, predictive maintenance estimates, vehicle timeline, Hindi/English voice assistant, community road-hazard reporting, and stability improvements. Local AI model download is optional and requires Wi-Fi. Device validation is pending.",
-  "otaManifestSync": "2026-12-28"
+  "versionName": "1.2.10-beta.1",
+  "versionCode": 30,
+  "releaseNotes": "BETA VERSION — This build is for testing and may contain bugs, crashes, incomplete features, or unexpected behaviour. Please report issues from ParkMate Settings → Feedback & Bug Reports. Reports appear in the Admin Center → Beta Feedback Inbox and email notifications are queued for aqiffarooqui@gmail.com. Includes AI Vehicle Guardian, offline local AI foundation, predictive maintenance estimates, Hindi/English voice assistant, vehicle timeline, community road-hazard reporting, and stability improvements. Local AI model download is optional and requires Wi-Fi. Please avoid relying on beta features for safety-critical decisions."
 }
