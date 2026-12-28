@@ -22,7 +22,7 @@ function doPost(e) {
 }
 
 function dispatchEvent_(input) {
-  const allowed = ['CHAT_MESSAGE', 'HIGH_LEVEL_ALERT', 'ADMIN_ALERT'];
+  const allowed = ['CHAT_MESSAGE', 'PARKING_REPORT', 'HIGH_LEVEL_ALERT', 'ADMIN_ALERT'];
   if (!input || !allowed.includes(input.kind) || typeof input.path !== 'string' || input.path.length > 500) {
     throw new Error('Invalid event envelope');
   }
@@ -62,16 +62,20 @@ function dispatchEvent_(input) {
     } else {
       return { ok: true, ignored: true };
     }
-  } else if (input.kind === 'HIGH_LEVEL_ALERT') {
+  } else if (input.kind === 'HIGH_LEVEL_ALERT' || input.kind === 'PARKING_REPORT') {
     const p = path.split('/');
     if (p.length !== 4 || p[0] !== 'publicVehicles' || p[2] !== 'reports') throw new Error('Invalid report path');
-    if (string_(fields.category) !== 'HIGH_LEVEL_ALERT') return { ok: true, ignored: true };
+    const category = string_(fields.category);
+    if (input.kind === 'HIGH_LEVEL_ALERT' && category !== 'HIGH_LEVEL_ALERT') return { ok: true, ignored: true };
+    if (input.kind === 'PARKING_REPORT' && (!category || category === 'HIGH_LEVEL_ALERT')) return { ok: true, ignored: true };
     const reporterUid = string_(fields.reporterUid);
     if (!reporterUid || reporterUid !== caller) throw new Error('Report identity mismatch');
     const owner = findVehicleOwner_(p[1]);
     if (!owner) return { ok: true, ignored: true };
     recipients = listTokens_('users/' + owner.uid + '/devices');
-    payload = { kind: 'HIGH_LEVEL_ALERT', title: 'Urgent vehicle alert', body: 'A visitor needs your immediate attention. Please check your vehicle.', registration: owner.registration, reportId: p[3], token: p[1] };
+    payload = input.kind === 'HIGH_LEVEL_ALERT'
+      ? { kind: 'HIGH_LEVEL_ALERT', title: 'Urgent vehicle alert', body: 'A visitor needs your immediate attention. Please check your vehicle.', registration: owner.registration, reportId: p[3], token: p[1] }
+      : { kind: 'PARKING_REPORT', title: 'New parking report', body: (category + ': ' + string_(fields.message)).slice(0, 220), registration: owner.registration, reportId: p[3], token: p[1] };
   } else if (input.kind === 'ADMIN_ALERT') {
     const p = path.split('/');
     if (p.length !== 2 || p[0] !== 'adminAlerts') throw new Error('Invalid admin alert path');
@@ -183,7 +187,7 @@ function sendFcm_(token, data) {
       token: token,
       notification: { title: data.title || 'ParkMate notification', body: data.body || 'You have a new ParkMate update.' },
       data: Object.keys(data).reduce((out, key) => { out[key] = String(data[key] == null ? '' : data[key]); return out; }, {}),
-      android: { priority: 'HIGH', ttl: '86400s', notification: { channel_id: data.kind === 'CHAT_MESSAGE' ? 'parkmate_chat_messages_v3' : 'parkmate_high_level_alerts_v2', sound: 'default' } },
+      android: { priority: 'HIGH', ttl: '86400s', notification: { channel_id: data.kind === 'CHAT_MESSAGE' || data.kind === 'PARKING_REPORT' ? 'parkmate_chat_messages_v3' : 'parkmate_high_level_alerts_v2', sound: 'default' } },
       webpush: { headers: { Urgency: 'high' }, notification: { icon: '/favicon.ico' } }
     }
   };
