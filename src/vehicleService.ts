@@ -128,10 +128,17 @@ export async function migratePublicQrOwnerUid(vehicles: Vehicle[]) {
 }
 
 export async function submitParkingReport(token: string, category: string, message: string) {
-  const user = auth.currentUser ?? (await signInAnonymously(auth)).user
-  const report = await addDoc(reportsCollection(token), { category, message: message.trim(), reporterUid: user.uid, createdAt: Date.now() })
-  if (category === 'HIGH_LEVEL_ALERT') void notifyParkMateRelay('HIGH_LEVEL_ALERT', report.path)
-  else void notifyParkMateRelay('PARKING_REPORT', report.path)
+  let user = auth.currentUser
+  if (!user) {
+    try { user = (await signInAnonymously(auth)).user }
+    catch { /* Preserve public reporting if anonymous sign-in is temporarily unavailable. */ }
+  }
+  const reportData = { category, message: message.trim(), ...(user ? { reporterUid: user.uid } : {}), createdAt: Date.now() }
+  const report = await addDoc(reportsCollection(token), reportData)
+  if (user) {
+    if (category === 'HIGH_LEVEL_ALERT') void notifyParkMateRelay('HIGH_LEVEL_ALERT', report.path)
+    else void notifyParkMateRelay('PARKING_REPORT', report.path)
+  }
 }
 
 export function subscribeReports(token: string, callback: (reports: ParkingReport[]) => void, onError: (error: Error) => void) {
