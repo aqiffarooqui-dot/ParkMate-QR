@@ -7,8 +7,14 @@ if (missing.length) {
   console.warn('ParkMate web push service worker not generated; missing Firebase build values: ' + missing.join(', '))
   process.exit(0)
 }
-const config = Object.fromEntries(keys.map(key => [key.replace('VITE_FIREBASE_', '').replace('MESSAGING_SENDER_ID', 'messagingSenderId').replace('API_KEY', 'apiKey').replace('AUTH_DOMAIN', 'authDomain').replace('PROJECT_ID', 'projectId').replace('APP_ID', 'appId'), process.env[key]]))
-config.storageBucket = process.env.VITE_FIREBASE_STORAGE_BUCKET || ''
+const config = {
+  apiKey: process.env.VITE_FIREBASE_API_KEY,
+  authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.VITE_FIREBASE_APP_ID,
+}
 const source = `importScripts('https://www.gstatic.com/firebasejs/12.0.0/firebase-app-compat.js')
 importScripts('https://www.gstatic.com/firebasejs/12.0.0/firebase-messaging-compat.js')
 
