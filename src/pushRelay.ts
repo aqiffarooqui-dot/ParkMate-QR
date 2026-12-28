@@ -6,7 +6,7 @@ const relayUrl = import.meta.env.VITE_PARKMATE_EVENT_RELAY_URL
  * Best-effort fast push path. Firestore remains the source of truth and the
  * scheduled GitHub worker remains the retry/fallback path.
  */
-export async function notifyParkMateRelay(kind: 'CHAT_MESSAGE' | 'HIGH_LEVEL_ALERT' | 'ADMIN_ALERT', path: string) {
+export async function notifyParkMateRelay(kind: 'CHAT_MESSAGE' | 'PARKING_REPORT' | 'HIGH_LEVEL_ALERT' | 'ADMIN_ALERT', path: string) {
   if (!relayUrl) return
   const user = auth.currentUser
   if (!user) return
