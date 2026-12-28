@@ -146,3 +146,41 @@ exports.sendParkMateChatMessage = onDocumentCreated(
   }
 );
 
+
+
+exports.queueParkMateBetaFeedbackEmail = onDocumentCreated(
+  "betaFeedbackReports/{reportId}",
+  async (event) => {
+    const report = event.data && event.data.data();
+    if (!report || typeof report.title !== "string" || typeof report.details !== "string") return;
+    const recipient = "aqiffarooqui@gmail.com";
+    const subject = `[ParkMate Beta] ${String(report.category || "Feedback")}: ${report.title.slice(0, 100)}`;
+    const text = [
+      "A new ParkMate beta report was submitted.",
+      "",
+      `Category: ${String(report.category || "Other")}`,
+      `Title: ${report.title}`,
+      `Details: ${report.details}`,
+      `Reporter: ${String(report.reporterName || "Not provided")} <${String(report.reporterEmail || "No email")}>`,
+      `Reporter UID: ${String(report.reporterUid || "Unavailable")}`,
+      `App version: ${String(report.appVersion || "Unknown")}`,
+      `Platform: ${String(report.platform || "Unknown")}`,
+      `Device: ${String(report.deviceInfo || "Unavailable")}`,
+      `Submitted: ${new Date(report.createdAt || Date.now()).toISOString()}`,
+      `Report ID: ${event.params.reportId}`,
+      "",
+      "Open the ParkMate Admin Center → Beta feedback to review and update this report."
+    ].join("\\n");
+    const mailRef = await db.collection("mail").add({
+      to: recipient,
+      message: { subject, text },
+      metadata: { source: "parkmate-beta-feedback", reportId: event.params.reportId },
+      createdAt: FieldValue.serverTimestamp()
+    });
+    await event.data.ref.update({
+      emailStatus: "queued",
+      emailQueuedAt: Date.now(),
+      mailDocumentId: mailRef.id
+    });
+  }
+);
