@@ -1589,7 +1589,7 @@ class MainActivity : ComponentActivity() {
                                                     "title" to "ParkMate support message", "body" to alertText.trim(),
                                                     "reportId" to report.id, "conversationId" to report.id, "createdAt" to now
                                                 )).addOnSuccessListener { alertDoc ->
-                                                    dispatchParkMateEvent("ADMIN_ALERT", alertDoc.reference.path)
+                                                    dispatchParkMateEvent("ADMIN_ALERT", alertDoc.path)
                                                     alertSending = false
                                                     busyId = ""
                                                     alertFeedback = if (ownerEmail.isNotBlank()) "✓ Chat opened and message queued. Email delivery is pending worker confirmation." else "✓ Chat opened. Owner email is unavailable."
@@ -3394,7 +3394,7 @@ class MainActivity : ComponentActivity() {
                                         val role = if (adminConversation) { if (isAdminUser) "admin" else "user" } else "owner"
                                         threadRef.collection("messages").add(mapOf("text" to text, "senderUid" to sender, "senderRole" to role, "createdAt" to now))
                                             .addOnSuccessListener { messageDoc ->
-                                                if (!adminConversation && role == "owner") dispatchParkMateEvent("CHAT_MESSAGE", messageDoc.reference.path)
+                                                if (!adminConversation && role == "owner") dispatchParkMateEvent("CHAT_MESSAGE", messageDoc.path)
                                                 draft = ""
                                                 threadRef.update(
                                                     if (adminConversation) mapOf("lastMessage" to text, "lastSenderRole" to role, "lastMessageAt" to now, "updatedAt" to now)
