@@ -3594,7 +3594,7 @@ class MainActivity : ComponentActivity() {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(ThemeCardRadius))
-                .background(if (ThemeIsTesla) Panel else Brush.linearGradient(listOf(Panel.copy(alpha = 0.90f), Panel.copy(alpha = 0.58f), PanelSoft.copy(alpha = 0.82f))))
+                .then(if (ThemeIsTesla) Modifier.background(Panel) else Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.90f), Panel.copy(alpha = 0.58f), PanelSoft.copy(alpha = 0.82f))))
                 .border(1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
                 .padding(18.dp)
                 .animateContentSize(),
