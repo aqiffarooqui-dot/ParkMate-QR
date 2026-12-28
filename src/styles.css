@@ -872,3 +872,9 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
 .ai-guardian-consent{display:flex;align-items:flex-start;gap:9px;margin:12px 0;padding:11px 13px;border:1px solid var(--border-color,rgba(148,163,184,.25));border-radius:12px;font-size:.78rem;line-height:1.45;color:var(--text-secondary,#9baabd)}
 .ai-guardian-consent input{width:17px;height:17px;flex:none;margin-top:1px}
 .ai-guardian-photo-review+button{margin-top:12px}
+
+
+/* Admin Center tabs remain discoverable on narrow Android screens. */
+.premium-admin-tabs{display:flex;flex-wrap:wrap;gap:8px;overflow:visible;white-space:normal}
+.premium-admin-tabs button{flex:0 1 auto;min-width:max-content}
+@media(max-width:640px){.premium-admin-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.premium-admin-tabs button{min-width:0;width:100%;padding:10px 8px;font-size:11px;white-space:normal}}

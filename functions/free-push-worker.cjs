@@ -366,6 +366,65 @@ async function pollAdminAlerts(cutoff) {
   }
 }
 
+async function pollBetaFeedbackEmails(cutoff) {
+  const [recent, retry] = await Promise.all([
+    db.collection('betaFeedbackReports').where('createdAt', '>', cutoff).get(),
+    db.collection('betaFeedbackReports').where('emailStatus', 'in', ['pending', 'failed', 'not_configured']).get(),
+  ]);
+  const reports = new Map();
+  recent.docs.forEach(doc => reports.set(doc.id, doc));
+  retry.docs.forEach(doc => reports.set(doc.id, doc));
+  console.log('BETA_FEEDBACK_EMAIL_SCAN', JSON.stringify({ recent: recent.size, retries: retry.size }));
+  for (const doc of reports.values()) {
+    const report = doc.data();
+    if (['sent', 'sending'].includes(asString(report.emailStatus))) continue;
+    const now = Date.now();
+    const lastAttempt = typeof report.emailUpdatedAt === 'number' ? report.emailUpdatedAt : 0;
+    if (lastAttempt && now - lastAttempt < 5 * 60 * 1000) continue;
+    if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+      await doc.ref.update({
+        emailStatus: 'not_configured',
+        emailUpdatedAt: now,
+        emailError: 'Configure RESEND_API_KEY and RESEND_FROM_EMAIL GitHub Actions secrets to enable email.',
+      });
+      continue;
+    }
+    const subject = '[ParkMate Beta] ' + asString(report.category, 'Feedback') + ': ' + asString(report.title, 'New report').slice(0, 100);
+    const body = [
+      'A new ParkMate beta report was submitted.',
+      '',
+      'Category: ' + asString(report.category, 'Other'),
+      'Title: ' + asString(report.title, 'Untitled'),
+      'Details: ' + asString(report.details, 'No details'),
+      'Reporter: ' + asString(report.reporterName, 'Not provided') + ' <' + asString(report.reporterEmail, 'No email') + '>',
+      'App version: ' + asString(report.appVersion, 'Unknown'),
+      'Platform: ' + asString(report.platform, 'Unknown'),
+      'Device: ' + asString(report.deviceInfo, 'Unavailable'),
+      'Report ID: ' + doc.id,
+      '',
+      'Review in ParkMate Admin Center → Beta Feedback.',
+    ].join('\n');
+    try {
+      await doc.ref.update({ emailStatus: 'sending', emailUpdatedAt: now, emailAttempts: FieldValue.increment(1), emailError: FieldValue.delete() });
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + process.env.RESEND_API_KEY,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': 'parkmate-beta-feedback-' + doc.id,
+        },
+        body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL, to: ['aqiffarooqui@gmail.com'], subject, text: body }),
+      });
+      if (!response.ok) throw new Error('Resend returned HTTP ' + response.status + ': ' + (await response.text()).slice(0, 250));
+      await doc.ref.update({ emailStatus: 'sent', emailSentAt: Date.now(), emailError: FieldValue.delete() });
+      console.log('BETA_FEEDBACK_EMAIL_SENT', JSON.stringify({ reportId: doc.id }));
+    } catch (error) {
+      await doc.ref.update({ emailStatus: 'failed', emailUpdatedAt: Date.now(), emailError: String(error.message || error).slice(0, 300) });
+      console.error('BETA_FEEDBACK_EMAIL_FAILED', JSON.stringify({ reportId: doc.id, message: String(error.message || error) }));
+    }
+  }
+}
+
 async function main() {
   const cutoff = Date.now() - WINDOW_MS;
   console.log('PUSH_POLL_STARTED', JSON.stringify({ projectId: 'parkmate-qr', cutoff }));
@@ -373,6 +432,7 @@ async function main() {
     pollChatMessages(cutoff),
     pollUrgentAlerts(cutoff),
     pollAdminAlerts(cutoff),
+    pollBetaFeedbackEmails(cutoff),
   ]);
   const failures = results.filter(result => result.status === 'rejected');
   if (failures.length) {
