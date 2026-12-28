@@ -1,7 +1,8 @@
 'use strict';
 const fs = require('node:fs');
 
-const source = fs.readFileSync('scripts/google-apps-script/Code.gs', 'utf8');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
 const requiredFunctions = [
   'doPost', 'dispatchEvent_', 'verifyFirebaseIdToken_', 'findVehicleOwner_',
   'listTokens_', 'getDocument_', 'firestoreRequest_', 'accessToken_',
