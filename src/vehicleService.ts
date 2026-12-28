@@ -1,5 +1,7 @@
 import { addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { auth, db } from './firebase'
+import { signInAnonymously } from 'firebase/auth'
+import { notifyParkMateRelay } from './pushRelay'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const vehicleCollection = (uid: string) => collection(db, 'users', uid, 'vehicles')
@@ -126,7 +128,9 @@ export async function migratePublicQrOwnerUid(vehicles: Vehicle[]) {
 }
 
 export async function submitParkingReport(token: string, category: string, message: string) {
-  await addDoc(reportsCollection(token), { category, message: message.trim(), createdAt: Date.now() })
+  const user = auth.currentUser ?? (await signInAnonymously(auth)).user
+  const report = await addDoc(reportsCollection(token), { category, message: message.trim(), reporterUid: user.uid, createdAt: Date.now() })
+  if (category === 'HIGH_LEVEL_ALERT') void notifyParkMateRelay('HIGH_LEVEL_ALERT', report.path)
 }
 
 export function subscribeReports(token: string, callback: (reports: ParkingReport[]) => void, onError: (error: Error) => void) {
@@ -278,7 +282,7 @@ export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emai
     createdAt: now,
   })
   const emailStatus = report.owner.email && report.owner.email !== 'Email unavailable' ? 'pending' : 'no_owner_email'
-  await addDoc(collection(db, 'adminAlerts'), {
+  const alert = await addDoc(collection(db, 'adminAlerts'), {
     uid: report.owner.uid,
     token: report.token,
     registration: report.owner.registration,
@@ -290,6 +294,7 @@ export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emai
     conversationId,
     createdAt: now,
   })
+  void notifyParkMateRelay('ADMIN_ALERT', alert.path)
   return { owner: report.owner, emailStatus, conversationId }
 }
 
