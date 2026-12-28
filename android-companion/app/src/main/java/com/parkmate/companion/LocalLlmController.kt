@@ -157,9 +157,15 @@ class LocalLlmController(context: Context) {
                     status = "Verified Qwen3 model installed · ready to load offline", error = null
                 )
             } catch (error: Exception) {
+                activeDownloadId?.let { id ->
+                    runCatching {
+                        (appContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id)
+                    }
+                }
                 activeDownloadId = null
+                modelFile.delete()
                 if (!closed) _state.value = _state.value.copy(
-                    downloading = false, modelReady = false,
+                    downloading = false, modelReady = false, progress = 0f,
                     status = "Model download did not finish",
                     error = error.localizedMessage ?: "Unknown model download error"
                 )
