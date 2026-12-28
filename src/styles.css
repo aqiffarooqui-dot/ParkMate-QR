@@ -878,3 +878,13 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
 .premium-admin-tabs{display:flex;flex-wrap:wrap;gap:8px;overflow:visible;white-space:normal}
 .premium-admin-tabs button{flex:0 1 auto;min-width:max-content}
 @media(max-width:640px){.premium-admin-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.premium-admin-tabs button{min-width:0;width:100%;padding:10px 8px;font-size:11px;white-space:normal}}
+
+
+/* Website Google sign-in */
+.auth-divider{display:flex;align-items:center;gap:12px;margin:18px 0 12px;color:#8192a6;font-size:9px;font-weight:800;letter-spacing:1.5px}
+.auth-divider:before,.auth-divider:after{content:"";height:1px;flex:1;background:#ffffff18}
+.google-signin-button{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 16px;border:1px solid #ffffff24;border-radius:12px;background:#f8fafc;color:#182331;font-size:12px;font-weight:800;box-shadow:0 8px 24px #0002;transition:transform .18s,background .18s}
+.google-signin-button:hover:not(:disabled){background:#fff;transform:translateY(-1px)}
+.google-signin-button svg{flex:none}
+.google-signin-button:disabled{opacity:.65;cursor:wait}
+@media(max-width:520px){.auth-card{padding:30px 22px}}
