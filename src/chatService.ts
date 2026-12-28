@@ -1,6 +1,7 @@
 import { addDoc, collection, doc, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore'
 import { signInAnonymously } from 'firebase/auth'
 import { app, auth, db } from './firebase'
+import { notifyParkMateRelay } from './pushRelay'
 
 export type ChatMessage = { id: string; text: string; senderUid: string; senderRole: 'visitor' | 'owner'; createdAt?: number }
 export type ChatThread = { id: string; token: string; vehicleId: string; registration: string; visitorUid: string; lastMessage: string; updatedAt: number }
@@ -23,17 +24,19 @@ export async function startVehicleChat(token: string, vehicle: { vehicleId: stri
     updatedAt: Date.now(),
     createdAt: Date.now(),
   })
-  await addDoc(collection(db, 'publicVehicles', token, 'chats', thread.id, 'messages'), {
+  const message = await addDoc(collection(db, 'publicVehicles', token, 'chats', thread.id, 'messages'), {
     text: text.trim(), senderUid: uid, senderRole: 'visitor', createdAt: Date.now(),
   })
+  void notifyParkMateRelay('CHAT_MESSAGE', message.path)
   return thread.id
 }
 
 export async function sendChatMessage(token: string, threadId: string, text: string, role: 'visitor' | 'owner') {
   const uid = await ensureChatIdentity()
   const threadRef = doc(db, 'publicVehicles', token, 'chats', threadId)
-  await addDoc(collection(threadRef, 'messages'), { text: text.trim(), senderUid: uid, senderRole: role, createdAt: Date.now() })
+  const message = await addDoc(collection(threadRef, 'messages'), { text: text.trim(), senderUid: uid, senderRole: role, createdAt: Date.now() })
   await setDoc(threadRef, { lastMessage: text.trim(), lastSenderRole: role, updatedAt: Date.now() }, { merge: true })
+  void notifyParkMateRelay('CHAT_MESSAGE', message.path)
 }
 
 export function watchChatMessages(token: string, threadId: string, callback: (items: ChatMessage[]) => void, onError: (error: Error) => void) {
