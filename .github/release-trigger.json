@@ -1,5 +1,5 @@
 {
-  "versionName": "1.2.10-beta.4",
-  "versionCode": 33,
-  "releaseNotes": "BETA VERSION — This build is for testing and may contain bugs, crashes, incomplete features, or unexpected behaviour. New in this beta: Tesla-inspired Day and Night themes with matching system bars and theme-aware native screens; native Feedback & Bug Reports submission in Settings; Beta Feedback Inbox in Admin Center. Please report issues from Settings → Feedback & Bug Reports. Email notifications are still being validated and may not arrive until email service configuration is complete. Local AI model download remains optional and requires Wi-Fi. OTA update is optional (download now or later); this release is not mandatory. Do not rely on beta features for safety-critical decisions."
+  "versionName": "1.2.10-beta.5",
+  "versionCode": 34,
+  "releaseNotes": "BETA VERSION — Early-access build for testing. Settings now clearly explains available features, beta-only behaviour, device requirements and known limitations. Updated app information and developer details, plus ongoing notification relay validation and stability improvements. Report issues from Settings → Feedback & Bug Reports. OTA update is optional (download now or later); this release is not mandatory. Do not rely on beta features for safety-critical decisions."
 }
