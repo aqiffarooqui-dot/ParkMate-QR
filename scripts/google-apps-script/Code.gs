@@ -1,10 +1,10 @@
 /**
  * ParkMate free event-driven push relay.
  *
- * Deploy as a Google Apps Script Web App (execute as owner). Configure Script
- * Properties: PARKMATE_SERVICE_ACCOUNT_JSON and FIREBASE_WEB_API_KEY.
- * The service account needs Cloud Datastore/Firestore access and Firebase Cloud
- * Messaging access. Never put its private key in the repository or browser.
+ * Deploy as a Google Apps Script Web App (execute as owner). Configure the
+ * FIREBASE_WEB_API_KEY Script Property. The deploying Google account must have
+ * Cloud Datastore User and Firebase Cloud Messaging API Admin roles on the
+ * parkmate-qr project. No service-account key or private key is used.
  */
 const PROJECT_ID = 'parkmate-qr';
 const FIRESTORE_ROOT = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents';
@@ -210,5 +210,121 @@ function finishDispatch_(key, sentTokens, failed) {
     sentTokens: { arrayValue: { values: sentTokens.map(value => ({ stringValue: value })) } },
     sentCount: { integerValue: String(sentTokens.length) }, failedCount: { integerValue: String(failed) }
   }});
+}
+
+/**
+ * One-time, non-delivery setup check.
+ * Verifies the Firebase Web API key, owner OAuth token, Firestore read access,
+ * and FCM API authorization. The FCM request uses validate_only=true and does
+ * not send a notification to any device.
+ */
+function testParkMateRelaySetup() {
+  const apiKey = PropertiesService.getScriptProperties().getProperty('FIREBASE_WEB_API_KEY');
+  if (!apiKey) throw new Error('Missing Script Property: FIREBASE_WEB_API_KEY');
+
+  const identityResponse = UrlFetchApp.fetch(
+    'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(apiKey),
+    {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({ idToken: 'parkmate-setup-validation.invalid' }),
+      muteHttpExceptions: true
+    }
+  );
+  const identityStatus = identityResponse.getResponseCode();
+  const identityBody = identityResponse.getContentText();
+  if (identityStatus !== 400 || !identityBody.includes('INVALID_ID_TOKEN')) {
+    throw new Error('Firebase Web API key check failed (HTTP ' + identityStatus + '): ' + identityBody.slice(0, 240));
+  }
+
+  const token = accessToken_();
+  if (!token) throw new Error('Could not obtain Apps Script owner OAuth token');
+
+  const probe = firestoreRequest_(':runQuery', 'post', {
+    structuredQuery: {
+      from: [{ collectionId: 'vehicles', allDescendants: true }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: 'qrToken' },
+          op: 'EQUAL',
+          value: { stringValue: '__parkmate_setup_permission_probe__' }
+        }
+      },
+      limit: 1
+    }
+  });
+  if (!Array.isArray(probe)) throw new Error('Firestore permission check returned an unexpected response');
+
+  const fcmResponse = UrlFetchApp.fetch(FCM_URL, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + token },
+    payload: JSON.stringify({
+      validate_only: true,
+      message: {
+        token: 'parkmate-setup-validation-token',
+        notification: { title: 'ParkMate setup check', body: 'Validation only; no notification will be sent.' }
+      }
+    }),
+    muteHttpExceptions: true
+  });
+  const fcmStatus = fcmResponse.getResponseCode();
+  const fcmBody = fcmResponse.getContentText();
+  if (fcmStatus === 401 || fcmStatus === 403 || fcmStatus === 404) {
+    throw new Error('FCM authorization/API check failed (HTTP ' + fcmStatus + '): ' + fcmBody.slice(0, 240));
+  }
+  if (fcmStatus !== 200 && !(fcmStatus === 400 && fcmBody.includes('INVALID_ARGUMENT'))) {
+    throw new Error('Unexpected FCM validation response (HTTP ' + fcmStatus + '): ' + fcmBody.slice(0, 240));
+  }
+
+  const result = {
+    ok: true,
+    firebaseApiKey: 'valid',
+    ownerOAuth: 'available',
+    firestoreRead: 'authorized',
+    fcmApi: 'authorized',
+    fcmSend: 'not sent (validate_only)'
+  };
+  Logger.log(JSON.stringify(result));
+  return result;
+}
+
+/** Convert a Firestore REST field wrapper or primitive to a string. */
+function string_(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value !== 'object') return String(value);
+  if (value.stringValue !== undefined) return String(value.stringValue);
+  if (value.integerValue !== undefined) return String(value.integerValue);
+  if (value.doubleValue !== undefined) return String(value.doubleValue);
+  if (value.booleanValue !== undefined) return String(value.booleanValue);
+  if (value.timestampValue !== undefined) return String(value.timestampValue);
+  if (value.referenceValue !== undefined) return String(value.referenceValue);
+  return '';
+}
+
+/** Convert a Firestore REST boolean field wrapper or primitive to boolean. */
+function bool_(value) {
+  if (value && typeof value === 'object' && value.booleanValue !== undefined) return value.booleanValue === true;
+  return value === true || value === 'true';
+}
+
+/** Return a deterministic lowercase SHA-256 hex identifier. */
+function sha256_(value) {
+  const bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(value),
+    Utilities.Charset.UTF_8
+  );
+  return bytes.map(byte => {
+    const unsigned = (byte + 256) % 256;
+    return ('0' + unsigned.toString(16)).slice(-2);
+  }).join('');
+}
+
+/** Return a JSON response from the Apps Script web app. */
+function json_(value) {
+  return ContentService
+    .createTextOutput(JSON.stringify(value))
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
