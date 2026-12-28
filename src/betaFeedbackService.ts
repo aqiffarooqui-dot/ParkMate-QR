@@ -17,6 +17,7 @@ export type BetaFeedbackReport = {
   status: BetaFeedbackStatus
   adminNotes?: string
   reviewedAt?: number
+  emailStatus?: 'queued' | 'sent' | 'error'
 }
 
 const feedbackCollection = collection(db, 'betaFeedbackReports')
