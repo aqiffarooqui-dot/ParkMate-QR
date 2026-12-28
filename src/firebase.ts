@@ -25,7 +25,7 @@ if (missing.length) {
   throw new Error('ParkMate QR cannot start because Firebase web configuration is missing.')
 }
 
-const app = initializeApp(firebaseConfig)
+export const app = initializeApp(firebaseConfig)
 
 export const auth = getAuth(app)
 export const db = getFirestore(app)

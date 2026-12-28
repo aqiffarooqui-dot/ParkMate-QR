@@ -648,6 +648,7 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 12, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeTrustedContactsScreen() }
                         AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrAnalyticsScreen() }
                         AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeVehicleCareScreen() }
+                        AnimatedVisibility(visible = tab == 19, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { signedInUser?.let { NativeAIGuardianScreen(it.uid, Ink, Panel, Lime, Muted) } }
                         AnimatedVisibility(visible = tab == 8, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             signedInUser?.let { NativePremiumCenter(db, it, Ink, Panel, Lime, Muted) }
                         }
@@ -660,6 +661,7 @@ class MainActivity : ComponentActivity() {
                                 onPremium = { tab = 8 },
                                 onTrustedContacts = { tab = 12 },
                                 onVehicleCare = { tab = 14 },
+                                onAIGuardian = { tab = 19 },
                                 onExpenseTracker = { tab = 18 },
                                 onAnalytics = { tab = 13 },
                                 onAutomation = { tab = 11 },
@@ -1010,6 +1012,7 @@ class MainActivity : ComponentActivity() {
         onPremium: () -> Unit,
         onTrustedContacts: () -> Unit,
         onVehicleCare: () -> Unit,
+        onAIGuardian: () -> Unit,
         onExpenseTracker: () -> Unit,
         onAnalytics: () -> Unit,
         onAutomation: () -> Unit,
@@ -1089,6 +1092,8 @@ class MainActivity : ComponentActivity() {
                     NativeSettingsAction("Trusted contacts & SOS", "Private emergency contacts and location-ready SOS", "Manage trusted contacts", onTrustedContacts)
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                     NativeSettingsAction("Vehicle care & reminders", "RC, insurance, PUC and service records", "Open vehicle care", onVehicleCare)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    NativeSettingsAction("AI Vehicle Guardian", "Private local copilot, maintenance insights and vehicle timeline", "Open local AI", onAIGuardian, highlight = true)
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                     NativeSettingsAction("Vehicle expense tracker", "Fuel, repairs, insurance and monthly running costs", "Track expenses", onExpenseTracker, highlight = true)
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))

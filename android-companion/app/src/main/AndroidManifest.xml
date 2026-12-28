@@ -21,6 +21,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <receiver android:name=".PremiumAlertReminderReceiver" android:exported="false" />
         <receiver android:name=".VehicleCareReminderReceiver" android:exported="false" />
         <receiver android:name=".VehicleCareBootReceiver" android:enabled="true" android:exported="false">

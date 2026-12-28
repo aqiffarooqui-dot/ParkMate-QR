@@ -145,3 +145,4 @@ exports.sendParkMateChatMessage = onDocumentCreated(
     await Promise.all(invalid.map((ref) => ref.delete()));
   }
 );
+

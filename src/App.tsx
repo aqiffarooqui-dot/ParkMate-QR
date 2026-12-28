@@ -12,6 +12,8 @@ import ChatInbox from './ChatInbox'
 import NotificationCenter from './NotificationCenter'
 import PremiumCenter from './PremiumCenter'
 import RoadSafetyHub from './RoadSafetyHub'
+import AIGuardian from './AIGuardian'
+import CommunityRoadHazards from './CommunityRoadHazards'
 import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeQrAnalytics, subscribeReports, subscribeVehicles, updateVehicleContactSettings, migratePublicQrOwnerUid, type QrAnalyticsEvent } from './vehicleService'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
@@ -410,7 +412,9 @@ export default function App() {
     {error && <p className="error global-message">{error}</p>}{notice && <p className="success global-message">{notice}</p>}
     {showNotifications && <NotificationCenter uid={user.uid} />}
     <ChatInbox uid={user.uid} vehicles={selectedVehicle ? [selectedVehicle] : []} />
+    <AIGuardian vehicle={selectedVehicle} uid={user?.uid ?? ''} />
     <RoadSafetyHub />
+    <CommunityRoadHazards uid={user.uid} />
     <section className="dashboard-overview">
       <div className="dashboard-section-title"><div><p className="eyebrow">OVERVIEW</p><h2>Your garage at a glance</h2></div><span>LIVE ACCOUNT</span></div>
       <div className="dashboard-stats">
