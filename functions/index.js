@@ -170,7 +170,7 @@ exports.queueParkMateBetaFeedbackEmail = onDocumentCreated(
       `Report ID: ${event.params.reportId}`,
       "",
       "Open the ParkMate Admin Center → Beta feedback to review and update this report."
-    ].join("\\n");
+    ].join("\n");
     const mailRef = await db.collection("mail").add({
       to: recipient,
       message: { subject, text },
