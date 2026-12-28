@@ -18,7 +18,6 @@ import { BetaFeedbackForm } from './BetaFeedback'
 import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeQrAnalytics, subscribeReports, subscribeVehicles, updateVehicleContactSettings, migratePublicQrOwnerUid, type QrAnalyticsEvent } from './vehicleService'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
-const ADMIN_UID = 'TNgeP3B7iJf3NevBAGVBXyy8igg1'
 const ANDROID_APK_URL = 'https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/download/parkmate-v1.2.10-beta.1/ParkMate-Companion.apk'
 
 const empty: VehicleInput = { registration: '', type: 'Car', makeModel: '', color: '', displayName: '', notes: '', contactPhone: '', shareContact: false }
@@ -89,11 +88,13 @@ export default function App() {
     let active = true
     setIsAdmin(false)
     setShowAdmin(false)
-    if (!user || user.uid !== ADMIN_UID) {
+    if (!user) {
       setAdminChecked(true)
       return
     }
     setAdminChecked(false)
+    // The adminUsers document is the source of truth. Avoid a stale hard-coded
+    // UID gate so the configured administrator can access the panel on every build.
     getDoc(doc(db, 'adminUsers', user.uid)).then(snapshot => {
       if (active) setIsAdmin(snapshot.exists() && snapshot.data().active === true)
     }).catch(e => {
