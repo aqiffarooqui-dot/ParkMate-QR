@@ -45,7 +45,7 @@ jobs:
         run: |
           node --check index.js
           node --check free-push-worker.cjs
-          if [ -f ../scripts/google-apps-script/Code.gs ]; then node --check < ../scripts/google-apps-script/Code.gs; fi
+          if [ -f ../scripts/google-apps-script/Code.gs ]; then node --check < ../scripts/google-apps-script/Code.gs; node ../scripts/google-apps-script/validate-code.cjs; fi
       - name: Build web app
         run: npm run build
       - name: Generate Firebase Messaging service worker
