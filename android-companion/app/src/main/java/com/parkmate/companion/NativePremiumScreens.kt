@@ -98,7 +98,7 @@ fun NativePremiumCenter(db: FirebaseFirestore, user: FirebaseUser, ink: Color, p
     Column(Modifier.fillMaxSize().background(ink).padding(horizontal = 18.dp)) {
         Column(Modifier.padding(top = 18.dp, bottom = 12.dp)) {
             Text("PARKMATE MEMBERSHIP", color = lime, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
-            Text("Premium plans", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Premium plans", color = PrimaryText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
             Text("Unlock more room for your vehicles and parking history.", color = muted, fontSize = 12.sp)
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 52.dp)) {
@@ -107,7 +107,7 @@ fun NativePremiumCenter(db: FirebaseFirestore, user: FirebaseUser, ink: Color, p
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Star, null, tint = lime)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (active) "${planNow.uppercase()} · ACTIVE" else "FREE MEMBERSHIP", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(if (active) "${planNow.uppercase()} · ACTIVE" else "FREE MEMBERSHIP", color = PrimaryText, fontWeight = FontWeight.Bold)
                     }
                     Text(if (active) "Your access is active until ${java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(expiry))}." else "Choose a plan below. Your membership starts after admin payment verification.", color = muted, fontSize = 12.sp)
                 }
@@ -116,7 +116,7 @@ fun NativePremiumCenter(db: FirebaseFirestore, user: FirebaseUser, ink: Color, p
                 NativePremiumCard(panel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(item.title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text(item.title, color = PrimaryText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             Text("₹${item.price} / month · 30 days", color = lime, fontWeight = FontWeight.Bold)
                         }
                         RadioButton(selected = selectedPlan == item.id, onClick = { selectedPlan = item.id }, colors = RadioButtonDefaults.colors(selectedColor = lime))
@@ -126,7 +126,7 @@ fun NativePremiumCenter(db: FirebaseFirestore, user: FirebaseUser, ink: Color, p
             }
             item {
                 NativePremiumCard(panel) {
-                    Text("Pay with UPI", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Pay with UPI", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(if (upiId.isBlank()) "UPI payment is not configured yet. Please try again later." else "Pay ₹${plan.price} to ${payee.ifBlank { "ParkMate QR" }} and submit the UTR for manual approval.", color = muted, fontSize = 12.sp)
                     if (qr != null) {
                         Image(qr.asImageBitmap(), contentDescription = "UPI payment QR", modifier = Modifier.size(210.dp).align(Alignment.CenterHorizontally).background(Color.White, RoundedCornerShape(14.dp)).padding(8.dp))
@@ -162,12 +162,12 @@ fun NativePremiumCenter(db: FirebaseFirestore, user: FirebaseUser, ink: Color, p
             }
             item {
                 NativePremiumCard(panel) {
-                    Text("Payment requests", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Payment requests", color = PrimaryText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     if (requests.isEmpty()) Text("No payment requests yet.", color = muted, fontSize = 12.sp)
                     requests.forEach { request ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("${(request.getString("plan") ?: "basic").uppercase()} · ₹${request.getLong("amount") ?: 0}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text("${(request.getString("plan") ?: "basic").uppercase()} · ₹${request.getLong("amount") ?: 0}", color = PrimaryText, fontWeight = FontWeight.SemiBold)
                                 Text("UTR: ${request.getString("utr") ?: "—"}", color = muted, fontSize = 11.sp)
                             }
                             Text((request.getString("status") ?: "pending").uppercase(), color = if (request.getString("status") == "approved") lime else muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -245,7 +245,7 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
     Column(Modifier.fillMaxSize().background(ink).padding(horizontal = 18.dp)) {
         Column(Modifier.padding(top = 18.dp, bottom = 10.dp)) {
             Text("PRIVATE ADMIN", color = lime, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
-            Text("Premium control", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Premium control", color = PrimaryText, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             Text("Review UPI payments and control individual memberships.", color = muted, fontSize = 12.sp)
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -259,10 +259,10 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
                 val pending = requests.filter { it.getString("status") == "pending" }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
                     item { Text("${pending.size} pending · ${requests.size} total", color = muted, fontSize = 12.sp) }
-                    if (pending.isEmpty()) item { NativePremiumCard(panel) { Text("No pending payments", color = Color.White, fontWeight = FontWeight.Bold); Text("New UPI requests will appear here.", color = muted, fontSize = 12.sp) } }
+                    if (pending.isEmpty()) item { NativePremiumCard(panel) { Text("No pending payments", color = PrimaryText, fontWeight = FontWeight.Bold); Text("New UPI requests will appear here.", color = muted, fontSize = 12.sp) } }
                     items(pending, key = { it.id }) { request ->
                         NativePremiumCard(panel) {
-                            Text("${(request.getString("plan") ?: "basic").uppercase()} · ₹${request.getLong("amount") ?: 0} / 30 days", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("${(request.getString("plan") ?: "basic").uppercase()} · ₹${request.getLong("amount") ?: 0} / 30 days", color = PrimaryText, fontWeight = FontWeight.Bold)
                             Text(request.getString("email") ?: "No email", color = muted, fontSize = 12.sp)
                             Text("UID: ${request.getString("uid") ?: "—"}", color = muted, fontSize = 10.sp)
                             Text("UTR: ${request.getString("utr") ?: "—"}", color = lime, fontWeight = FontWeight.Bold)
@@ -288,7 +288,7 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
                         NativePremiumCard(panel) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(profile.getString("email") ?: "No email", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text(profile.getString("email") ?: "No email", color = PrimaryText, fontWeight = FontWeight.Bold)
                                     Text("UID: $uid", color = muted, fontSize = 9.sp)
                                 }
                                 Text(if (isActive) "ACTIVE" else "INACTIVE", color = if (isActive) lime else muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -297,7 +297,7 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
                             val accountIsEnabled = accountAccess[uid] != false
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("App account access", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text("App account access", color = PrimaryText, fontWeight = FontWeight.SemiBold)
                                     Text(if (accountIsEnabled) "ENABLED · user can sign in" else "DISABLED · user is blocked and signed out", color = if (accountIsEnabled) lime else Color(0xFFFF9999), fontSize = 10.sp)
                                 }
                                 OutlinedButton(onClick = {
@@ -317,7 +317,7 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Premium access", color = Color.White, modifier = Modifier.weight(1f))
+                                Text("Premium access", color = PrimaryText, modifier = Modifier.weight(1f))
                                 Switch(checked = enabled, onCheckedChange = { enabled = it }, colors = SwitchDefaults.colors(checkedThumbColor = lime))
                             }
                             Button(onClick = { savePlan(uid, selectedPlan, enabled) }, enabled = busyId != uid, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = lime, contentColor = ink)) {
@@ -330,7 +330,7 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
             else -> {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     NativePremiumCard(panel) {
-                        Text("UPI destination", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("UPI destination", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = upiId, onValueChange = { upiId = it.take(120) }, label = { Text("UPI ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = payee, onValueChange = { payee = it.take(100) }, label = { Text("Payee name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = instructions, onValueChange = { instructions = it.take(300) }, label = { Text("Payment instructions") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -350,7 +350,7 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
 @Composable
 private fun NativePremiumCard(panel: Color, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().border(1.dp, PrimaryText.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
             .background(panel, RoundedCornerShape(20.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
         content = content
@@ -415,11 +415,11 @@ fun NativeVehicleCareScreen() {
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF09131F)).verticalScroll(rememberScrollState()).imePadding().padding(18.dp).padding(bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("PRO VEHICLE CARE", color = Color(0xFF70E1D1), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text("Keep your vehicle road-ready.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Keep your vehicle road-ready.", color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         if (uid == null) Text("Please sign in to continue.", color = Color(0xFF9BAABD))
         else if (!allowed) {
             NativeCareCard {
-                Text("Vehicle Care is a Pro feature", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Vehicle Care is a Pro feature", color = PrimaryText, fontWeight = FontWeight.Bold)
                 Text("Track RC, Insurance, PUC expiry dates and service history.", color = Color(0xFF9BAABD))
             }
         } else {
@@ -444,7 +444,7 @@ fun NativeVehicleCareScreen() {
                             if (left < 0) "Expired" else if (left <= 30) "Expiring soon" else "Valid"
                         }
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f)) { Text(kind, color = Color.White, fontWeight = FontWeight.Bold); Text(expiryValue ?: "Add expiry details", color = Color(0xFF9BAABD), fontSize = 11.sp) }
+                            Column(Modifier.weight(1f)) { Text(kind, color = PrimaryText, fontWeight = FontWeight.Bold); Text(expiryValue ?: "Add expiry details", color = Color(0xFF9BAABD), fontSize = 11.sp) }
                             Text(status, color = if (status == "Expired") Color(0xFFFF8888) else Color(0xFFC7F36B), fontSize = 11.sp)
                         }
                     }
@@ -455,7 +455,7 @@ fun NativeVehicleCareScreen() {
                     docs.forEach { item ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(Modifier.weight(1f)) {
-                                Text(item.getString("type") ?: "Vehicle document", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(item.getString("type") ?: "Vehicle document", color = PrimaryText, fontWeight = FontWeight.SemiBold)
                                 Text(item.getString("expiryDate") ?: "", color = Color(0xFF9BAABD), fontSize = 10.sp)
                             }
                             NativeCareAttachment(uid, selectedId, item.id)
@@ -515,7 +515,7 @@ fun NativeVehicleCareScreen() {
                     services.forEach { item ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
-                                Text((item.getString("date") ?: "") + " · " + (item.getString("details") ?: "Service"), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text((item.getString("date") ?: "") + " · " + (item.getString("details") ?: "Service"), color = PrimaryText, fontWeight = FontWeight.SemiBold)
                                 Text((item.getLong("odometer") ?: 0L).toString() + " km", color = Color(0xFF9BAABD), fontSize = 11.sp)
                             }
                             TextButton(onClick = {
