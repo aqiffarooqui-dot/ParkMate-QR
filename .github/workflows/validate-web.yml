@@ -38,10 +38,13 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Validate Cloud Functions syntax
+      - name: Validate Cloud Functions and Apps Script syntax
         if: hashFiles('functions/index.js') != ''
         working-directory: functions
-        run: node --check index.js && node --check free-push-worker.cjs
+        run: |
+          node --check index.js
+          node --check free-push-worker.cjs
+          if [ -f ../scripts/google-apps-script/Code.gs ]; then node --check < ../scripts/google-apps-script/Code.gs; fi
       - name: Build web app
         run: npm run build
       - name: Generate Firebase Messaging service worker
