@@ -1148,6 +1148,15 @@ class MainActivity : ComponentActivity() {
                     NativeSettingsAction("Feedback & Bug Reports", "Report beta bugs, crashes, login issues or suggestions", "Send feedback", onBetaFeedback, highlight = true)
                 }
                 CardBlock {
+                    Text("BETA PROGRAM · EARLY ACCESS", color = Lime, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text("What is available", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Vehicle garage and QR access • visitor chat and parking reports • owner notifications • private parking history • themes • road-safety guidance • vehicle care and reminders.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
+                    Text("Beta features & requirements", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Instant alerts depend on internet access, notification permission and device background settings. Automated parking needs a paired car Bluetooth device, location permission and an enabled monitoring service. Local AI is optional and requires a model download. Email delivery is still being validated.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+                    Text("This is an early-access build. Features may change or behave unexpectedly. Do not rely on beta alerts or guidance for emergencies or safety-critical decisions. Please report issues through Feedback & Bug Reports.", color = Color(0xFFFFD28A), fontSize = 11.sp, lineHeight = 17.sp)
+                }
+                CardBlock {
                     Text("ParkMate Companion", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text("Developer: ParkMate Team", color = Muted, fontSize = 11.sp)
