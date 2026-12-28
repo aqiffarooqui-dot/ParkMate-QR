@@ -171,11 +171,17 @@ exports.queueParkMateBetaFeedbackEmail = onDocumentCreated(
       "",
       "Open the ParkMate Admin Center → Beta feedback to review and update this report."
     ].join("\n");
-    const mailRef = await db.collection("mail").add({
-      to: recipient,
-      message: { subject, text },
-      metadata: { source: "parkmate-beta-feedback", reportId: event.params.reportId },
-      createdAt: FieldValue.serverTimestamp()
+    const mailRef = db.collection("mail").doc(`parkmate-beta-${event.params.reportId}`);
+    await db.runTransaction(async (tx) => {
+      const queued = await tx.get(mailRef);
+      if (!queued.exists) {
+        tx.create(mailRef, {
+          to: recipient,
+          message: { subject, text },
+          metadata: { source: "parkmate-beta-feedback", reportId: event.params.reportId },
+          createdAt: FieldValue.serverTimestamp()
+        });
+      }
     });
     await event.data.ref.update({
       emailStatus: "queued",
