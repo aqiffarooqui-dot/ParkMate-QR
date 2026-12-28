@@ -1,5 +1,5 @@
 {
-  "versionName": "1.2.10-beta.1",
-  "versionCode": 30,
-  "releaseNotes": "BETA VERSION — This build is for testing and may contain bugs, crashes, incomplete features, or unexpected behaviour. Please report issues from ParkMate Settings → Feedback & Bug Reports. Reports appear in the Admin Center → Beta Feedback Inbox and email notifications are queued for aqiffarooqui@gmail.com. Includes AI Vehicle Guardian, offline local AI foundation, predictive maintenance estimates, Hindi/English voice assistant, vehicle timeline, community road-hazard reporting, and stability improvements. Local AI model download is optional and requires Wi-Fi. Please avoid relying on beta features for safety-critical decisions."
+  "versionName": "1.2.10-beta.2",
+  "versionCode": 31,
+  "releaseNotes": "BETA VERSION — This build is for testing and may contain bugs, crashes, incomplete features, or unexpected behaviour. Please report issues from ParkMate Settings → Feedback & Bug Reports. Reports are available in Admin Center → Beta Feedback Inbox. Email notifications are being validated and may not arrive until the email service configuration is complete. Includes the latest Admin Center access and beta feedback improvements. Local AI model download is optional and requires Wi-Fi. Please do not rely on beta features for safety-critical decisions."
 }
