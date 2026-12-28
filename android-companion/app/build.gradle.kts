@@ -14,6 +14,8 @@ android {
         targetSdk = 35
         versionCode = providers.gradleProperty("VERSION_CODE").orElse("12").get().toInt()
         versionName = providers.gradleProperty("VERSION_NAME").orElse("1.1.2").get()
+        val relayUrl = System.getenv("PARKMATE_EVENT_RELAY_URL").orEmpty()
+        buildConfigField("String", "PARKMATE_EVENT_RELAY_URL", "\"$relayUrl\"")
     }
 
     signingConfigs {

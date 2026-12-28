@@ -1588,7 +1588,8 @@ class MainActivity : ComponentActivity() {
                                                     "ownerEmail" to ownerEmail, "emailStatus" to if (ownerEmail.isNotBlank()) "pending" else "no_owner_email",
                                                     "title" to "ParkMate support message", "body" to alertText.trim(),
                                                     "reportId" to report.id, "conversationId" to report.id, "createdAt" to now
-                                                )).addOnSuccessListener {
+                                                )).addOnSuccessListener { alertDoc ->
+                                                    dispatchParkMateEvent("ADMIN_ALERT", alertDoc.path)
                                                     alertSending = false
                                                     busyId = ""
                                                     alertFeedback = if (ownerEmail.isNotBlank()) "✓ Chat opened and message queued. Email delivery is pending worker confirmation." else "✓ Chat opened. Owner email is unavailable."
@@ -3392,7 +3393,8 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         val role = if (adminConversation) { if (isAdminUser) "admin" else "user" } else "owner"
                                         threadRef.collection("messages").add(mapOf("text" to text, "senderUid" to sender, "senderRole" to role, "createdAt" to now))
-                                            .addOnSuccessListener {
+                                            .addOnSuccessListener { messageDoc ->
+                                                if (!adminConversation && role == "owner") dispatchParkMateEvent("CHAT_MESSAGE", messageDoc.path)
                                                 draft = ""
                                                 threadRef.update(
                                                     if (adminConversation) mapOf("lastMessage" to text, "lastSenderRole" to role, "lastMessageAt" to now, "updatedAt" to now)

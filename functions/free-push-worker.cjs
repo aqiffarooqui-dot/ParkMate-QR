@@ -65,7 +65,7 @@ async function sendToOwner(uid, data, alreadySentTokens = [], ttlSeconds = 86400
       priority: 'high',
       ttl: ttlSeconds * 1000,
       notification: {
-        channelId: data.kind === 'CHAT_MESSAGE'
+        channelId: data.kind === 'CHAT_MESSAGE' || data.kind === 'PARKING_REPORT'
           ? 'parkmate_chat_messages_v3'
           : 'parkmate_high_level_alerts_v2',
         sound: 'default',
@@ -270,20 +270,26 @@ async function pollUrgentAlerts(cutoff) {
   console.log('PUSH_SCAN_URGENT_START', JSON.stringify({ scanned: snapshot.size }));
   for (const doc of snapshot.docs) {
     const report = doc.data();
-    if (typeof report.createdAt !== 'number' || report.createdAt <= cutoff || report.category !== 'HIGH_LEVEL_ALERT') continue;
-    recentUrgentAlerts++;
+    if (typeof report.createdAt !== 'number' || report.createdAt <= cutoff) continue;
     const p = doc.ref.path.split('/');
     if (p.length !== 4 || p[0] !== 'publicVehicles' || p[2] !== 'reports') continue;
+    const urgent = report.category === 'HIGH_LEVEL_ALERT';
+    if (!urgent && !asString(report.category)) continue;
+    recentUrgentAlerts++;
     matchingPaths++;
     const token = p[1];
     const vehicle = await resolveVehicle(token);
     if (!vehicle) { console.warn('PUSH_ALERT_OWNER_LOOKUP_MISS', JSON.stringify({ path: doc.ref.path, tokenHint: crypto.createHash('sha256').update(token).digest('hex').slice(0, 10) })); continue; }
     vehiclesResolved++;
-    await dispatch('HIGH_LEVEL_ALERT', doc.ref.path, vehicle.uid, {
+    await dispatch(urgent ? 'HIGH_LEVEL_ALERT' : 'PARKING_REPORT', doc.ref.path, vehicle.uid, urgent ? {
       kind: 'HIGH_LEVEL_ALERT', title: 'Urgent vehicle alert',
       body: 'A visitor needs your immediate attention. Please check your vehicle.',
       registration: vehicle.registration, reportId: doc.id, token,
-    }, 3600);
+    } : {
+      kind: 'PARKING_REPORT', title: 'New parking report',
+      body: (asString(report.category, 'Parking report') + ': ' + asString(report.message)).slice(0, 220),
+      registration: vehicle.registration, reportId: doc.id, token,
+    }, urgent ? 3600 : 86400);
   }
   console.log('PUSH_SCAN_URGENT_RESULT', JSON.stringify({ scanned: snapshot.size, recentUrgentAlerts, matchingPaths, vehiclesResolved }));
 }
