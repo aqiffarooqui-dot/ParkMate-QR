@@ -112,17 +112,18 @@ import android.graphics.pdf.PdfDocument
 import android.graphics.RectF
 import java.io.FileOutputStream
 
-private var Ink by mutableStateOf(Color(0xFF080F1D))
-private var Panel by mutableStateOf(Color(0xB31A2B48))
-private var PanelSoft by mutableStateOf(Color(0xCC263D60))
-private var Lime by mutableStateOf(Color(0xFFC7F36B))
-private var Mint by mutableStateOf(Color(0xFF62DFFF))
-private var Muted by mutableStateOf(Color(0xFF9BAABD))
+var Ink by mutableStateOf(Color(0xFF080F1D))
+var Panel by mutableStateOf(Color(0xB31A2B48))
+var PanelSoft by mutableStateOf(Color(0xCC263D60))
+var Lime by mutableStateOf(Color(0xFFC7F36B))
+var Mint by mutableStateOf(Color(0xFF62DFFF))
+var Muted by mutableStateOf(Color(0xFF9BAABD))
 private var ThemeCardRadius by mutableStateOf(22.dp)
 private var ThemeHeroColors by mutableStateOf(listOf(Color(0xFF31495E), Color(0xFF172B3E), Color(0xFF183D3C)))
 private var ThemeSurfaceBorder by mutableStateOf(Color(0x665CAEFF))
 private var ThemeIsLight by mutableStateOf(false)
-private var PrimaryText by mutableStateOf(Color(0xFFEAF0F8))
+private var ThemeIsTesla by mutableStateOf(false)
+var PrimaryText by mutableStateOf(Color(0xFFEAF0F8))
 private var ThemeOutline by mutableStateOf(Color.White)
 
 private fun applyParkMatePalette(name: String) {
@@ -131,36 +132,36 @@ private fun applyParkMatePalette(name: String) {
             Ink = Color(0xFF050505); Panel = Color(0xFF141414); PanelSoft = Color(0xFF202020)
             Lime = Color(0xFFE82127); Mint = Color(0xFFF2F2F2); Muted = Color(0xFF9A9A9A)
             ThemeCardRadius = 12.dp; ThemeHeroColors = listOf(Color(0xFF171717), Color(0xFF090909), Color(0xFF1C1C1C)); ThemeSurfaceBorder = Color(0x33FFFFFF)
-            ThemeIsLight = false; PrimaryText = Color(0xFFF5F5F5); ThemeOutline = Color.White
+            ThemeIsLight = false; ThemeIsTesla = true; PrimaryText = Color(0xFFF5F5F5); ThemeOutline = Color.White
         }
         "Tesla Day" -> {
             Ink = Color(0xFFF3F3F3); Panel = Color(0xFFFFFFFF); PanelSoft = Color(0xFFE9E9E9)
             Lime = Color(0xFFE82127); Mint = Color(0xFF202020); Muted = Color(0xFF666666)
             ThemeCardRadius = 12.dp; ThemeHeroColors = listOf(Color(0xFFFFFFFF), Color(0xFFF4F4F4), Color(0xFFECECEC)); ThemeSurfaceBorder = Color(0x22000000)
-            ThemeIsLight = true; PrimaryText = Color(0xFF111111); ThemeOutline = Color(0xFF111111)
+            ThemeIsLight = true; ThemeIsTesla = true; PrimaryText = Color(0xFF111111); ThemeOutline = Color(0xFF111111)
         }
         "Ocean" -> {
             Ink = Color(0xFF071B2B); Panel = Color(0xFF102D43); PanelSoft = Color(0xFF19415A)
             Lime = Color(0xFF59C7FF); Mint = Color(0xFF8CE5FF); Muted = Color(0xFFA7C4D6)
-            ThemeIsLight = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
+            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
             ThemeCardRadius = 28.dp; ThemeHeroColors = listOf(Color(0xFF164A68), Color(0xFF0D2E48), Color(0xFF1A5B70)); ThemeSurfaceBorder = Color(0x6659C7FF)
         }
         "Emerald" -> {
             Ink = Color(0xFF081D19); Panel = Color(0xFF12352B); PanelSoft = Color(0xFF1B493B)
             Lime = Color(0xFF7DE2A8); Mint = Color(0xFF9AF0C2); Muted = Color(0xFFA8C8B8)
-            ThemeIsLight = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
+            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
             ThemeCardRadius = 18.dp; ThemeHeroColors = listOf(Color(0xFF245B43), Color(0xFF12352B), Color(0xFF1B493B)); ThemeSurfaceBorder = Color(0x667DE2A8)
         }
         "Sunset" -> {
             Ink = Color(0xFF24131A); Panel = Color(0xFF3A2029); PanelSoft = Color(0xFF512D37)
             Lime = Color(0xFFFFB36B); Mint = Color(0xFFFFD0A3); Muted = Color(0xFFD5B5B4)
-            ThemeIsLight = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
+            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
             ThemeCardRadius = 14.dp; ThemeHeroColors = listOf(Color(0xFF6A3440), Color(0xFF3A2029), Color(0xFF5A352B)); ThemeSurfaceBorder = Color(0x66FFB36B)
         }
         else -> {
             Ink = Color(0xFF080F1D); Panel = Color(0xB31A2B48); PanelSoft = Color(0xCC263D60)
             Lime = Color(0xFFC7F36B); Mint = Color(0xFF62DFFF); Muted = Color(0xFF9BAABD)
-            ThemeIsLight = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
+            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
             ThemeCardRadius = 22.dp; ThemeHeroColors = listOf(Color(0xFF31495E), Color(0xFF172B3E), Color(0xFF183D3C)); ThemeSurfaceBorder = Color(0x665CAEFF)
         }
     }
@@ -579,10 +580,10 @@ class MainActivity : ComponentActivity() {
                             .fillMaxWidth()
                             .navigationBarsPadding()
                             .padding(horizontal = 12.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(30.dp),
-                        color = Color(0xB31A2B48),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665CAEFF)),
-                        shadowElevation = 22.dp
+                        shape = RoundedCornerShape(if (ThemeIsTesla) 14.dp else 30.dp),
+                        color = Panel,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ThemeSurfaceBorder),
+                        shadowElevation = if (ThemeIsTesla) 6.dp else 22.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -1169,13 +1170,13 @@ class MainActivity : ComponentActivity() {
             Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            SectionTitle("Appearance", "Choose a ParkMate look. Your selection stays saved on this device.")
+            SectionTitle("Appearance", "Choose Tesla-inspired Day or Night. Your selection stays saved on this device.")
             themes.forEach { (name, accent, subtitle) ->
                 val active = selectedTheme == name
                 Surface(
                     onClick = { onSelect(name) },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(if (ThemeIsTesla) 12.dp else 22.dp),
                     color = Panel,
                     border = androidx.compose.foundation.BorderStroke(
                         if (active) 2.dp else 1.dp,
@@ -3593,7 +3594,7 @@ class MainActivity : ComponentActivity() {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(ThemeCardRadius))
-                .background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.90f), Panel.copy(alpha = 0.58f), PanelSoft.copy(alpha = 0.82f))))
+                .background(if (ThemeIsTesla) Panel else Brush.linearGradient(listOf(Panel.copy(alpha = 0.90f), Panel.copy(alpha = 0.58f), PanelSoft.copy(alpha = 0.82f))))
                 .border(1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
                 .padding(18.dp)
                 .animateContentSize(),
