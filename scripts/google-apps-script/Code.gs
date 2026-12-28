@@ -83,13 +83,17 @@ function dispatchEvent_(input) {
   }
 
   if (!recipients.length) return { ok: true, sent: 0, noDevices: true };
-  const key = sha256_(input.kind + ':' + path);
-  if (!claimDispatch_(key, input.kind, path)) return { ok: true, duplicate: true };
+  const markerKind = input.kind === 'CHAT_MESSAGE' && string_(fields.senderRole) === 'owner' ? 'VISITOR_CHAT_REPLY' : input.kind;
+  const key = sha256_(markerKind + ':' + path);
+  const claim = claimDispatch_(key, markerKind, path);
+  if (!claim.claimed) return { ok: true, duplicate: true };
+  const alreadySent = claim.sentTokens;
   let sent = 0, failed = 0;
-  recipients.forEach(token => {
-    try { sendFcm_(token, payload); sent++; } catch (err) { failed++; console.warn('FCM send failed: ' + err); }
+  const newlySent = [];
+  recipients.filter(token => alreadySent.indexOf(token) < 0).forEach(token => {
+    try { sendFcm_(token, payload); sent++; newlySent.push(token); } catch (err) { failed++; console.warn('FCM send failed: ' + err); }
   });
-  finishDispatch_(key, sent, failed);
+  finishDispatch_(key, alreadySent.concat(newlySent), failed);
   return { ok: true, sent: sent, failed: failed };
 }
 
@@ -188,33 +192,37 @@ function sendFcm_(token, data) {
 }
 
 function claimDispatch_(key, kind, eventId) {
+  const existing = getDocument_('_parkmatePushDispatch/' + key);
+  const now = Date.now();
+  if (existing) {
+    const f = existing.fields || {};
+    const status = string_(f.status);
+    const claimedAt = Number(f.claimedAt && f.claimedAt.integerValue || 0);
+    if (status === 'sent' || (status === 'processing' && now - claimedAt < 10 * 60 * 1000)) {
+      return { claimed: false, sentTokens: [] };
+    }
+    const sentTokens = (f.sentTokens && f.sentTokens.arrayValue && f.sentTokens.arrayValue.values || [])
+      .map(item => item.stringValue).filter(Boolean);
+    firestoreRequest_('/_parkmatePushDispatch/' + key, 'patch', { fields: {
+      kind: { stringValue: kind }, eventId: { stringValue: eventId },
+      status: { stringValue: 'processing' }, claimedAt: { integerValue: String(now) },
+      sentTokens: { arrayValue: { values: sentTokens.map(value => ({ stringValue: value })) } }
+    }});
+    return { claimed: true, sentTokens: sentTokens };
+  }
   const url = FIRESTORE_ROOT + '/_parkmatePushDispatch?documentId=' + encodeURIComponent(key);
-  const body = { fields: { kind: { stringValue: kind }, eventId: { stringValue: eventId }, status: { stringValue: 'processing' }, claimedAt: { integerValue: String(Date.now()) } } };
+  const body = { fields: { kind: { stringValue: kind }, eventId: { stringValue: eventId }, status: { stringValue: 'processing' }, claimedAt: { integerValue: String(now) }, sentTokens: { arrayValue: { values: [] } } } };
   const response = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + accessToken_() }, payload: JSON.stringify(body), muteHttpExceptions: true });
-  if (response.getResponseCode() === 409) return false;
+  if (response.getResponseCode() === 409) return { claimed: false, sentTokens: [] };
   if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) throw new Error('Dispatch claim failed: HTTP ' + response.getResponseCode());
-  return true;
+  return { claimed: true, sentTokens: [] };
 }
-function finishDispatch_(key, sent, failed) {
+function finishDispatch_(key, sentTokens, failed) {
   firestoreRequest_('/_parkmatePushDispatch/' + key, 'patch', { fields: {
     status: { stringValue: failed ? 'partial_failed' : 'sent' },
     sentAt: { integerValue: String(Date.now()) },
-    sentCount: { integerValue: String(sent) }, failedCount: { integerValue: String(failed) }
+    sentTokens: { arrayValue: { values: sentTokens.map(value => ({ stringValue: value })) } },
+    sentCount: { integerValue: String(sentTokens.length) }, failedCount: { integerValue: String(failed) }
   }});
 }
 
-function string_(value) { return value && value.stringValue != null ? value.stringValue : ''; }
-function bool_(value) { return !!(value && value.booleanValue); }
-function sha256_(value) {
-  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8)
-    .map(byte => ('0' + ((byte + 256) % 256).toString(16)).slice(-2)).join('');
-}
-function base64Url_(value) { return Utilities.base64EncodeWebSafe(value).replace(/=+$/, ''); }
-function json_(value) { return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON); }
-
-/** Run once from the Apps Script editor to confirm configuration and OAuth. */
-function testParkMateRelaySetup() {
-  const token = accessToken_();
-  if (!token) throw new Error('Could not obtain Google access token');
-  console.log('ParkMate relay credentials validated for project ' + PROJECT_ID);
-}
