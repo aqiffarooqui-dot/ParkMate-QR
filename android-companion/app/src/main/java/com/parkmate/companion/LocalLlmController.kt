@@ -167,10 +167,9 @@ class LocalLlmController(context: Context) {
                 }
                 _state.value = _state.value.copy(loading = true, ready = false, error = null, status = "Loading on-device model…")
                 val systemPrompt = "You are ParkMate's private on-device vehicle assistant. Answer in the user's language, including Hindi or English. Use only the vehicle records explicitly supplied in each prompt. Never claim access to live vehicle sensors, GPS history, OEM systems, or the internet. Do not invent service intervals, legal requirements, or document dates. For safety-critical issues, recommend a qualified mechanic or relevant authority. Clearly state when records are missing."
+                var loadedEngine: Engine? = null
+                var loadedConversation: Conversation? = null
                 try {
-                    var loadedEngine: Engine? = null
-                    var loadedConversation: Conversation? = null
-                    try {
                         val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.GPU(), cacheDir = appContext.cacheDir.absolutePath))
                         candidate.initialize()
                         loadedEngine = candidate
