@@ -862,7 +862,7 @@ class MainActivity : ComponentActivity() {
                         devices.forEach { device ->
                             TextButton(onClick = { selectedDevice = device; showDevices = false }, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Default.Bluetooth, null, tint = Mint); Spacer(Modifier.width(8.dp))
-                                Text(device.name ?: "Bluetooth device", color = Color.White)
+                                Text(device.name ?: "Bluetooth device", color = PrimaryText)
                             }
                         }
                     }
@@ -1763,7 +1763,7 @@ class MainActivity : ComponentActivity() {
                                     Icon(Icons.Default.Notifications, contentDescription = null, tint = if (urgent) Color(0xFFFF7777) else Mint)
                                     Spacer(Modifier.width(8.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(if (urgent) "URGENT: Immediate attention" else report.getString("category") ?: "Parking alert", color = if (urgent) Color(0xFFFF9999) else Color.White, fontWeight = FontWeight.Bold)
+                                        Text(if (urgent) "URGENT: Immediate attention" else report.getString("category") ?: "Parking alert", color = if (urgent) Color(0xFFFF9999) else PrimaryText, fontWeight = FontWeight.Bold)
                                         Text(if (createdAt > 0) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(createdAt)) else "Time unavailable", color = Muted, fontSize = 11.sp)
                                     }
                                     IconButton(onClick = { pendingDelete = report }, enabled = !busy) { Icon(Icons.Default.Delete, contentDescription = "Delete alert", tint = Color(0xFFFF9999)) }
@@ -2879,7 +2879,7 @@ class MainActivity : ComponentActivity() {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("ParkMate", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Text("ParkMate", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryText)
                         Surface(onClick = { onNavigate(8) }, shape = CircleShape, color = Lime.copy(alpha = 0.14f), border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.35f))) {
                             Text(homePlan, color = Lime, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
                         }
@@ -2895,7 +2895,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Box(Modifier.size(42.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
                             if (profileBitmap != null) Image(profileBitmap.asImageBitmap(), contentDescription = "Account profile photo", modifier = Modifier.fillMaxSize().clip(CircleShape))
-                            else Icon(Icons.Default.AccountCircle, contentDescription = "Account profile", tint = Color.White)
+                            else Icon(Icons.Default.AccountCircle, contentDescription = "Account profile", tint = PrimaryText)
                         }
                     }
                     Box(Modifier.clip(CircleShape).background(if (monitoring) Color(0xFF234B3C) else PanelSoft).padding(horizontal = 10.dp, vertical = 5.dp)) {
@@ -3539,7 +3539,7 @@ class MainActivity : ComponentActivity() {
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(15.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryText)
                 ) {
                     Text(if (busy) "Connecting to Google…" else "G  Sign in with Google", fontWeight = FontWeight.SemiBold)
                 }
