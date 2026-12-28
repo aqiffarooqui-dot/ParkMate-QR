@@ -277,7 +277,9 @@ service cloud.firestore {
 
       match /reports/{reportId} {
         allow create: if exists(/databases/$(database)/documents/publicVehicles/$(token))
-          && request.resource.data.keys().hasOnly(['category', 'message', 'createdAt'])
+          && request.auth != null
+          && request.resource.data.keys().hasOnly(['category', 'message', 'reporterUid', 'createdAt'])
+          && request.resource.data.reporterUid == request.auth.uid
           && request.resource.data.category in [
             'Please move your vehicle',
             'Vehicle lights are on',
