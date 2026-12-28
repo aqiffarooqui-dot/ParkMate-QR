@@ -82,7 +82,7 @@ internal fun NativeAppIconScreen(db: FirebaseFirestore, uid: String, ink: Color,
     }
     Column(Modifier.fillMaxSize().background(ink).verticalScroll(rememberScrollState()).imePadding().padding(18.dp).padding(bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("APP ICON STUDIO", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-        Text("Make ParkMate yours", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Make ParkMate yours", color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         Text("Choose a launcher icon. Android may take a few seconds to refresh the home-screen icon.", color = muted, fontSize = 12.sp)
         if (!loaded) LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent)
         options.forEach { option ->
@@ -113,7 +113,7 @@ internal fun NativeAppIconScreen(db: FirebaseFirestore, uid: String, ink: Color,
                         Box(contentAlignment = Alignment.Center) { Text("P", color = Color(0xFF101722), fontSize = 22.sp, fontWeight = FontWeight.Black) }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(option.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(option.title, color = PrimaryText, fontWeight = FontWeight.SemiBold)
                         Text(if (option.premium) "PRO • PREMIUM ICON" else "Included", color = muted, fontSize = 10.sp)
                     }
                     when {
