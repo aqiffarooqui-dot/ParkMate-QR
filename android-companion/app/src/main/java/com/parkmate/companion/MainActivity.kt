@@ -85,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -112,36 +113,56 @@ import android.graphics.pdf.PdfDocument
 import android.graphics.RectF
 import java.io.FileOutputStream
 
-private var Ink by mutableStateOf(Color(0xFF080F1D))
-private var Panel by mutableStateOf(Color(0xB31A2B48))
-private var PanelSoft by mutableStateOf(Color(0xCC263D60))
-private var Lime by mutableStateOf(Color(0xFFC7F36B))
-private var Mint by mutableStateOf(Color(0xFF62DFFF))
-private var Muted by mutableStateOf(Color(0xFF9BAABD))
+var Ink by mutableStateOf(Color(0xFF080F1D))
+var Panel by mutableStateOf(Color(0xB31A2B48))
+var PanelSoft by mutableStateOf(Color(0xCC263D60))
+var Lime by mutableStateOf(Color(0xFFC7F36B))
+var Mint by mutableStateOf(Color(0xFF62DFFF))
+var Muted by mutableStateOf(Color(0xFF9BAABD))
 private var ThemeCardRadius by mutableStateOf(22.dp)
 private var ThemeHeroColors by mutableStateOf(listOf(Color(0xFF31495E), Color(0xFF172B3E), Color(0xFF183D3C)))
 private var ThemeSurfaceBorder by mutableStateOf(Color(0x665CAEFF))
+private var ThemeIsLight by mutableStateOf(false)
+private var ThemeIsTesla by mutableStateOf(false)
+var PrimaryText by mutableStateOf(Color(0xFFEAF0F8))
+private var ThemeOutline by mutableStateOf(Color.White)
 
 private fun applyParkMatePalette(name: String) {
     when (name) {
+        "Tesla Night" -> {
+            Ink = Color(0xFF050505); Panel = Color(0xFF141414); PanelSoft = Color(0xFF202020)
+            Lime = Color(0xFFE82127); Mint = Color(0xFFF2F2F2); Muted = Color(0xFF9A9A9A)
+            ThemeCardRadius = 12.dp; ThemeHeroColors = listOf(Color(0xFF171717), Color(0xFF090909), Color(0xFF1C1C1C)); ThemeSurfaceBorder = Color(0x33FFFFFF)
+            ThemeIsLight = false; ThemeIsTesla = true; PrimaryText = Color(0xFFF5F5F5); ThemeOutline = Color.White
+        }
+        "Tesla Day" -> {
+            Ink = Color(0xFFF3F3F3); Panel = Color(0xFFFFFFFF); PanelSoft = Color(0xFFE9E9E9)
+            Lime = Color(0xFFE82127); Mint = Color(0xFF202020); Muted = Color(0xFF666666)
+            ThemeCardRadius = 12.dp; ThemeHeroColors = listOf(Color(0xFFFFFFFF), Color(0xFFF4F4F4), Color(0xFFECECEC)); ThemeSurfaceBorder = Color(0x22000000)
+            ThemeIsLight = true; ThemeIsTesla = true; PrimaryText = Color(0xFF111111); ThemeOutline = Color(0xFF111111)
+        }
         "Ocean" -> {
             Ink = Color(0xFF071B2B); Panel = Color(0xFF102D43); PanelSoft = Color(0xFF19415A)
             Lime = Color(0xFF59C7FF); Mint = Color(0xFF8CE5FF); Muted = Color(0xFFA7C4D6)
+            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
             ThemeCardRadius = 28.dp; ThemeHeroColors = listOf(Color(0xFF164A68), Color(0xFF0D2E48), Color(0xFF1A5B70)); ThemeSurfaceBorder = Color(0x6659C7FF)
         }
         "Emerald" -> {
             Ink = Color(0xFF081D19); Panel = Color(0xFF12352B); PanelSoft = Color(0xFF1B493B)
             Lime = Color(0xFF7DE2A8); Mint = Color(0xFF9AF0C2); Muted = Color(0xFFA8C8B8)
+            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
             ThemeCardRadius = 18.dp; ThemeHeroColors = listOf(Color(0xFF245B43), Color(0xFF12352B), Color(0xFF1B493B)); ThemeSurfaceBorder = Color(0x667DE2A8)
         }
         "Sunset" -> {
             Ink = Color(0xFF24131A); Panel = Color(0xFF3A2029); PanelSoft = Color(0xFF512D37)
             Lime = Color(0xFFFFB36B); Mint = Color(0xFFFFD0A3); Muted = Color(0xFFD5B5B4)
+            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
             ThemeCardRadius = 14.dp; ThemeHeroColors = listOf(Color(0xFF6A3440), Color(0xFF3A2029), Color(0xFF5A352B)); ThemeSurfaceBorder = Color(0x66FFB36B)
         }
         else -> {
             Ink = Color(0xFF080F1D); Panel = Color(0xB31A2B48); PanelSoft = Color(0xCC263D60)
             Lime = Color(0xFFC7F36B); Mint = Color(0xFF62DFFF); Muted = Color(0xFF9BAABD)
+            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
             ThemeCardRadius = 22.dp; ThemeHeroColors = listOf(Color(0xFF31495E), Color(0xFF172B3E), Color(0xFF183D3C)); ThemeSurfaceBorder = Color(0x665CAEFF)
         }
     }
@@ -161,7 +182,7 @@ private fun NativeSettingsAction(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(title, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text(description, color = Muted, fontSize = 11.sp)
         }
         TextButton(onClick = onClick) {
@@ -391,8 +412,17 @@ class MainActivity : ComponentActivity() {
     private fun ParkMateApp() {
         val context = LocalContext.current
         val launchActivity = context as? MainActivity
-        var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).getString("theme", "Midnight") ?: "Midnight") }
-        LaunchedEffect(selectedTheme) { applyParkMatePalette(selectedTheme) }
+        var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).getString("theme", "Tesla Night") ?: "Tesla Night") }
+        LaunchedEffect(selectedTheme) {
+            applyParkMatePalette(selectedTheme)
+            launchActivity?.window?.let { window ->
+                window.statusBarColor = Ink.toArgb()
+                window.navigationBarColor = Ink.toArgb()
+                window.decorView.systemUiVisibility = if (ThemeIsLight) {
+                    android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                } else 0
+            }
+        }
         var tab by remember { mutableStateOf(if (launchActivity?.intent?.getBooleanExtra("openChat", false) == true) 16 else 0) }
         var requestedChatConversationId by remember { mutableStateOf<String?>(null) }
         var tabHistory by remember { mutableStateOf(listOf(tab)) }
@@ -543,10 +573,13 @@ class MainActivity : ComponentActivity() {
             dismissButton = { TextButton(onClick = { showExitDialog = false }) { Text("Stay") } }
         )
         MaterialTheme(
-            colorScheme = darkColorScheme(
+            colorScheme = if (ThemeIsLight) lightColorScheme(
+                primary = Lime, onPrimary = Color.White, secondary = Mint,
+                background = Ink, surface = Panel, onSurface = PrimaryText, onBackground = PrimaryText
+            ) else darkColorScheme(
                 primary = Lime, onPrimary = Ink, secondary = Mint,
                 background = Ink, surface = Panel,
-                onSurface = Color(0xFFEAF0F8), onBackground = Color(0xFFEAF0F8)
+                onSurface = PrimaryText, onBackground = PrimaryText
             )
         ) {
             Scaffold(
@@ -557,10 +590,10 @@ class MainActivity : ComponentActivity() {
                             .fillMaxWidth()
                             .navigationBarsPadding()
                             .padding(horizontal = 12.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(30.dp),
-                        color = Color(0xB31A2B48),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665CAEFF)),
-                        shadowElevation = 22.dp
+                        shape = RoundedCornerShape(if (ThemeIsTesla) 14.dp else 30.dp),
+                        color = Panel,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ThemeSurfaceBorder),
+                        shadowElevation = if (ThemeIsTesla) 6.dp else 22.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -793,12 +826,12 @@ class MainActivity : ComponentActivity() {
             SectionTitle("Automated parking setup", "Configure Bluetooth-based parking detection. When your car disconnects, ParkMate saves its parking location.")
             if (!smartParkingEnabled) {
                 CardBlock {
-                    Text("Smart Parking · Basic / Plus / Pro", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Smart Parking · Basic / Plus / Pro", color = PrimaryText, fontWeight = FontWeight.Bold)
                     Text("Bluetooth auto-parking is a premium feature. Activate an eligible plan or ask the administrator to enable smartParking for your account.", color = Muted, fontSize = 12.sp)
                 }
             }
             CardBlock {
-                Text("1 · Select your vehicle", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("1 · Select your vehicle", color = PrimaryText, fontWeight = FontWeight.Bold)
                 ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { if (!monitoring) expanded = !expanded }) {
                     OutlinedTextField(
                         value = selectedVehicle?.second ?: "Select a vehicle",
@@ -816,7 +849,7 @@ class MainActivity : ComponentActivity() {
                 if (vehicles.isEmpty()) Text("Add a vehicle in My Garage before setting up automatic parking.", color = Muted, fontSize = 12.sp)
             }
             CardBlock {
-                Text("2 · Pair your car Bluetooth", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("2 · Pair your car Bluetooth", color = PrimaryText, fontWeight = FontWeight.Bold)
                 OutlinedButton(
                     enabled = !monitoring,
                     onClick = {
@@ -839,7 +872,7 @@ class MainActivity : ComponentActivity() {
                         devices.forEach { device ->
                             TextButton(onClick = { selectedDevice = device; showDevices = false }, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Default.Bluetooth, null, tint = Mint); Spacer(Modifier.width(8.dp))
-                                Text(device.name ?: "Bluetooth device", color = Color.White)
+                                Text(device.name ?: "Bluetooth device", color = PrimaryText)
                             }
                         }
                     }
@@ -848,7 +881,7 @@ class MainActivity : ComponentActivity() {
             CardBlock {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("3 · Automatic monitoring", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("3 · Automatic monitoring", color = PrimaryText, fontWeight = FontWeight.Bold)
                         Text(if (monitoring) "Monitoring is armed on this device." else "Monitoring starts when you enable it.", color = Muted, fontSize = 12.sp)
                     }
                     Text(if (monitoring) "ACTIVE" else "READY", color = if (monitoring) Lime else Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -972,13 +1005,13 @@ class MainActivity : ComponentActivity() {
         }
         Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
             Text("QR PERFORMANCE · LAST 30 DAYS", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
-            Text("QR Analytics", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+            Text("QR Analytics", color = PrimaryText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
             Text("Only page visits and contact-button clicks are counted. Visitor identity, phone numbers and location are not collected.", color = Muted, fontSize = 12.sp)
             if (!entitlementLoaded) {
                 CardBlock { Text("Checking QR Analytics access…", color = Muted) }
             } else if (!allowed) {
                 CardBlock {
-                    Text("QR Analytics · Pro", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("QR Analytics · Pro", color = PrimaryText, fontWeight = FontWeight.Bold)
                     Text("Activate Pro or ask the administrator for an individual QR Analytics grant. Global feature controls still apply.", color = Muted, fontSize = 12.sp)
                 }
             } else if (vehicles.isEmpty()) {
@@ -987,13 +1020,13 @@ class MainActivity : ComponentActivity() {
                 vehicles.forEach { vehicle ->
                     val counts = eventCounts[vehicle.first].orEmpty()
                     CardBlock {
-                        Text(vehicle.second, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(vehicle.second, color = PrimaryText, fontWeight = FontWeight.Bold)
                         Text("QR page visits", color = Muted, fontSize = 11.sp)
                         Text((counts["page_view"] ?: 0).toString(), color = Lime, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Call  ${counts["call_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
-                            Text("SMS  ${counts["sms_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
-                            Text("WhatsApp  ${counts["whatsapp_click"] ?: 0}", color = Color.White, fontSize = 12.sp)
+                            Text("Call  ${counts["call_click"] ?: 0}", color = PrimaryText, fontSize = 12.sp)
+                            Text("SMS  ${counts["sms_click"] ?: 0}", color = PrimaryText, fontSize = 12.sp)
+                            Text("WhatsApp  ${counts["whatsapp_click"] ?: 0}", color = PrimaryText, fontSize = 12.sp)
                         }
                     }
                 }
@@ -1044,7 +1077,7 @@ class MainActivity : ComponentActivity() {
         ) {
             Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
                 Text("ACCOUNT & PREFERENCES", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
-                Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Settings", color = PrimaryText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Manage your ParkMate account, appearance and membership.", color = Muted, fontSize = 12.sp)
             }
             CardBlock {
@@ -1057,12 +1090,12 @@ class MainActivity : ComponentActivity() {
                         Box(contentAlignment = Alignment.Center) {
                             if (profileBitmap != null) Image(profileBitmap.asImageBitmap(), contentDescription = "Profile photo", modifier = Modifier.fillMaxSize().clip(CircleShape))
                             else Icon(Icons.Default.AccountCircle, contentDescription = "Add profile photo", tint = Lime, modifier = Modifier.size(48.dp))
-                            Icon(Icons.Default.PhotoCamera, contentDescription = "Change photo", tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).size(17.dp))
+                            Icon(Icons.Default.PhotoCamera, contentDescription = "Change photo", tint = PrimaryText, modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).size(17.dp))
                         }
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Your account", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Your account", color = PrimaryText, fontWeight = FontWeight.Bold)
                         Text(email.ifBlank { "Signed-in ParkMate account" }, color = Muted, fontSize = 11.sp)
                         Text("Tap photo to update", color = Mint, fontSize = 10.sp)
                     }
@@ -1081,7 +1114,7 @@ class MainActivity : ComponentActivity() {
                 Text("PERSONALIZE", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 CardBlock {
                     NativeSettingsAction("Appearance & themes", "Midnight, Ocean, Emerald and Sunset styles", "Change theme", onAppearance)
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     NativeSettingsAction("Premium app icons", "Five exclusive launcher styles for Pro members", "Customize icon", onAppIcons, highlight = true)
                 }
             }
@@ -1089,15 +1122,15 @@ class MainActivity : ComponentActivity() {
                 Text("VEHICLE & SAFETY", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 CardBlock {
                     NativeSettingsAction("Automated parking", "Bluetooth pairing and automatic parking detection", "Configure automation", onAutomation)
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     NativeSettingsAction("Trusted contacts & SOS", "Private emergency contacts and location-ready SOS", "Manage trusted contacts", onTrustedContacts)
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     NativeSettingsAction("Vehicle care & reminders", "RC, insurance, PUC and service records", "Open vehicle care", onVehicleCare)
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     NativeSettingsAction("AI Vehicle Guardian", "Private local copilot, maintenance insights and vehicle timeline", "Open local AI", onAIGuardian, highlight = true)
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     NativeSettingsAction("Vehicle expense tracker", "Fuel, repairs, insurance and monthly running costs", "Track expenses", onExpenseTracker, highlight = true)
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     NativeSettingsAction("QR analytics", "Review scans and engagement for your vehicle QR", "View analytics", onAnalytics)
                 }
             }
@@ -1111,14 +1144,14 @@ class MainActivity : ComponentActivity() {
                 Text("APP & ACCOUNT", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 CardBlock {
                     NativeSettingsAction("App updates", "Manually check for updates; download only when you choose", "Check for updates", onCheckUpdates)
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     NativeSettingsAction("Feedback & Bug Reports", "Report beta bugs, crashes, login issues or suggestions", "Send feedback", onBetaFeedback, highlight = true)
                 }
                 CardBlock {
-                    Text("ParkMate Companion", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("ParkMate Companion", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text("Developer: ParkMate Team", color = Muted, fontSize = 11.sp)
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     Text("APP FEATURES", color = Mint, fontSize = 10.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Bold)
                     Text("Permanent vehicle QR • Visitor chat & parking alerts • Admin support inbox • Membership & themes • QR analytics • Automated parking • Vehicle care & reminders • Road safety guidance • Secure account and profile photo", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
                     Text("Built for safer, simpler parking.", color = Muted, fontSize = 10.sp)
@@ -1136,6 +1169,8 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun NativeThemeScreen(selectedTheme: String, onSelect: (String) -> Unit) {
         val themes = listOf(
+            Triple("Tesla Night", Color(0xFFE82127), "Minimal black surfaces · Tesla-inspired cockpit"),
+            Triple("Tesla Day", Color(0xFFE82127), "Clean daylight · high-contrast white surfaces"),
             Triple("Midnight", Color(0xFFC7F36B), "Original dark premium"),
             Triple("Ocean", Color(0xFF59C7FF), "Cool blue and deep navy"),
             Triple("Emerald", Color(0xFF7DE2A8), "Fresh green and forest"),
@@ -1145,17 +1180,17 @@ class MainActivity : ComponentActivity() {
             Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            SectionTitle("Appearance", "Choose a ParkMate look. Your selection stays saved on this device.")
+            SectionTitle("Appearance", "Choose Tesla-inspired Day or Night. Your selection stays saved on this device.")
             themes.forEach { (name, accent, subtitle) ->
                 val active = selectedTheme == name
                 Surface(
                     onClick = { onSelect(name) },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(if (ThemeIsTesla) 12.dp else 22.dp),
                     color = Panel,
                     border = androidx.compose.foundation.BorderStroke(
                         if (active) 2.dp else 1.dp,
-                        if (active) accent else Color.White.copy(alpha = 0.10f)
+                        if (active) accent else ThemeOutline.copy(alpha = 0.10f)
                     )
                 ) {
                     Row(
@@ -1167,7 +1202,7 @@ class MainActivity : ComponentActivity() {
                             Box(Modifier.size(25.dp).clip(CircleShape).background(accent))
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(name, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(name, color = PrimaryText, fontWeight = FontWeight.Bold)
                             Text(subtitle, color = Muted, fontSize = 12.sp)
                         }
                         if (active) Text("SELECTED", color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
@@ -1175,7 +1210,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             CardBlock {
-                Text("Navigation style", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Navigation style", color = PrimaryText, fontWeight = FontWeight.Bold)
                 Text("Rounded pill navigation with a clear active-tab highlight is enabled.", color = Muted, fontSize = 12.sp)
             }
         }
@@ -1387,7 +1422,7 @@ class MainActivity : ComponentActivity() {
         ) {
             Column(Modifier.padding(top = 20.dp)) {
                 Text("PRIVATE ADMIN", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
-                Text("Trust & safety", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Trust & safety", color = PrimaryText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                 Text(user?.email ?: "Authorised ParkMate administrator", color = Muted, fontSize = 12.sp)
             }
             if (!accessGranted) {
@@ -1445,9 +1480,9 @@ class MainActivity : ComponentActivity() {
                                 Text(statusLabel, color = if (statusLabel == "ACTIVE") Lime else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                 Text("Created: ${vehicle.getLong("createdAt")?.let { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(it)) } ?: "Date unavailable"}", color = Muted, fontSize = 10.sp)
                             }
-                            Text(owner?.first ?: "Loading owner name…", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(owner?.first ?: "Loading owner name…", color = PrimaryText, fontWeight = FontWeight.Bold)
                             Text(owner?.second ?: "Loading owner email…", color = Mint, fontSize = 11.sp)
-                            Text("Vehicle: $registration · ${vehicle.getString("makeModel") ?: "Model unavailable"}", color = Color.White, fontSize = 12.sp)
+                            Text("Vehicle: $registration · ${vehicle.getString("makeModel") ?: "Model unavailable"}", color = PrimaryText, fontSize = 12.sp)
                             Text("Type: ${vehicle.getString("type") ?: "—"} · Colour: ${vehicle.getString("color") ?: "—"}", color = Muted, fontSize = 11.sp)
                             Text("Contact: ${vehicle.getString("contactPhone")?.takeIf { it.isNotBlank() } ?: "Not provided"}", color = Muted, fontSize = 11.sp)
                             Text("Owner UID: $ownerUid", color = Muted, fontSize = 10.sp)
@@ -1483,12 +1518,12 @@ class MainActivity : ComponentActivity() {
                                 Text(status.uppercase(), color = if (status == "pending") Lime else Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                 Text(if (createdAt > 0) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(createdAt)) else "Time unavailable", color = Muted, fontSize = 10.sp)
                             }
-                            Text(report.getString("reason") ?: "Abuse report", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(report.getString("reason") ?: "Abuse report", color = PrimaryText, fontWeight = FontWeight.Bold)
                             Text(report.getString("details")?.ifBlank { "No additional details provided." } ?: "No additional details provided.", color = Muted, fontSize = 12.sp)
                             val reporterUid = report.getString("reporterUid")
                             val reporterName = report.getString("reporterName")?.takeIf { it.isNotBlank() }
                                 ?: if (reporterUid.isNullOrBlank()) "Anonymous visitor" else "Name not provided"
-                            Text("Reported by: $reporterName", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Reported by: $reporterName", color = PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             report.getString("reporterEmail")?.takeIf { it.isNotBlank() }?.let {
                                 Text("Reporter email: $it", color = Muted, fontSize = 11.sp)
                             }
@@ -1497,7 +1532,7 @@ class MainActivity : ComponentActivity() {
                             }
                             val token = report.getString("token") ?: ""
                             val owner = ownerInfo[report.id]
-                            Text("QR owner: ${owner?.first ?: "Loading owner details…"}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("QR owner: ${owner?.first ?: "Loading owner details…"}", color = PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text("Vehicle / QR name: ${owner?.second ?: "Resolving vehicle…"}", color = Mint, fontSize = 11.sp)
                             Text("QR ID: ${token.ifBlank { "Unknown" }}", color = Muted, fontSize = 10.sp)
                             var alertText by remember(report.id) { mutableStateOf("A complaint has been received for your vehicle QR. Please review it in ParkMate.") }
@@ -1716,7 +1751,7 @@ class MainActivity : ComponentActivity() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("PARKING ALERTS", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
-                        Text("Messages from visitors", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Messages from visitors", color = PrimaryText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Alerts sent by people scanning your active vehicle QR stickers.", color = Muted, fontSize = 12.sp)
                     }
                     Column(horizontalAlignment = Alignment.End) { TextButton(onClick = { confirmClearAll = true }, enabled = !busy && reportsByVehicle.values.any { it.isNotEmpty() }) { Text("Clear all", color = Color(0xFFFF9999)) }; if (Build.VERSION.SDK_INT >= 34) TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))) }) { Text("Full-screen access", color = Mint) } }
@@ -1738,7 +1773,7 @@ class MainActivity : ComponentActivity() {
                                     Icon(Icons.Default.Notifications, contentDescription = null, tint = if (urgent) Color(0xFFFF7777) else Mint)
                                     Spacer(Modifier.width(8.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(if (urgent) "URGENT: Immediate attention" else report.getString("category") ?: "Parking alert", color = if (urgent) Color(0xFFFF9999) else Color.White, fontWeight = FontWeight.Bold)
+                                        Text(if (urgent) "URGENT: Immediate attention" else report.getString("category") ?: "Parking alert", color = if (urgent) Color(0xFFFF9999) else PrimaryText, fontWeight = FontWeight.Bold)
                                         Text(if (createdAt > 0) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(createdAt)) else "Time unavailable", color = Muted, fontSize = 11.sp)
                                     }
                                     IconButton(onClick = { pendingDelete = report }, enabled = !busy) { Icon(Icons.Default.Delete, contentDescription = "Delete alert", tint = Color(0xFFFF9999)) }
@@ -1832,7 +1867,7 @@ class MainActivity : ComponentActivity() {
         ) {
             Column(Modifier.padding(top = 20.dp)) {
                 Text("PARKING HISTORY", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
-                Text("Where you parked", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Where you parked", color = PrimaryText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Your latest Bluetooth disconnect locations, synced from your account.", color = Muted, fontSize = 12.sp)
             }
             if (user == null) {
@@ -1850,7 +1885,7 @@ class MainActivity : ComponentActivity() {
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = Lime,
                                 selectedLabelColor = Ink,
-                                labelColor = Color.White
+                                labelColor = PrimaryText
                             )
                         )
                     }
@@ -1869,12 +1904,12 @@ class MainActivity : ComponentActivity() {
                                 Icon(Icons.Default.LocationOn, contentDescription = null, tint = Mint)
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("Parking location", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("Parking location", color = PrimaryText, fontWeight = FontWeight.Bold)
                                     Text(if (createdAt > 0) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(createdAt)) else "Time unavailable", color = Muted, fontSize = 12.sp)
                                 }
                             }
                             if (latitude != null && longitude != null) {
-                                Text(String.format(Locale.getDefault(), "%.6f, %.6f", latitude, longitude), color = Color.White, fontSize = 13.sp)
+                                Text(String.format(Locale.getDefault(), "%.6f, %.6f", latitude, longitude), color = PrimaryText, fontSize = 13.sp)
                                 Text("GPS accuracy: ${accuracy?.let { "${it.toInt()} m" } ?: "Not recorded"}", color = Muted, fontSize = 11.sp)
                                 OutlinedButton(onClick = {
                                     val label = vehicles.firstOrNull { it.id == selectedVehicleId }?.getString("registration") ?: "Parked vehicle"
@@ -2233,7 +2268,7 @@ class MainActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().background(Brush.verticalGradient(listOf(PanelSoft.copy(alpha = 0.42f), Ink, Ink))).padding(horizontal = 20.dp).padding(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(top = 20.dp)) {
                 Text("PARKMATE QR STUDIO", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
-                Text("Your parking QR", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Your parking QR", color = PrimaryText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Generate a native QR sticker for visitors. The public scan page opens in their phone browser.", color = Muted, fontSize = 12.sp)
             }
             if (user == null) {
@@ -2244,7 +2279,7 @@ class MainActivity : ComponentActivity() {
                     vehicles.forEach { vehicle ->
                         val active = !vehicle.getString("qrToken").isNullOrBlank() && vehicle.getBoolean("qrDisabled") != true
                         CardBlock {
-                            Text(vehicle.getString("registration") ?: "Vehicle", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(vehicle.getString("registration") ?: "Vehicle", color = PrimaryText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Text(vehicle.getString("makeModel") ?: vehicle.getString("type") ?: "Vehicle", color = Muted, fontSize = 12.sp)
                             Button(onClick = { prepareQr(vehicle) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) {
                                 Text(if (active) "View QR" else if (!vehicle.getString("qrToken").isNullOrBlank()) "Enable QR" else "Generate QR")
@@ -2446,7 +2481,7 @@ class MainActivity : ComponentActivity() {
             Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("MY GARAGE", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
-                    Text("Your vehicles", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Your vehicles", color = PrimaryText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Manage the vehicles linked to your ParkMate account.", color = Muted, fontSize = 12.sp)
                 }
                 Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Lime), contentAlignment = Alignment.Center) {
@@ -2498,19 +2533,19 @@ class MainActivity : ComponentActivity() {
                         OutlinedTextField(contactPhone, { contactPhone = it }, label = { Text("Contact / WhatsApp number (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
                         Text("Public QR contact permissions", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Show contact number", color = Color.White, modifier = Modifier.weight(1f))
+                            Text("Show contact number", color = PrimaryText, modifier = Modifier.weight(1f))
                             Switch(checked = showPhone, onCheckedChange = { showPhone = it })
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Allow direct calls", color = Color.White, modifier = Modifier.weight(1f))
+                            Text("Allow direct calls", color = PrimaryText, modifier = Modifier.weight(1f))
                             Switch(checked = showCall, onCheckedChange = { showCall = it })
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Allow SMS", color = Color.White, modifier = Modifier.weight(1f))
+                            Text("Allow SMS", color = PrimaryText, modifier = Modifier.weight(1f))
                             Switch(checked = showSms, onCheckedChange = { showSms = it })
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Allow WhatsApp", color = Color.White, modifier = Modifier.weight(1f))
+                            Text("Allow WhatsApp", color = PrimaryText, modifier = Modifier.weight(1f))
                             Switch(checked = showWhatsApp, onCheckedChange = { showWhatsApp = it })
                         }
                         Button(onClick = {
@@ -2573,7 +2608,7 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (vehicles.isEmpty()) {
                         CardBlock {
-                            Text("Your garage is empty", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Your garage is empty", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("Add your first car, bike or scooter to get started.", color = Muted, fontSize = 13.sp)
                         }
                     }
@@ -2581,7 +2616,7 @@ class MainActivity : ComponentActivity() {
                         CardBlock {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(vehicle.getString("registration") ?: "Vehicle", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text(vehicle.getString("registration") ?: "Vehicle", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                     Text(listOfNotNull(vehicle.getString("makeModel"), vehicle.getString("type"), vehicle.getString("color")).filter { it.isNotBlank() }.joinToString(" • "), color = Muted, fontSize = 12.sp)
                                     vehicle.getString("displayName")?.takeIf { it.isNotBlank() }?.let { Text(it, color = Mint, fontSize = 11.sp) }
                                 }
@@ -2662,21 +2697,21 @@ class MainActivity : ComponentActivity() {
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Show number", color = Color.White, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                                    Text("Show number", color = PrimaryText, modifier = Modifier.weight(1f), fontSize = 11.sp)
                                     Switch(checked = phoneVisible, onCheckedChange = { updateContactVisibility("showPhone", it) })
                                 }
                                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Direct call", color = Color.White, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                                    Text("Direct call", color = PrimaryText, modifier = Modifier.weight(1f), fontSize = 11.sp)
                                     Switch(checked = callVisible, onCheckedChange = { updateContactVisibility("showCall", it) })
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("SMS", color = Color.White, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                                    Text("SMS", color = PrimaryText, modifier = Modifier.weight(1f), fontSize = 11.sp)
                                     Switch(checked = smsVisible, onCheckedChange = { updateContactVisibility("showSms", it) })
                                 }
                                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("WhatsApp", color = Color.White, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                                    Text("WhatsApp", color = PrimaryText, modifier = Modifier.weight(1f), fontSize = 11.sp)
                                     Switch(checked = whatsappVisible, onCheckedChange = { updateContactVisibility("showWhatsApp", it) })
                                 }
                             }
@@ -2854,7 +2889,7 @@ class MainActivity : ComponentActivity() {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("ParkMate", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Text("ParkMate", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryText)
                         Surface(onClick = { onNavigate(8) }, shape = CircleShape, color = Lime.copy(alpha = 0.14f), border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.35f))) {
                             Text(homePlan, color = Lime, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
                         }
@@ -2866,11 +2901,11 @@ class MainActivity : ComponentActivity() {
                         onClick = { onNavigate(7) },
                         shape = CircleShape,
                         color = PanelSoft,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ThemeOutline.copy(alpha = 0.12f))
                     ) {
                         Box(Modifier.size(42.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
                             if (profileBitmap != null) Image(profileBitmap.asImageBitmap(), contentDescription = "Account profile photo", modifier = Modifier.fillMaxSize().clip(CircleShape))
-                            else Icon(Icons.Default.AccountCircle, contentDescription = "Account profile", tint = Color.White)
+                            else Icon(Icons.Default.AccountCircle, contentDescription = "Account profile", tint = PrimaryText)
                         }
                     }
                     Box(Modifier.clip(CircleShape).background(if (monitoring) Color(0xFF234B3C) else PanelSoft).padding(horizontal = 10.dp, vertical = 5.dp)) {
@@ -2890,7 +2925,7 @@ class MainActivity : ComponentActivity() {
                             Text("YOUR DASHBOARD", color = Mint, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 "Welcome" + (user?.displayName?.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""),
-                                color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold
+                                color = PrimaryText, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold
                             )
                             Text("Everything about your parked vehicles, at a glance.", color = Muted, fontSize = 11.sp)
                         }
@@ -2919,7 +2954,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text("CURRENT VEHICLE", color = Mint, fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
-                                        Text(selectedVehicle?.second ?: if (vehicles.isEmpty()) "Add your first vehicle" else "Choose a vehicle", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                        Text(selectedVehicle?.second ?: if (vehicles.isEmpty()) "Add your first vehicle" else "Choose a vehicle", color = PrimaryText, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                                         Text(if (vehicles.isEmpty()) "Garage is empty" else "Tap to switch vehicle", color = Muted, fontSize = 10.sp)
                                     }
                                     Text("⌄", color = Mint, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -2945,7 +2980,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Text("YOUR PARKING, SIMPLIFIED", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
-                        Text("Come back to your car.\nNot the parking hunt.", color = Color.White, fontSize = 27.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Come back to your car.\nNot the parking hunt.", color = PrimaryText, fontSize = 27.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.height(8.dp))
                         Text("Automatically save your parking spot when your car Bluetooth disconnects.", color = Color(0xFFD0DCE7), fontSize = 13.sp, lineHeight = 19.sp)
                         Spacer(Modifier.height(18.dp))
@@ -2978,9 +3013,9 @@ class MainActivity : ComponentActivity() {
                                         onClick = { onNavigate(destination) },
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(18.dp),
-                                        color = Color.White.copy(alpha = 0.07f),
-                                        contentColor = Color.White,
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+                                        color = ThemeOutline.copy(alpha = 0.07f),
+                                        contentColor = PrimaryText,
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, ThemeOutline.copy(alpha = 0.12f))
                                     ) {
                                         Row(
                                             Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 15.dp),
@@ -3003,7 +3038,7 @@ class MainActivity : ComponentActivity() {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("PARKING INSIGHTS", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-                                Text("Your weekly parking snapshot", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("Your weekly parking snapshot", color = PrimaryText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             }
                             Surface(shape = CircleShape, color = Lime.copy(alpha = 0.15f), border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = 0.45f))) {
                                 Text("PRO", color = Lime, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
@@ -3016,17 +3051,17 @@ class MainActivity : ComponentActivity() {
                                     Text("Saves · 7 days", color = Muted, fontSize = 10.sp)
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text(parkingSessions30d.toString(), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(parkingSessions30d.toString(), color = PrimaryText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                                     Text("Saves · 30 days", color = Muted, fontSize = 10.sp)
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(busiestParkingDay ?: "—", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text(busiestParkingDay ?: "—", color = PrimaryText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     Text("Busiest day · 30 days", color = Muted, fontSize = 10.sp)
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text(lastParkingSavedAt?.let { SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(it)) } ?: "—", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text(lastParkingSavedAt?.let { SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(it)) } ?: "—", color = PrimaryText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     Text("Last saved parking", color = Muted, fontSize = 10.sp)
                                 }
                             }
@@ -3079,7 +3114,7 @@ class MainActivity : ComponentActivity() {
                             Icon(Icons.Default.Security, contentDescription = null, tint = Mint, modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Privacy comes first", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Privacy comes first", color = PrimaryText, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(4.dp))
                                 Text("ParkMate saves a location only after the selected car Bluetooth disconnects. It does not continuously track your location.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                             }
@@ -3272,16 +3307,16 @@ class MainActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 56.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { SectionTitle(if (isAdminUser) "Support & vehicle chat" else "Vehicle chat", if (isAdminUser) "Reply to QR owners in open support conversations, or respond to visitors." else "Reply to visitors who contact you through your QR sticker.") }; TextButton(onClick = { clearAllChats = true }, enabled = conversations.isNotEmpty()) { Text("Delete all", color = Color(0xFFFF9999)) } }
             if (conversations.isEmpty()) {
-                CardBlock { Text("No conversations yet", color = Color.White, fontWeight = FontWeight.Bold); Text("When a visitor starts a chat from your vehicle QR, it will appear here.", color = Muted, fontSize = 12.sp) }
+                CardBlock { Text("No conversations yet", color = PrimaryText, fontWeight = FontWeight.Bold); Text("When a visitor starts a chat from your vehicle QR, it will appear here.", color = Muted, fontSize = 12.sp) }
             } else {
                 Text("INBOX · ${conversations.size}", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     conversations.forEach { thread ->
                         val isSelected = selected?.get("id") == thread["id"] && selected?.get("token") == thread["token"]
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(onClick = { selected = thread }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = if (isSelected) Color(0xFF254239) else Panel, border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Mint else Color.White.copy(alpha = 0.08f))) {
+                            Surface(onClick = { selected = thread }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = if (isSelected) Color(0xFF254239) else Panel, border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Mint else ThemeOutline.copy(alpha = 0.08f))) {
                                 Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(thread["registration"] as? String ?: "Vehicle chat", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text(thread["registration"] as? String ?: "Vehicle chat", color = PrimaryText, fontWeight = FontWeight.Bold)
                                     Text(thread["lastMessage"] as? String ?: "New message", color = Muted, fontSize = 12.sp, maxLines = 1)
                                 }
                             }
@@ -3293,7 +3328,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (selected != null) {
                     CardBlock {
-                        Text("Conversation · ${selected?.get("registration") ?: "Vehicle"}", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Conversation · ${selected?.get("registration") ?: "Vehicle"}", color = PrimaryText, fontWeight = FontWeight.Bold)
                         if (isAdminUser && selected?.get("kind") == "admin") {
                             val emailStatus = selected?.get("emailStatus") as? String
                             Text(
@@ -3323,7 +3358,7 @@ class MainActivity : ComponentActivity() {
                                             if (ownerMessage) "You" else if (isAdminUser) "QR owner" else "ParkMate Admin"
                                         } else if (ownerMessage) "You" else "Visitor"
                                         Text(senderLabel, color = Muted, fontSize = 10.sp)
-                                        Text(message.getString("text") ?: "", color = Color.White, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (ownerMessage) Color(0xFF254239) else PanelSoft).padding(11.dp))
+                                        Text(message.getString("text") ?: "", color = PrimaryText, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (ownerMessage) Color(0xFF254239) else PanelSoft).padding(11.dp))
                                     }
                                     if (!isAdminConversation || isAdminUser) {
                                         IconButton(onClick = { message.reference.delete().addOnFailureListener { status = it.localizedMessage ?: "Could not delete message." } }, modifier = Modifier.size(34.dp)) {
@@ -3435,7 +3470,7 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.92f), PanelSoft.copy(alpha = 0.72f), Panel.copy(alpha = 0.88f))))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
+                    .border(1.dp, ThemeOutline.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -3443,7 +3478,7 @@ class MainActivity : ComponentActivity() {
                     Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Lime),
                     contentAlignment = Alignment.Center
                 ) { Text("P", color = Ink, fontSize = 29.sp, fontWeight = FontWeight.Black) }
-                Text("ParkMate QR", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text("ParkMate QR", color = PrimaryText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
                     if (isSignUp) "Create your account to get started." else "Sign in to access your garage, QR codes and parking alerts.",
                     color = Muted, fontSize = 13.sp, lineHeight = 19.sp
@@ -3514,7 +3549,7 @@ class MainActivity : ComponentActivity() {
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(15.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryText)
                 ) {
                     Text(if (busy) "Connecting to Google…" else "G  Sign in with Google", fontWeight = FontWeight.SemiBold)
                 }
@@ -3558,7 +3593,7 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.padding(15.dp)) {
                 Icon(icon, contentDescription = null, tint = Mint, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.height(12.dp))
-                Text(value, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text(value, color = PrimaryText, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                 Text(label, color = Muted, fontSize = 9.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -3569,7 +3604,7 @@ class MainActivity : ComponentActivity() {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(ThemeCardRadius))
-                .background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.90f), Panel.copy(alpha = 0.58f), PanelSoft.copy(alpha = 0.82f))))
+                .then(if (ThemeIsTesla) Modifier.background(Panel) else Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.90f), Panel.copy(alpha = 0.58f), PanelSoft.copy(alpha = 0.82f)))))
                 .border(1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
                 .padding(18.dp)
                 .animateContentSize(),
@@ -3581,7 +3616,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun SectionTitle(title: String, subtitle: String) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = PrimaryText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text(subtitle, color = Muted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(6.dp))
@@ -3593,8 +3628,8 @@ class MainActivity : ComponentActivity() {
         unfocusedBorderColor = Color(0xFF3A4D61),
         focusedLabelColor = Lime,
         unfocusedLabelColor = Muted,
-        focusedTextColor = Color.White,
-        unfocusedTextColor = Color.White,
+        focusedTextColor = PrimaryText,
+        unfocusedTextColor = PrimaryText,
         cursorColor = Lime
     )
 

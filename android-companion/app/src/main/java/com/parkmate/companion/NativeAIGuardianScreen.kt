@@ -156,16 +156,16 @@ fun NativeAIGuardianScreen(uid: String, ink: Color, panel: Color, accent: Color,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("PARKMATE INTELLIGENCE", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-            Text("AI Vehicle Guardian", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+            Text("AI Vehicle Guardian", color = PrimaryText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
             Text("Private local assistant · no Gemini API · no cloud AI calls", color = muted, fontSize = 12.sp)
         }
         Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("ACTIVE VEHICLE", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                if (vehicles.isEmpty()) Text("No vehicle found. Add one in Garage first.", color = Color.White)
+                if (vehicles.isEmpty()) Text("No vehicle found. Add one in Garage first.", color = PrimaryText)
                 else vehicles.forEach { vehicle ->
                     OutlinedButton(onClick = { selected = vehicle }, modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (selected?.id == vehicle.id) accent else Color.White)) {
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (selected?.id == vehicle.id) accent else PrimaryText)) {
                         Text((if (selected?.id == vehicle.id) "✓ " else "") + vehicle.name + " · " + vehicle.registration)
                     }
                 }
@@ -207,17 +207,17 @@ fun NativeAIGuardianScreen(uid: String, ink: Color, panel: Color, accent: Color,
                         },
                         enabled = aiQuestion.isNotBlank() && !llmState.busy
                     ) { Text(if (llmState.busy) "Thinking on device…" else "Ask offline AI") }
-                    if (llmState.reply.isNotBlank()) Text(llmState.reply, color = Color.White, fontSize = 13.sp)
+                    if (llmState.reply.isNotBlank()) Text(llmState.reply, color = PrimaryText, fontSize = 13.sp)
                     TextButton(onClick = { tts?.speak(llmState.reply, TextToSpeech.QUEUE_FLUSH, null, "parkmate-offline-answer") }, enabled = llmState.reply.isNotBlank()) {
                         Text("Read AI answer aloud", color = accent)
                     }
                 }
                 llmState.error?.let { Text(it, color = Color(0xFFFF9A9A), fontSize = 11.sp) }
-                Divider(color = Color.White.copy(alpha = 0.10f))
+                Divider(color = PrimaryText.copy(alpha = 0.10f))
                 Text("Quick local lookup (no model required)", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 OutlinedTextField(lookupQuestion, { lookupQuestion = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Insurance / PUC / RC / service") })
                 Button(onClick = { if (lookupQuestion.isNotBlank()) { answer = localAnswer(lookupQuestion); lookupQuestion = ""; status = "Answered on this device." } }, enabled = selected != null && lookupQuestion.isNotBlank()) { Text("Ask using saved records") }
-                Text(answer, color = Color.White, fontSize = 13.sp)
+                Text(answer, color = PrimaryText, fontSize = 13.sp)
                 Text("The model download is optional. Prompts and vehicle records are processed on this phone after the model is installed; no Gemini or cloud AI inference is used.", color = muted, fontSize = 10.sp)
             }
         }
@@ -226,9 +226,9 @@ fun NativeAIGuardianScreen(uid: String, ink: Color, panel: Color, accent: Color,
                 Text("PREDICTIVE MAINTENANCE", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 if (latest == null) Text("Add dated odometer readings and next-service targets in Vehicle Care.", color = muted)
                 else {
-                    Text("Latest service: ${latest.date} · ${latest.odometer} km", color = Color.White)
+                    Text("Latest service: ${latest.date} · ${latest.odometer} km", color = PrimaryText)
                     Text("Entry: ${latest.details}", color = muted, fontSize = 12.sp)
-                    if (latest.nextDate.isNotBlank()) Text("Saved next-service date: ${latest.nextDate}", color = Color.White, fontSize = 12.sp)
+                    if (latest.nextDate.isNotBlank()) Text("Saved next-service date: ${latest.nextDate}", color = PrimaryText, fontSize = 12.sp)
                     if (trend != null) Text("Based on saved usage trend: approx. ${trend} day(s) to your saved odometer target.", color = accent, fontSize = 12.sp)
                     else Text("No reliable mileage forecast yet. Need at least two increasing readings spanning 14 days and a saved next-odometer target.", color = muted, fontSize = 11.sp)
                 }
@@ -239,7 +239,7 @@ fun NativeAIGuardianScreen(uid: String, ink: Color, panel: Color, accent: Color,
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("VEHICLE LIFE TIMELINE", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 (documents.map { "${it.expiry} · ${it.type} document saved" } + services.map { "${it.date} · ${it.details} · ${it.odometer} km" })
-                    .sortedDescending().forEach { Text("• $it", color = Color.White, fontSize = 12.sp) }
+                    .sortedDescending().forEach { Text("• $it", color = PrimaryText, fontSize = 12.sp) }
                 if (documents.isEmpty() && services.isEmpty()) Text("Your saved service and document milestones will appear here.", color = muted, fontSize = 12.sp)
             }
         }
