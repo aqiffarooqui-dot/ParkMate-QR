@@ -1,11 +1,8 @@
 name: Deploy ParkMate Cloud Functions
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'functions/**'
-      - '.github/workflows/deploy-functions.yml'
+  # Cloud Functions deployment can require Firebase Blaze billing. Keep manual-only
+  # until the project owner explicitly approves paid infrastructure.
   workflow_dispatch:
 
 permissions:
