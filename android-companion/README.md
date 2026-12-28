@@ -1,29 +1,45 @@
-# ParkMate Companion (Android)
+# ParkMate Companion — Android Beta
 
-Native Android companion for Phase 4. It signs in with the same Firebase Email/Password account as ParkMate QR, lets the owner select a vehicle and an already-paired car Bluetooth device, then arms a foreground service that listens for the selected device's Bluetooth connect and disconnect transitions. After the selected car connects, its disconnect triggers a fresh GPS location request and writes it to the existing private path:
+ParkMate Companion is the native Android companion for ParkMate QR. This is an **early-access beta**, not a production-stability guarantee.
 
-`users/{uid}/vehicles/{vehicleId}/parkingHistory/{locationId}`
+## What is included
 
-The existing Firestore rules allow only the signed-in owner to read/create these entries. The public QR page does not read this collection.
+- Firebase account sign-in (email/password and Google, subject to Firebase provider/OAuth configuration).
+- Vehicle list and selected-vehicle context.
+- QR-related owner workflows and visitor inbox/notification surfaces supported by the app.
+- Parking history and Bluetooth-based automatic parking capture.
+- Push notification handling through Firebase Cloud Messaging and the ParkMate event relay.
+- Themes, profile options, vehicle care, road-safety guidance, optional local AI, membership screens and beta feedback reporting.
+- Manual OTA update checks. The user chooses whether to download an update now or later.
 
-## One-time Firebase setup
+## Requirements and limitations
 
-1. Open Firebase Console → Project settings → Your apps → Add app → Android.
-2. Android package name: `com.parkmate.companion`.
-3. Download `google-services.json`.
-4. In GitHub → ParkMate-QR → Settings → Secrets and variables → Actions, create a repository secret named `GOOGLE_SERVICES_JSON`.
-5. Open the downloaded `google-services.json` file in a text viewer and paste its complete JSON content as the secret value. Do not commit this file to the repository or paste it into chat.
-6. Open Actions → Build ParkMate Android Companion → Run workflow. Download the `ParkMate-Companion-debug` artifact.
+- Android 8.0 (API 26) or later.
+- Internet access for Firebase account, Firestore sync and push delivery.
+- Bluetooth automation requires the car/head-unit device to be paired in Android Settings, relevant Bluetooth/location permissions, notification permission and explicit user activation of monitoring.
+- Android battery optimisation, vendor background limits, connectivity and FCM delivery conditions can affect notification or Bluetooth event timing.
+- Location is requested for supported parking events; ParkMate is not intended to continuously track a vehicle.
+- Local AI is optional and requires a compatible device and a separately downloaded model. It may consume significant storage and memory.
+- Email notifications remain under validation. A beta notification should never be treated as an emergency channel.
+- Vehicle Bluetooth implementations differ; validate automatic parking with the actual vehicle and phone.
+- Beta builds can contain bugs, incomplete functionality or unexpected behaviour.
 
-**Important:** A workflow run that started before the secret was saved cannot use the newly added secret. Run the Android workflow again after saving it.
+## Beta support
 
-The workflow also supports the older `GOOGLE_SERVICES_JSON_BASE64` secret if you already created it.
+Open **Settings → Feedback & Bug Reports** to submit a bug, crash, login issue, notification issue, QR/parking issue, performance report or suggestion. Reports are routed to the authorised ParkMate Admin Center.
 
-## Device requirements and limitations
+Do not include passwords, OTPs, payment credentials or other sensitive information in a report.
 
-- Android 8.0+; Bluetooth must be paired in Android Settings first.
-- Grant Nearby devices/Bluetooth, precise location and notifications permissions.
-- One-time setup: select the vehicle and paired car Bluetooth, then tap **Enable automatic parking** while the app is visible. This arms the foreground service; after the selected car connects, ParkMate marks the session active and saves GPS when that same car disconnects. Keep the ongoing notification enabled.
-- Android may stop background work under aggressive battery restrictions; add ParkMate Companion to the phone's unrestricted battery list if disconnect events are missed.
-- This build monitors one selected paired device. It ignores a disconnect until it has observed that device connect during the armed session, then saves GPS on disconnect. It does not run continuous tracking.
-- Sign-in currently uses Firebase Email/Password, matching the ParkMate web app. Google sign-in is not included in this companion prototype.
+## Build configuration
+
+- Package: `com.parkmate.companion`
+- Min SDK: 26
+- Compile SDK: 35
+- Java/Kotlin target: 17
+- Firebase Android configuration is injected by GitHub Actions from repository secrets; do not commit `google-services.json`, service-account credentials or signing keys.
+- Release signing credentials remain in GitHub Actions secrets and outside the repository.
+
+## Developer
+
+**ParkMate Team**  
+Repository: https://github.com/aqiffarooqui-dot/ParkMate-QR
