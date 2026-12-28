@@ -85,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -412,7 +413,16 @@ class MainActivity : ComponentActivity() {
         val context = LocalContext.current
         val launchActivity = context as? MainActivity
         var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).getString("theme", "Tesla Night") ?: "Tesla Night") }
-        LaunchedEffect(selectedTheme) { applyParkMatePalette(selectedTheme) }
+        LaunchedEffect(selectedTheme) {
+            applyParkMatePalette(selectedTheme)
+            launchActivity?.window?.let { window ->
+                window.statusBarColor = Ink.toArgb()
+                window.navigationBarColor = Ink.toArgb()
+                window.decorView.systemUiVisibility = if (ThemeIsLight) {
+                    android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                } else 0
+            }
+        }
         var tab by remember { mutableStateOf(if (launchActivity?.intent?.getBooleanExtra("openChat", false) == true) 16 else 0) }
         var requestedChatConversationId by remember { mutableStateOf<String?>(null) }
         var tabHistory by remember { mutableStateOf(listOf(tab)) }
