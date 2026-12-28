@@ -14,9 +14,9 @@ This relay is an optional event-driven fast path. GitHub Actions polling remains
 2. In **Project Settings → Script Properties**, add only:
    - `FIREBASE_WEB_API_KEY`: the existing Firebase Web API key for `parkmate-qr` (it is a public project configuration value, not a private credential).
 3. Make sure the Google account that owns the Apps Script project has the Google Cloud IAM roles **Cloud Datastore User** and **Firebase Cloud Messaging API Admin** on the `parkmate-qr` project. The script uses the owner's OAuth token; no service-account JSON or private key is needed.
-4. Run `testParkMateRelaySetup` in the editor and approve the requested Google permissions.
+4. In the Apps Script editor, select `testParkMateRelaySetup` from the function dropdown and click **Run**. Approve the requested Google permissions. The test checks the Firebase Web API key, owner OAuth token, Firestore read permission, and FCM API authorization. Its FCM request uses `validate_only=true`, so it does **not** send a notification. A successful run logs a JSON result with `ok: true`.
 5. Deploy → New deployment → Web app. Execute as **Me**. Set access to **Anyone** (Firebase ID-token validation is performed inside the relay). Copy the Web App URL.
-6. Configure the GitHub Actions/Vite build variable `VITE_PARKMATE_EVENT_RELAY_URL` with that URL, then rebuild/deploy the website. The endpoint URL is public configuration; do not add private credentials to GitHub.
+6. Configure the GitHub repository Actions variable `VITE_PARKMATE_EVENT_RELAY_URL` with that URL, then rebuild/deploy the website. The endpoint URL is public configuration; do not add private credentials to GitHub. The Apps Script project needs only the `FIREBASE_WEB_API_KEY` Script Property; do not create or paste service-account JSON/private keys.
 7. Keep the existing scheduled GitHub Actions worker enabled. It remains the fallback if the Apps Script relay is temporarily unavailable.
 
 ## Limitations
