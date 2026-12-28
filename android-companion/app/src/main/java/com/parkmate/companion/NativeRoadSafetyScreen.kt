@@ -25,12 +25,12 @@ import java.util.Locale
 @Composable
 fun NativeRoadSafetyScreen() {
     val context = LocalContext.current
-    val roadInk = Color(0xFF080F1D)
-    val roadPanel = Color(0xB31A2B48)
-    val roadPanelSoft = Color(0xCC263D60)
-    val roadLime = Color(0xFFC7F36B)
-    val roadMint = Color(0xFF62DFFF)
-    val roadMuted = Color(0xFF9BAABD)
+    val roadInk = Ink
+    val roadPanel = Panel
+    val roadPanelSoft = PanelSoft
+    val roadLime = Lime
+    val roadMint = Mint
+    val roadMuted = Muted
     var section by remember { mutableStateOf("Overview") }
     var distance by remember { mutableStateOf("100") }
     var fuel by remember { mutableStateOf("8") }
@@ -90,7 +90,7 @@ fun NativeRoadSafetyScreen() {
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("PARKMATE · SMART MOBILITY", color = roadMint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Text("Road Safety & Driving Hub", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Road Safety & Driving Hub", color = PrimaryText, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 Text("Traffic learning, safer driving checklists and trip tools.", color = roadMuted, fontSize = 13.sp)
             }
         }
@@ -107,7 +107,7 @@ fun NativeRoadSafetyScreen() {
         when (section) {
             "Overview" -> {
                 SafetyCard(roadPanel) {
-                    Text("🛡️ Every trip starts with safety", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("🛡️ Every trip starts with safety", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("Review the checklist, learn road signs and stay alert. Always follow posted signs and instructions from authorities.", color = roadMuted, fontSize = 13.sp)
                     Button(onClick = { section = "Checklist" }) { Text("Start pre-drive check") }
                 }
@@ -119,38 +119,38 @@ fun NativeRoadSafetyScreen() {
                     Triple("🆘 Emergency guide", "Review safe steps after a road incident.", "Emergency")
                 ).forEach { item ->
                     SafetyCard(roadPanel) {
-                        Text(item.first, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(item.first, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text(item.second, color = roadMuted, fontSize = 12.sp)
                         TextButton(onClick = { section = item.third }) { Text("Open ${item.third} →") }
                     }
                 }
             }
             "Rules" -> SafetyCard(roadPanel) {
-                Text("Indian road-safety basics", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Indian road-safety basics", color = PrimaryText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 rules.forEachIndexed { index, rule ->
                     var expanded by remember { mutableStateOf(index == 0) }
                     Column(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 9.dp)) {
-                        Text("${index + 1}. ${rule.first}    ${if (expanded) "−" else "+"}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("${index + 1}. ${rule.first}    ${if (expanded) "−" else "+"}", color = PrimaryText, fontWeight = FontWeight.SemiBold)
                         if (expanded) Text(rule.second, color = roadMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
                     }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = PrimaryText.copy(alpha = 0.08f))
                 }
             }
             "Signs" -> SafetyCard(roadPanel) {
-                Text("Common road signs", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Common road signs", color = PrimaryText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 signs.forEach { sign ->
                     Column(Modifier.padding(vertical = 8.dp)) {
                         Text(sign.first, color = roadLime, fontWeight = FontWeight.Bold)
                         Text(sign.second, color = roadMuted, fontSize = 13.sp)
                     }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = PrimaryText.copy(alpha = 0.08f))
                 }
                 Text("Symbols are learning aids, not exact reproductions of official Indian road-sign artwork.", color = roadMuted, fontSize = 11.sp)
             }
             "Quiz" -> SafetyCard(roadPanel) {
                 if (quizComplete) {
                     Text("QUIZ COMPLETE", color = roadMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("Your score: $score / ${questions.size}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Your score: $score / ${questions.size}", color = PrimaryText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text(
                         if (score == questions.size) "Excellent work. Keep following safe driving practices."
                         else "Review the rules and signs, then try again.",
@@ -166,7 +166,7 @@ fun NativeRoadSafetyScreen() {
                 } else {
                     val q = questions[quizIndex]
                     Text("KNOWLEDGE CHECK · ${quizIndex + 1} / ${questions.size}", color = roadMint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(q.first, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(q.first, color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     q.second.forEachIndexed { index, option ->
                         OutlinedButton(
                             onClick = { if (answer == -1) { answer = index; if (index == q.third) score++ } },
@@ -185,7 +185,7 @@ fun NativeRoadSafetyScreen() {
                 }
             }
             "Checklist" -> SafetyCard(roadPanel) {
-                Text("Pre-drive safety check", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Pre-drive safety check", color = PrimaryText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("${checked.size} / ${checklist.size} completed", color = roadMint, fontSize = 12.sp)
                 checklist.forEachIndexed { index, item ->
                     Row(
@@ -196,12 +196,12 @@ fun NativeRoadSafetyScreen() {
                         Spacer(Modifier.width(10.dp))
                         Text(item, color = if (checked.contains(index)) roadMuted else Color.White, fontSize = 13.sp)
                     }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = PrimaryText.copy(alpha = 0.08f))
                 }
                 TextButton(onClick = { checked.clear() }) { Text("Reset checklist") }
             }
             "Tools" -> SafetyCard(roadPanel) {
-                Text("Trip & mileage calculator", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Trip & mileage calculator", color = PrimaryText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 OutlinedTextField(distance, { distance = it }, label = { Text("Distance (km)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 OutlinedTextField(fuel, { fuel = it }, label = { Text("Fuel used (litres)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 Text("Estimated mileage: ${if (mileage.isFinite() && mileage > 0) String.format(Locale.getDefault(), "%.1f km/L", mileage) else "—"}", color = roadLime, fontWeight = FontWeight.Bold)
@@ -210,7 +210,7 @@ fun NativeRoadSafetyScreen() {
                 Text("Estimates only; actual mileage and fuel cost vary with conditions and current prices.", color = roadMuted, fontSize = 11.sp)
             }
             "Emergency" -> SafetyCard(roadPanel) {
-                Text("Road incident: immediate safe steps", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Road incident: immediate safe steps", color = PrimaryText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 listOf(
                     "Stop in a safe place if possible. Switch on hazard lights and stay away from moving traffic if safe.",
                     "Call 112 in India for emergency assistance if anyone is injured or in immediate danger.",
@@ -218,7 +218,7 @@ fun NativeRoadSafetyScreen() {
                     "Share your location, number of people affected and visible hazards with responders.",
                     "Do not stand in the roadway to take photos. Document the scene only when safe and lawful.",
                     "Follow instructions from emergency responders and local authorities."
-                ).forEachIndexed { index, step -> Text("${index + 1}. $step", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(vertical = 5.dp)) }
+                ).forEachIndexed { index, step -> Text("${index + 1}. $step", color = PrimaryText, fontSize = 13.sp, modifier = Modifier.padding(vertical = 5.dp)) }
                 Button(onClick = {
                     try { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))) }
                     catch (_: ActivityNotFoundException) { }
