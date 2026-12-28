@@ -156,7 +156,7 @@ internal fun NativeTrustedContactsScreen() {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("VEHICLE SECURITY", color = Color(0xFF70E1D1), fontSize = 10.sp, letterSpacing = 1.7.sp, fontWeight = FontWeight.Bold)
-            Text("Trusted contacts", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Trusted contacts", color = PrimaryText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
             Text("Keep emergency contacts ready. This list is private to your ParkMate account.", color = muted, fontSize = 12.sp)
         }
         Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
@@ -164,7 +164,7 @@ internal fun NativeTrustedContactsScreen() {
                 Icon(Icons.Default.Security, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Private contact storage", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Private contact storage", color = PrimaryText, fontWeight = FontWeight.Bold)
                     Text("Up to 5 contacts · owner-only access", color = muted, fontSize = 11.sp)
                 }
                 Text("${contacts.size}/5", color = accent, fontWeight = FontWeight.Bold)
@@ -172,7 +172,7 @@ internal fun NativeTrustedContactsScreen() {
         }
         if (!securityEnabled) Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Vehicle Security · Pro", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Vehicle Security · Pro", color = PrimaryText, fontWeight = FontWeight.Bold)
                 Text("Trusted contacts are a Pro feature. Activate Pro or ask the administrator to enable access.", color = muted, fontSize = 12.sp)
             }
         }
@@ -202,7 +202,7 @@ internal fun NativeTrustedContactsScreen() {
                 ) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(contact.name, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(contact.name, color = PrimaryText, fontWeight = FontWeight.Bold)
                             Text(contact.phone, color = muted, fontSize = 12.sp)
                             if (contact.relation.isNotBlank()) Text(contact.relation, color = Color(0xFF70E1D1), fontSize = 11.sp)
                             TextButton(
