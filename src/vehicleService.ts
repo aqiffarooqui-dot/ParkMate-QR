@@ -131,6 +131,7 @@ export async function submitParkingReport(token: string, category: string, messa
   const user = auth.currentUser ?? (await signInAnonymously(auth)).user
   const report = await addDoc(reportsCollection(token), { category, message: message.trim(), reporterUid: user.uid, createdAt: Date.now() })
   if (category === 'HIGH_LEVEL_ALERT') void notifyParkMateRelay('HIGH_LEVEL_ALERT', report.path)
+  else void notifyParkMateRelay('PARKING_REPORT', report.path)
 }
 
 export function subscribeReports(token: string, callback: (reports: ParkingReport[]) => void, onError: (error: Error) => void) {
