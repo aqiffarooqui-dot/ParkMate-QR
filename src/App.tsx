@@ -19,7 +19,7 @@ import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, e
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
 const ADMIN_UID = 'TNgeP3B7iJf3NevBAGVBXyy8igg1'
-const ANDROID_APK_URL = 'https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk'
+const ANDROID_APK_URL = 'https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/download/parkmate-v1.2.10-beta.1/ParkMate-Companion.apk'
 
 const empty: VehicleInput = { registration: '', type: 'Car', makeModel: '', color: '', displayName: '', notes: '', contactPhone: '', shareContact: false }
 
