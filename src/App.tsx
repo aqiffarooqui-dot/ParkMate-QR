@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, type User } from 'firebase/auth'
+import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, sendPasswordResetEmail, signOut, type User } from 'firebase/auth'
 import { QRCodeCanvas } from 'qrcode.react'
 import './sticker.css'
 import { auth, db } from './firebase'
@@ -162,6 +162,18 @@ export default function App() {
       else await signInWithEmailAndPassword(auth, email.trim(), password)
     } catch (e) { setError(e instanceof Error ? e.message : 'Authentication failed') }
     finally { setBusy(false) }
+  }
+
+  async function signInWithGoogle() {
+    setBusy(true); setError('')
+    try {
+      const provider = new GoogleAuthProvider()
+      provider.setCustomParameters({ prompt: 'select_account' })
+      await signInWithPopup(auth, provider)
+    } catch (e) {
+      const code = e && typeof e === 'object' && 'code' in e ? String(e.code) : ''
+      setError(code === 'auth/popup-closed-by-user' ? 'Google sign-in was cancelled. Please try again.' : e instanceof Error ? e.message : 'Google sign-in failed. Please try again.')
+    } finally { setBusy(false) }
   }
 
   async function saveVehicle(e: FormEvent) {
@@ -386,6 +398,11 @@ export default function App() {
         {error && <p className="error">{error}</p>}
         <button disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
       </form>
+      <div className="auth-divider"><span>OR CONTINUE WITH</span></div>
+      <button type="button" className="google-signin-button" disabled={busy} onClick={signInWithGoogle}>
+        <svg aria-hidden="true" viewBox="0 0 48 48" width="20" height="20"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.93c-.58 2.96-2.25 5.48-4.73 7.18l7.65 5.93c4.47-4.13 7.13-10.2 7.13-17.58Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.54 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.87l-7.65-5.93c-2.12 1.42-4.83 2.26-8.25 2.26-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>
+        <span>{busy ? 'Please wait…' : 'Continue with Google'}</span>
+      </button>
       {mode === 'login' && <button type="button" className="text-button forgot-password" disabled={busy} onClick={resetPassword}>Forgot password?</button>}
       <p className="switch">{mode === 'login' ? 'New to ParkMate?' : 'Already have an account?'} <button className="text-button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError('') }}>{mode === 'login' ? 'Create account' : 'Sign in'}</button></p>
       <a className="app-download-link auth-download-link" href={ANDROID_APK_URL}><span aria-hidden="true">↓</span> Download ParkMate for Android</a>
