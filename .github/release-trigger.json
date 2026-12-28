@@ -1,6 +1,6 @@
 {
-  "versionName": "1.2.8",
-  "versionCode": 28,
-  "releaseNotes": "Admin user access controls are now visible in Active Users and Premium Admin. Reports can be deleted in every status. Only Admin can delete support chats; deleting one also removes it from the owner's Inbox. Stability improvements.",
+  "versionName": "1.2.9",
+  "versionCode": 29,
+  "releaseNotes": "AI Vehicle Guardian with offline local AI foundation, predictive maintenance estimates, vehicle timeline, Hindi/English voice assistant, community road-hazard reporting, and stability improvements. Local AI model download is optional and requires Wi-Fi. Device validation is pending.",
   "otaManifestSync": "2026-12-28"
 }
