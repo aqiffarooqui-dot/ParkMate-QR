@@ -259,7 +259,7 @@ fun NativeNotificationCenterScreen(
         Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("PARKMATE UPDATES", color = accent, fontSize = 10.sp, letterSpacing = 1.7.sp, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Notification Center", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Text("Notification Center", color = PrimaryText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 Surface(color = accent.copy(alpha = 0.16f), shape = RoundedCornerShape(18.dp)) {
                     Text("$unreadCount unread", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                 }
@@ -272,7 +272,7 @@ fun NativeNotificationCenterScreen(
                     selected = filter == option,
                     onClick = { filter = option },
                     label = { Text(option, fontSize = 11.sp) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accent, selectedLabelColor = ink, labelColor = Color.White)
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accent, selectedLabelColor = ink, labelColor = PrimaryText)
                 )
             }
         }
@@ -292,7 +292,7 @@ fun NativeNotificationCenterScreen(
         }
         when {
             user == null -> Card(colors = CardDefaults.cardColors(containerColor = panel)) {
-                Text("Sign in to view your notifications.", color = Color.White, modifier = Modifier.padding(16.dp))
+                Text("Sign in to view your notifications.", color = PrimaryText, modifier = Modifier.padding(16.dp))
             }
             loading -> Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -305,7 +305,7 @@ fun NativeNotificationCenterScreen(
                 Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.Notifications, contentDescription = null, tint = accent, modifier = Modifier.size(32.dp))
                     Spacer(Modifier.height(8.dp))
-                    Text(if (filter == "Unread") "You're all caught up." else "No notifications yet.", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(if (filter == "Unread") "You're all caught up." else "No notifications yet.", color = PrimaryText, fontWeight = FontWeight.Bold)
                     Text("New visitor messages and parking alerts will appear here.", color = muted, fontSize = 12.sp)
                 }
             }
@@ -340,7 +340,7 @@ fun NativeNotificationCenterScreen(
                             )
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(item.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                    Text(item.title, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
                                     if (!isRead) Surface(color = accent, shape = RoundedCornerShape(20.dp)) {
                                         Text("NEW", color = ink, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
                                     }
