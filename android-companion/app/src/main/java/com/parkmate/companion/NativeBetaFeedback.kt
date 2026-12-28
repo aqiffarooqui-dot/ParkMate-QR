@@ -20,10 +20,10 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 
-private val FeedbackInk = Color(0xFF080F1D)
-private val FeedbackPanel = Color(0xFF1A2B48)
-private val FeedbackAccent = Color(0xFFC7F36B)
-private val FeedbackMuted = Color(0xFF9BAABD)
+private val FeedbackInk get() = Ink
+private val FeedbackPanel get() = Panel
+private val FeedbackAccent get() = Lime
+private val FeedbackMuted get() = Muted
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,7 +40,7 @@ fun NativeBetaFeedbackFormScreen() {
     val categories = listOf("Bug", "App crash", "Login / account", "AI feature", "Notifications", "QR / parking", "Performance", "Suggestion", "Other")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("BETA FEEDBACK", color = FeedbackAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text("Feedback & Bug Reports", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Feedback & Bug Reports", color = PrimaryText, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         Text("This is a beta build. Tell us what went wrong or what could be improved. Please avoid sharing passwords, OTPs or sensitive personal data.", color = FeedbackMuted, fontSize = 12.sp)
         Card(colors = CardDefaults.cardColors(containerColor = FeedbackPanel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -108,23 +108,23 @@ fun NativeBetaFeedbackInboxScreen() {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("BETA FEEDBACK INBOX", color = FeedbackAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Text("Bug reports & suggestions", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Bug reports & suggestions", color = PrimaryText, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
         Text("${reports.size} reports · Live updates", color = FeedbackMuted, fontSize = 11.sp)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("All", "Pending", "In progress", "Resolved").forEach { value -> FilterChip(selected = filter == value, onClick = { filter = value }, label = { Text(value) }) }
         }
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFB4AB), fontSize = 12.sp)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-            if (visible.isEmpty()) item { Card(colors = CardDefaults.cardColors(containerColor = FeedbackPanel)) { Column(Modifier.padding(16.dp)) { Text("No beta reports", color = Color.White, fontWeight = FontWeight.Bold); Text("New Android and web beta reports will appear here.", color = FeedbackMuted, fontSize = 12.sp) } } }
+            if (visible.isEmpty()) item { Card(colors = CardDefaults.cardColors(containerColor = FeedbackPanel)) { Column(Modifier.padding(16.dp)) { Text("No beta reports", color = PrimaryText, fontWeight = FontWeight.Bold); Text("New Android and web beta reports will appear here.", color = FeedbackMuted, fontSize = 12.sp) } } }
             items(visible, key = { it.id }) { report ->
                 val status = report.getString("status") ?: "pending"
                 Card(colors = CardDefaults.cardColors(containerColor = FeedbackPanel), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row { Text(status.replace('_',' ').uppercase(), color = FeedbackAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text(report.getLong("createdAt")?.let { java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "Date unavailable", color = FeedbackMuted, fontSize = 10.sp) }
                         Text("${report.getString("category") ?: "Other"} · ${report.getString("appVersion") ?: "Version unknown"}", color = FeedbackAccent, fontSize = 11.sp)
-                        Text(report.getString("title") ?: "Untitled report", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(report.getString("title") ?: "Untitled report", color = PrimaryText, fontWeight = FontWeight.Bold)
                         Text(report.getString("details") ?: "", color = FeedbackMuted, fontSize = 12.sp)
-                        Text("Reporter: ${report.getString("reporterName")?.ifBlank { report.getString("reporterEmail") ?: "Unknown" } ?: "Unknown"}", color = Color.White, fontSize = 11.sp)
+                        Text("Reporter: ${report.getString("reporterName")?.ifBlank { report.getString("reporterEmail") ?: "Unknown" } ?: "Unknown"}", color = PrimaryText, fontSize = 11.sp)
                         Text("Email: ${report.getString("reporterEmail") ?: "Unavailable"}", color = FeedbackMuted, fontSize = 10.sp)
                         Text("Platform: ${report.getString("platform") ?: "Unknown"} · ${report.getString("deviceInfo") ?: "No diagnostics"}", color = FeedbackMuted, fontSize = 10.sp)
                         var note by remember(report.id) { mutableStateOf(report.getString("adminNotes") ?: "") }
