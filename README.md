@@ -1,101 +1,85 @@
-# ParkMate
+# ParkMate QR
 
-ParkMate is a privacy-first vehicle QR and parking companion project. It contains:
-- A responsive web dashboard for vehicle management and QR stickers
-- Public QR pages with owner-controlled contact actions and parking alerts
-- Owner-only parking location history
-- An Android companion that saves a parking location when a selected paired Bluetooth device disconnects
+**ParkMate QR** is a privacy-first parking and vehicle companion. It helps vehicle owners share a controlled parking contact page through a QR sticker, receive visitor messages or parking reports, and manage vehicle-related tools from the web dashboard and native Android companion.
 
-## Live web app
+> **Release channel: Beta / Early Access.** ParkMate is actively being developed. Features and availability can vary by device, Android version, permissions, account configuration and network conditions. Do not rely on beta notifications or guidance for emergencies or safety-critical decisions.
 
-https://parkmate-qr.web.app
+## Product links
 
-## Web app features
+- Web app: https://parkmate-qr.web.app
+- Android releases: https://github.com/aqiffarooqui-dot/ParkMate-QR/releases
+- Source and issue tracking: https://github.com/aqiffarooqui-dot/ParkMate-QR
 
-- Firebase email/password authentication
-- Add, edit and delete vehicle records
-- Random 32-character public QR tokens; owners can disable or regenerate them
-- QR visitor page shows only public vehicle details
-- Optional Call, SMS and WhatsApp actions, each controlled by owner settings and off by default
-- Visitor parking alerts and abuse reports
-- Admin-only abuse report review for provisioned admin accounts
-- Owner-only GPS parking history with map links
-- Windshield-sized 3.5 × 3.5 inch QR sticker preview, print, share and PNG download
+## Feature availability
 
-## Android Companion
+| Area | Current status | What it does |
+|---|---|---|
+| Account and garage | Available in beta | Firebase account, vehicle add/edit and vehicle selection |
+| Vehicle QR | Available in beta | Public QR page with owner-controlled contact actions and printable/shareable sticker |
+| Visitor interactions | Available in beta | Visitor chat, parking alerts and abuse reports |
+| Owner inbox | Available in beta | Review visitor conversations, reply and manage notifications |
+| Privacy | Implemented; keep validating | Public QR projection is separated from private vehicle and parking-history records |
+| Parking history | Available in beta | Owner-only saved parking locations |
+| Android companion | Beta | Native Android app for account, vehicle and parking companion features |
+| Bluetooth parking automation | Device-dependent beta | Paired-device connection/disconnection can trigger a parking-location save |
+| Push notification relay | Beta validation | Free Apps Script + Firebase Cloud Messaging relay for supported visitor and owner events |
+| AI Vehicle Guardian | Optional beta | On-device AI experience; model download is optional and requires compatible device resources |
+| Road safety and vehicle care | Available in beta | Road-safety guidance, vehicle records and reminders |
+| Membership and premium controls | Beta | Feature access and membership screens; availability depends on account configuration |
 
-Source: `android-companion/`
+“Available in beta” means the feature is present in the current codebase; it does not imply every device/network scenario has passed production-level validation.
 
-Package: `com.parkmate.companion`
+## Important limitations users should know
 
-Current capabilities:
-- Sign in with the same Firebase email/password account used by the web app
-- Load vehicles belonging to the signed-in account
-- Select a vehicle and an already-paired Bluetooth device
-- Start a foreground monitoring service
-- On disconnect of the selected Bluetooth device, request a current location and save latitude, longitude, accuracy and timestamp to that vehicle's private `parkingHistory` collection
-- Stop monitoring or sign out; sign-out also stops the service
-- No continuous GPS tracking; location is requested only after the selected Bluetooth disconnect event
+- **Notifications:** delivery depends on internet access, FCM/device configuration, notification permission and Android background restrictions. Email notifications are still being validated. Do not treat a missing notification as proof that no visitor event occurred.
+- **Bluetooth automation:** users must pair the vehicle's Bluetooth device in Android Settings, grant required Bluetooth/location/notification permissions and manually enable monitoring. Some car head units and Android battery managers behave differently.
+- **Location:** ParkMate does not continuously track the vehicle. Location is requested for supported parking events and stored in the owner's private vehicle history. GPS/network availability affects accuracy.
+- **AI:** local AI is optional, may require a separate model download and device storage/RAM, and can be unavailable on unsupported devices.
+- **Beta quality:** crashes, incomplete screens, changed behaviour and temporary service interruptions are possible. Please submit reproducible details through **Settings → Feedback & Bug Reports**.
+- **Privacy:** never share passwords, OTPs, payment credentials or private location screenshots in feedback reports.
 
-Important limitations:
-- The user must pair the car Bluetooth device in Android Settings first.
-- The user must grant Bluetooth, location and notification permissions and manually start monitoring.
-- Android battery management and device manufacturers may stop background services; users may need to allow unrestricted battery usage for ParkMate Companion.
-- Location requires an available GPS/network fix and internet connectivity to sync.
-- The companion currently supports email/password authentication, not Google Sign-In.
-- The Bluetooth trigger is based on Android's paired-device ACL disconnect broadcast. Vehicle/head-unit behavior varies; validate with the actual car.
-- This repository's CI currently produces an installable **debug APK**, not a Play Store production-signed release. A production release requires a persistent signing key and Play Integrity/App Check configuration.
+## User-facing app details
 
-## Firebase setup
+The app Settings screen shows the beta channel, feature availability, important requirements, version/build information, developer attribution, update controls and a feedback route. OTA updates are optional: users choose whether to download an update now or later. No mandatory update is intended for beta builds.
 
-### Web
-Required GitHub Actions secrets:
-- `VITE_FIREBASE_API_KEY`
-- `VITE_FIREBASE_AUTH_DOMAIN`
-- `VITE_FIREBASE_PROJECT_ID`
-- `VITE_FIREBASE_APP_ID`
-- `FIREBASE_SERVICE_ACCOUNT`
-- `FIREBASE_PROJECT_ID`
+## Android requirements
 
-Optional web config:
-- `VITE_FIREBASE_STORAGE_BUCKET`
-- `VITE_FIREBASE_MESSAGING_SENDER_ID`
+- Native Android application: `com.parkmate.companion`
+- Minimum Android version: Android 8.0 (API 26)
+- Internet connection for account sync, visitor events and push notifications
+- Bluetooth/location/notification permissions only for the relevant companion features
+- Google and email/password sign-in availability depends on Firebase provider configuration
 
-### Android
-1. Register an Android app in the same Firebase project with package name `com.parkmate.companion`.
-2. Enable Email/Password authentication in Firebase Authentication.
-3. Download that Android app's `google-services.json`.
-4. Add it to GitHub Actions as repository secret `GOOGLE_SERVICES_JSON` (raw JSON) or `GOOGLE_SERVICES_JSON_BASE64` (base64-encoded JSON).
-5. The Android workflow builds the debug APK on pushes to `android-companion/**` or the Android workflow file.
-
-Never commit Firebase service-account credentials or signing keys. The Android `google-services.json` is injected by CI from a GitHub secret.
-
-## Firestore data model and privacy
+## Privacy and Firestore model
 
 - Private vehicles: `users/{uid}/vehicles/{vehicleId}`
 - Private parking history: `users/{uid}/vehicles/{vehicleId}/parkingHistory/{locationId}`
 - Public QR projection: `publicVehicles/{randomToken}`
 - Visitor parking alerts: `publicVehicles/{randomToken}/reports/{reportId}`
 - Abuse reports: `publicAbuseReports/{reportId}`
-- Admin authorization: `adminUsers/{uid}` with `active == true`, provisioned manually by a trusted project administrator
+- Admin authorization: `adminUsers/{uid}` with `active == true`
 
-Firestore rules enforce owner-only vehicle and location-history access, public token-only QR reads, constrained visitor report creation, and admin-only abuse report reads. Public QR documents must never contain owner UID, email, GPS history or private notes.
+Public QR records must not expose owner UID, email, GPS history or private notes. Firestore rules are deployed from this repository and must be reviewed whenever the data model changes.
 
-## Release and verification checklist
+## Free infrastructure policy
 
-Before public production release:
-- Test QR disable and re-enable, QR regeneration and old-token invalidation
-- Test owner isolation with two separate accounts
-- Verify public pages reveal only intended vehicle/contact fields
-- Verify visitors cannot read parking history or abuse report records
-- Test Bluetooth disconnect capture with the actual car and Android versions in use
-- Test permission denial, location unavailable, offline sync, sign-out and service stop
-- Configure a persistent release signing key; keep it outside the repository
-- Configure Firebase App Check providers and enforce only after all clients have valid tokens
-- Build and verify a signed release APK/AAB; run Play Console pre-launch checks if publishing
+ParkMate beta uses Firebase services within the project's currently available free allowances and a Google Apps Script / Firebase Cloud Messaging relay. No paid Cloud Functions, paid VM, Firebase Blaze upgrade or other paid infrastructure should be enabled without explicit project-owner approval. Free-tier quotas and provider policies still apply.
 
-## Stack
+## Development and release process
 
-Web: React, TypeScript, Vite, Firebase Authentication, Cloud Firestore, Firebase Hosting.
+- Main branch: `main`
+- Web validation/deployment: GitHub Actions
+- Android beta release: GitHub Actions workflow **Publish ParkMate OTA Release**
+- Android release builds are signed and published as GitHub Releases when the required repository secrets are configured.
+- Hosting `version.json` advertises the current version, release channel, release notes, APK URL and SHA-256 checksum.
+- Beta version names use a `-beta.N` suffix and are published as GitHub pre-releases.
+- Never mark a feature stable solely because CI passed; verify it on supported devices and complete end-to-end tests first.
 
-Android: Kotlin, Jetpack Compose, Firebase Authentication, Cloud Firestore, Google Play Services Location, Android Bluetooth and foreground services.
+## Developer
+
+**ParkMate Team**  
+Project repository: https://github.com/aqiffarooqui-dot/ParkMate-QR
+
+## Reporting a problem
+
+In the signed-in app, open **Settings → Feedback & Bug Reports**. Include the steps to reproduce, expected result, actual result, app version and device/Android version. Do not include credentials or OTPs.
