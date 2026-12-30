@@ -151,7 +151,7 @@ export function subscribeReports(token: string, callback: (reports: ParkingRepor
 export async function submitAbuseReport(token: string, reason: string, details: string, reporterName = '') {
   const reporter = auth.currentUser
   const resolvedName = reporterName.trim() || reporter?.displayName?.trim() || ''
-  await addDoc(collection(db, 'publicAbuseReports'), {
+  const report = await addDoc(collection(db, 'publicAbuseReports'), {
     token,
     reason,
     details: details.trim(),
@@ -160,6 +160,7 @@ export async function submitAbuseReport(token: string, reason: string, details: 
     ...(reporter?.email ? { reporterEmail: reporter.email } : {}),
     createdAt: Date.now(),
   })
+  if (reporter) void notifyParkMateRelay('ADMIN_ACTIVITY', report.path)
 }
 
 type QROwner = NonNullable<AbuseReport['owner']>
