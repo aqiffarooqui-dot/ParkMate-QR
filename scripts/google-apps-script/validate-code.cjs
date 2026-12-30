@@ -5,7 +5,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
 const requiredFunctions = [
   'doPost', 'dispatchEvent_', 'verifyFirebaseIdToken_', 'findVehicleOwner_',
-  'listTokens_', 'getDocument_', 'firestoreRequest_', 'accessToken_',
+  'listTokens_', 'listActiveAdminTokens_', 'getDocument_', 'firestoreRequest_', 'accessToken_',
   'sendFcm_', 'claimDispatch_', 'finishDispatch_', 'testParkMateRelaySetup',
   'string_', 'bool_', 'sha256_', 'json_'
 ];
