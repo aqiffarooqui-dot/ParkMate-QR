@@ -128,17 +128,13 @@ export async function migratePublicQrOwnerUid(vehicles: Vehicle[]) {
 }
 
 export async function submitParkingReport(token: string, category: string, message: string) {
-  let user = auth.currentUser
-  if (!user) {
-    try { user = (await signInAnonymously(auth)).user }
-    catch { /* Preserve public reporting if anonymous sign-in is temporarily unavailable. */ }
-  }
-  const reportData = { category, message: message.trim(), ...(user ? { reporterUid: user.uid } : {}), createdAt: Date.now() }
-  const report = await addDoc(reportsCollection(token), reportData)
-  if (user) {
-    if (category === 'HIGH_LEVEL_ALERT') void notifyParkMateRelay('HIGH_LEVEL_ALERT', report.path)
-    else void notifyParkMateRelay('PARKING_REPORT', report.path)
-  }
+  // The instant relay verifies the visitor's Firebase identity before routing
+  // a report to the vehicle owner. Never silently create an unrouteable report.
+  const user = auth.currentUser ?? (await signInAnonymously(auth)).user
+  const report = await addDoc(reportsCollection(token), {
+    category, message: message.trim(), reporterUid: user.uid, createdAt: Date.now(),
+  })
+  void notifyParkMateRelay(category === 'HIGH_LEVEL_ALERT' ? 'HIGH_LEVEL_ALERT' : 'PARKING_REPORT', report.path)
 }
 
 export function subscribeReports(token: string, callback: (reports: ParkingReport[]) => void, onError: (error: Error) => void) {
@@ -149,18 +145,20 @@ export function subscribeReports(token: string, callback: (reports: ParkingRepor
 }
 
 export async function submitAbuseReport(token: string, reason: string, details: string, reporterName = '') {
-  const reporter = auth.currentUser
-  const resolvedName = reporterName.trim() || reporter?.displayName?.trim() || ''
+  // Public QR visitors may be signed out. Create an anonymous Firebase identity
+  // so the relay can authenticate and route the report to the admin devices.
+  const reporter = auth.currentUser ?? (await signInAnonymously(auth)).user
+  const resolvedName = reporterName.trim() || reporter.displayName?.trim() || ''
   const report = await addDoc(collection(db, 'publicAbuseReports'), {
     token,
     reason,
     details: details.trim(),
     ...(resolvedName ? { reporterName: resolvedName.slice(0, 60) } : {}),
-    ...(reporter ? { reporterUid: reporter.uid } : {}),
-    ...(reporter?.email ? { reporterEmail: reporter.email } : {}),
+    reporterUid: reporter.uid,
+    ...(reporter.email ? { reporterEmail: reporter.email } : {}),
     createdAt: Date.now(),
   })
-  if (reporter) void notifyParkMateRelay('ADMIN_ACTIVITY', report.path)
+  void notifyParkMateRelay('ADMIN_ACTIVITY', report.path)
 }
 
 type QROwner = NonNullable<AbuseReport['owner']>
