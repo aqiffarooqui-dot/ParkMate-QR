@@ -35,7 +35,7 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY || vars.VITE_FIREBASE_VAPID_KEY }}
+          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY || vars.VITE_FIREBASE_VAPID_KEY || secrets.FIREBASE_VAPID_KEY || vars.FIREBASE_VAPID_KEY || secrets.VAPID_KEY || vars.VAPID_KEY }}
           VITE_PARKMATE_EVENT_RELAY_URL: ${{ vars.VITE_PARKMATE_EVENT_RELAY_URL }}
       - name: Verify instant push relay configuration
         env:
@@ -61,7 +61,7 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
       - name: Verify browser push setup
         env:
-          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY || vars.VITE_FIREBASE_VAPID_KEY }}
+          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY || vars.VITE_FIREBASE_VAPID_KEY || secrets.FIREBASE_VAPID_KEY || vars.FIREBASE_VAPID_KEY || secrets.VAPID_KEY || vars.VAPID_KEY }}
         run: |
           if [ -z "$VITE_FIREBASE_VAPID_KEY" ]; then
             echo "::error::Firebase Web Push VAPID key is missing; visitor notification opt-in cannot work."
