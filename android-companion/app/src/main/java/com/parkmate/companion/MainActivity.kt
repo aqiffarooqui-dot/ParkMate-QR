@@ -401,7 +401,13 @@ class MainActivity : ComponentActivity() {
     private fun ParkMateApp() {
         val context = LocalContext.current
         val launchActivity = context as? MainActivity
-        var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).getString("theme", "Essential") ?: "Essential") }
+        var selectedTheme by remember {
+            mutableStateOf(
+                context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE)
+                    .getString("theme", "Essential")
+                    .let { saved -> if (saved in setOf("Essential", "Glass", "Flow")) saved ?: "Essential" else "Essential" }
+            )
+        }
         LaunchedEffect(selectedTheme) {
             applyParkMatePalette(selectedTheme)
             launchActivity?.window?.let { window ->
@@ -602,17 +608,17 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(if (ThemeIsTesla) 14.dp else 30.dp),
-                        color = Panel,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, ThemeSurfaceBorder),
-                        shadowElevation = if (ThemeIsTesla) 6.dp else 22.dp
+                            .padding(horizontal = if (ThemeIsFlow) 0.dp else if (ThemeIsGlass) 12.dp else 16.dp, vertical = if (ThemeIsFlow) 0.dp else 6.dp),
+                        shape = RoundedCornerShape(if (ThemeIsFlow) 26.dp else if (ThemeIsGlass) 30.dp else 18.dp),
+                        color = when { ThemeIsGlass -> Panel.copy(alpha = 0.64f); ThemeIsFlow -> Panel; else -> Panel },
+                        border = androidx.compose.foundation.BorderStroke(if (ThemeIsGlass) 1.4.dp else 1.dp, ThemeSurfaceBorder),
+                        shadowElevation = if (ThemeIsFlow) 4.dp else if (ThemeIsGlass) 28.dp else 8.dp
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(68.dp)
-                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                                .height(if (ThemeIsFlow) 78.dp else 68.dp)
+                                .padding(horizontal = if (ThemeIsFlow) 10.dp else 6.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -639,9 +645,9 @@ class MainActivity : ComponentActivity() {
                                 Surface(
                                     onClick = { tab = destination },
                                     modifier = Modifier.weight(1f).height(56.dp),
-                                    shape = RoundedCornerShape(22.dp),
-                                    color = if (selected) Lime else pillColor,
-                                    contentColor = if (selected) Color(0xFF071426) else Muted
+                                    shape = RoundedCornerShape(if (ThemeIsFlow) 18.dp else if (ThemeIsGlass) 24.dp else 16.dp),
+                                    color = if (selected) Lime else if (ThemeIsGlass) Color.Transparent else pillColor,
+                                    contentColor = if (selected) if (ThemeIsGlass) Color(0xFF17283B) else Ink else Muted
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxSize().padding(horizontal = 1.dp, vertical = 7.dp),
