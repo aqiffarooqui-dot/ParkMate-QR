@@ -170,12 +170,17 @@ export default function PublicVehicle({ token }: { token: string }) {
 
   useEffect(() => {
     if (!chatThread || !chatMessages.length) return
-    const visible = document.visibilityState === 'visible'
-    chatMessages.filter(item => item.senderRole === 'owner').forEach(item => {
-      void markChatMessageDelivered(token, chatThread, item, visible).catch(reason =>
-        console.warn('Could not update QR chat delivery status.', reason)
-      )
-    })
+    const updateReceipts = () => {
+      const visible = document.visibilityState === 'visible'
+      chatMessages.filter(item => item.senderRole === 'owner').forEach(item => {
+        void markChatMessageDelivered(token, chatThread, item, visible).catch(reason =>
+          console.warn('Could not update QR chat delivery status.', reason)
+        )
+      })
+    }
+    updateReceipts()
+    document.addEventListener('visibilitychange', updateReceipts)
+    return () => document.removeEventListener('visibilitychange', updateReceipts)
   }, [token, chatThread, chatMessages])
 
   useEffect(() => {
