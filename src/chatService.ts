@@ -1,9 +1,9 @@
-import { addDoc, collection, doc, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore'
+import { addDoc, collection, doc, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore'
 import { signInAnonymously } from 'firebase/auth'
 import { app, auth, db } from './firebase'
 import { notifyParkMateRelay } from './pushRelay'
 
-export type ChatMessage = { id: string; text: string; senderUid: string; senderRole: 'visitor' | 'owner'; createdAt?: number }
+export type ChatMessage = { id: string; text: string; senderUid: string; senderRole: 'visitor' | 'owner'; createdAt?: number; deliveredAt?: number; seenAt?: number }
 export type ChatThread = { id: string; token: string; vehicleId: string; registration: string; visitorUid: string; lastMessage: string; updatedAt: number }
 
 export async function ensureChatIdentity() {
@@ -45,6 +45,15 @@ export async function sendChatMessage(token: string, threadId: string, text: str
 export function watchChatMessages(token: string, threadId: string, callback: (items: ChatMessage[]) => void, onError: (error: Error) => void) {
   const q = query(collection(db, 'publicVehicles', token, 'chats', threadId, 'messages'), orderBy('createdAt', 'asc'))
   return onSnapshot(q, snapshot => callback(snapshot.docs.map(d => ({ id: d.id, ...d.data() }) as ChatMessage)), onError)
+}
+
+export async function markChatMessageDelivered(token: string, threadId: string, message: ChatMessage, markSeen = false) {
+  const changes: Record<string, number> = {}
+  if (!message.deliveredAt) changes.deliveredAt = Date.now()
+  if (markSeen && !message.seenAt) changes.seenAt = Date.now()
+  if (Object.keys(changes).length) {
+    await updateDoc(doc(db, 'publicVehicles', token, 'chats', threadId, 'messages', message.id), changes)
+  }
 }
 
 export function watchOwnerChats(token: string, callback: (items: ChatThread[]) => void, onError: (error: Error) => void) {
