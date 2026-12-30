@@ -782,7 +782,7 @@ class MainActivity : ComponentActivity() {
                         if (showThemePaywall) AlertDialog(
                             onDismissRequest = { showThemePaywall = false },
                             title = { Text("Premium themes") },
-                            text = { Text("Glass and Flow are included with an eligible active ParkMate Pro plan. Open Account → Membership to view available plans.") },
+                            text = { Text("Glass, Aurora, Obsidian, Flow and Ember are complete premium appearance collections. An eligible active ParkMate Pro plan unlocks every theme, including its navigation, surfaces and layout styling. Open Account → Membership to view plans.") },
                             confirmButton = { TextButton(onClick = { showThemePaywall = false }) { Text("Got it") } },
                             dismissButton = { TextButton(onClick = { showThemePaywall = false }) { Text("Close") } }
                         )
@@ -1172,7 +1172,7 @@ class MainActivity : ComponentActivity() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PERSONALIZE", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 CardBlock {
-                    NativeSettingsAction("Appearance & themes", "Essential, Glass and Flow interface styles", "Change theme", onAppearance)
+                    NativeSettingsAction("Appearance & themes", "Essential plus five premium interface collections", "Change theme", onAppearance)
                     HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     NativeSettingsAction("Premium app icons", "Five exclusive launcher styles for Pro members", "Customize icon", onAppIcons, highlight = true)
                 }
@@ -1266,7 +1266,7 @@ class MainActivity : ComponentActivity() {
             }
             CardBlock {
                 Text("What changes with a theme?", color = PrimaryText, fontWeight = FontWeight.Bold)
-                Text("Essential keeps the interface intentionally simple. Glass changes surfaces, depth, transparency and navigation treatment. Flow changes hierarchy, spacing, section headers and control placement—not just the colour palette.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Essential is intentionally flat and shadow-free. Glass adds translucent liquid-glass surfaces and a floating pill bar; Aurora adds ambient colour depth; Obsidian uses deep black precision surfaces; Flow brings spacious thumb-first hierarchy; Ember adds warm copper styling. Each Pro theme changes the interface treatment, not only the accent colour.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }
         }
     }
