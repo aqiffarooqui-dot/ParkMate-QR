@@ -1,5 +1,6 @@
 import { addDoc, collection, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where } from 'firebase/firestore'
 import { db } from './firebase'
+import { notifyParkMateRelay } from './pushRelay'
 
 export type PremiumPlan = 'basic' | 'plus' | 'pro'
 export type PremiumRequest = { id: string; uid: string; email: string; plan: PremiumPlan; amount: number; utr: string; note?: string; status: 'pending' | 'approved' | 'rejected'; createdAt: number; reviewedAt?: number }
@@ -22,8 +23,10 @@ export function subscribeMyRequests(uid: string, callback: (items: PremiumReques
   const q = query(collection(db, 'premiumRequests'), where('uid', '==', uid), limit(10))
   return onSnapshot(q, snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }) as PremiumRequest).sort((a, b) => b.createdAt - a.createdAt)), onError)
 }
-export function submitPremiumRequest(input: Omit<PremiumRequest, 'id' | 'status' | 'createdAt'>) {
-  return addDoc(collection(db, 'premiumRequests'), { ...input, status: 'pending', createdAt: Date.now() })
+export async function submitPremiumRequest(input: Omit<PremiumRequest, 'id' | 'status' | 'createdAt'>) {
+  const request = await addDoc(collection(db, 'premiumRequests'), { ...input, status: 'pending', createdAt: Date.now() })
+  void notifyParkMateRelay('ADMIN_ACTIVITY', request.path)
+  return request
 }
 export function subscribeAllPremiumRequests(callback: (items: PremiumRequest[]) => void, onError: (error: Error) => void) {
   const q = query(collection(db, 'premiumRequests'), orderBy('createdAt', 'desc'), limit(200))
