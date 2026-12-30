@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { sendChatMessage, watchChatMessages, watchOwnerChats, type ChatMessage, type ChatThread } from './chatService'
+import { markChatMessageDelivered, sendChatMessage, watchChatMessages, watchOwnerChats, type ChatMessage, type ChatThread } from './chatService'
 import type { Vehicle } from './types'
 
 export default function ChatInbox({ uid, vehicles }: { uid: string; vehicles: Vehicle[] }) {
@@ -17,7 +17,15 @@ export default function ChatInbox({ uid, vehicles }: { uid: string; vehicles: Ve
     if (!selected) { setMessages([]); return }
     return watchChatMessages(selected.token, selected.id, setMessages, e => setError(e.message))
   }, [selected])
-  async function reply(e: FormEvent) {
+  useEffect(() => {
+    if (!selected || !messages.length || typeof document === 'undefined' || document.visibilityState !== 'visible') return
+    messages.filter(item => item.senderRole === 'visitor').forEach(item => {
+      void markChatMessageDelivered(selected.token, selected.id, item, true).catch(reason =>
+        console.warn('Could not update owner chat delivery status.', reason)
+      )
+    })
+  }, [selected, messages])
+    async function reply(e: FormEvent) {
     e.preventDefault(); if (!selected || !draft.trim() || sending) return
     setSending(true); setError('')
     try { await sendChatMessage(selected.token, selected.id, draft.trim(), 'owner'); setDraft('') }
@@ -29,7 +37,7 @@ export default function ChatInbox({ uid, vehicles }: { uid: string; vehicles: Ve
     {error && <p className="error">{error}</p>}
     {threads.length === 0 ? <p className="muted">No chats yet. When someone starts a chat from your vehicle QR, it will appear here.</p> : <div className="parkmate-chat-layout">
       <div className="parkmate-chat-list">{threads.map(thread => <button type="button" key={thread.id} className={selected?.id === thread.id ? 'parkmate-chat-thread active' : 'parkmate-chat-thread'} onClick={() => setSelected(thread)}><b>{thread.registration}</b><span>{thread.lastMessage}</span><small>{new Date(thread.updatedAt).toLocaleString()}</small></button>)}</div>
-      <div className="parkmate-chat-conversation">{selected ? <><div className="parkmate-chat-title"><b>{selected.registration}</b><small>Visitor conversation · phone number hidden</small></div><div className="parkmate-chat-messages">{messages.map(m => <div key={m.id} className={m.senderRole === 'owner' ? 'parkmate-chat-bubble mine' : 'parkmate-chat-bubble'}><small>{m.senderRole === 'owner' ? 'You' : 'Visitor'}</small><p>{m.text}</p></div>)}</div><form onSubmit={reply} className="parkmate-chat-reply"><input value={draft} onChange={e => setDraft(e.target.value)} maxLength={1000} placeholder="Write a reply…" /><button disabled={sending || !draft.trim()}>{sending ? 'Sending…' : 'Reply'}</button></form></> : <p className="muted">Select a conversation to read and reply.</p>}</div>
+      <div className="parkmate-chat-conversation">{selected ? <><div className="parkmate-chat-title"><b>{selected.registration}</b><small>Visitor conversation · phone number hidden</small></div><div className="parkmate-chat-messages">{messages.map(m => <div key={m.id} className={m.senderRole === 'owner' ? 'parkmate-chat-bubble mine' : 'parkmate-chat-bubble'}><small>{m.senderRole === 'owner' ? 'You' : 'Visitor'}</small><p>{m.text}</p>{m.senderRole === 'owner' && <small className="parkmate-chat-message-status">{m.seenAt ? '✓✓ Seen' : m.deliveredAt ? '✓✓ Delivered' : '✓ Sent'}</small>}</div>)}</div><form onSubmit={reply} className="parkmate-chat-reply"><input value={draft} onChange={e => setDraft(e.target.value)} maxLength={1000} placeholder="Write a reply…" /><button disabled={sending || !draft.trim()}>{sending ? 'Sending…' : 'Reply'}</button></form></> : <p className="muted">Select a conversation to read and reply.</p>}</div>
     </div>}
   </section>
 }
