@@ -348,11 +348,16 @@ export function subscribeParkingHistory(uid: string, vehicleId: string, callback
 }
 
 export async function submitHighLevelAlert(token: string) {
-  await addDoc(reportsCollection(token), {
+  // Public urgent alerts need a verified Firebase identity for the event relay.
+  let user = auth.currentUser
+  if (!user) user = (await signInAnonymously(auth)).user
+  const report = await addDoc(reportsCollection(token), {
     category: 'HIGH_LEVEL_ALERT',
     message: 'A visitor has requested urgent attention. Please check your vehicle immediately.',
+    reporterUid: user.uid,
     createdAt: Date.now(),
   })
+  void notifyParkMateRelay('HIGH_LEVEL_ALERT', report.path)
 }
 
 export type QrAnalyticsEvent = { id: string; eventType: 'page_view' | 'call_click' | 'sms_click' | 'whatsapp_click'; createdAt: number }
