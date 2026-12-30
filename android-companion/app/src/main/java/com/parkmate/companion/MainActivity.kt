@@ -423,6 +423,30 @@ class MainActivity : ComponentActivity() {
         var signedInUser by remember { mutableStateOf(auth.currentUser) }
         var accountAccessReady by remember { mutableStateOf(auth.currentUser == null) }
         var isAdmin by remember { mutableStateOf(false) }
+        var premiumThemesUnlocked by remember { mutableStateOf(false) }
+        var showThemePaywall by remember { mutableStateOf(false) }
+        DisposableEffect(signedInUser?.uid) {
+            val uid = signedInUser?.uid
+            if (uid == null) { premiumThemesUnlocked = false; onDispose { } }
+            else {
+                var subscription: com.google.firebase.firestore.DocumentSnapshot? = null
+                var flags: Map<String, Any> = emptyMap()
+                var overrides: Map<String, Any> = emptyMap()
+                fun refreshThemeAccess() { premiumThemesUnlocked = nativeHasPremiumFeature("personalization", subscription, flags, overrides) }
+                val subscriptionListener = db.collection("subscriptions").document(uid).addSnapshotListener { snap, _ -> subscription = snap; refreshThemeAccess() }
+                val flagsListener = db.collection("appConfig").document("featureFlags").addSnapshotListener { snap, _ ->
+                    @Suppress("UNCHECKED_CAST")
+                    flags = snap?.get("flags") as? Map<String, Any> ?: emptyMap()
+                    refreshThemeAccess()
+                }
+                val overridesListener = db.collection("userFeatureAccess").document(uid).addSnapshotListener { snap, _ ->
+                    @Suppress("UNCHECKED_CAST")
+                    overrides = snap?.get("overrides") as? Map<String, Any> ?: emptyMap()
+                    refreshThemeAccess()
+                }
+                onDispose { subscriptionListener.remove(); flagsListener.remove(); overridesListener.remove() }
+            }
+        }
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { state -> signedInUser = state.currentUser; accountAccessReady = state.currentUser == null }
             auth.addAuthStateListener(listener)
@@ -710,13 +734,25 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 13, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrAnalyticsScreen() }
                          AnimatedVisibility(visible = tab == 14, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut()) { NativeVehicleCareScreen() }
                         AnimatedVisibility(visible = tab == 10, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
-                            NativeThemeScreen(selectedTheme = selectedTheme, onSelect = { theme ->
-                                selectedTheme = theme
-                                context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).edit().putString("theme", theme).apply()
-                            })
+                            NativeThemeScreen(
+                                selectedTheme = selectedTheme,
+                                premiumUnlocked = premiumThemesUnlocked,
+                                onLocked = { showThemePaywall = true },
+                                onSelect = { theme ->
+                                    selectedTheme = theme
+                                    context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).edit().putString("theme", theme).apply()
+                                }
+                            )
                         }
                         if (isAdmin) AnimatedVisibility(visible = tab == 6, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeAdminScreen(onPremiumClick = { tab = 9 }, onSupportChatsClick = { tab = 5 }) }
                         if (isAdmin) AnimatedVisibility(visible = tab == 9, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativePremiumAdmin(db, Ink, Panel, Lime, Muted) }
+                        if (showThemePaywall) AlertDialog(
+                            onDismissRequest = { showThemePaywall = false },
+                            title = { Text("Premium themes") },
+                            text = { Text("Glass and Flow are included with an eligible active ParkMate Pro plan. Open Account → Membership to view available plans.") },
+                            confirmButton = { TextButton(onClick = { showThemePaywall = false }) { Text("Got it") } },
+                            dismissButton = { TextButton(onClick = { showThemePaywall = false }) { Text("Close") } }
+                        )
                     }
                 }
             }
@@ -1166,55 +1202,38 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun NativeThemeScreen(selectedTheme: String, onSelect: (String) -> Unit) {
+    private fun NativeThemeScreen(selectedTheme: String, premiumUnlocked: Boolean, onLocked: () -> Unit, onSelect: (String) -> Unit) {
         val themes = listOf(
-            Triple("Tesla Night", Color(0xFFE82127), "Minimal black surfaces · Tesla-inspired cockpit"),
-            Triple("Tesla Day", Color(0xFFE82127), "Clean daylight · high-contrast white surfaces"),
-            Triple("Midnight", Color(0xFFC7F36B), "Original dark premium"),
-            Triple("Ocean", Color(0xFF59C7FF), "Cool blue and deep navy"),
-            Triple("Emerald", Color(0xFF7DE2A8), "Fresh green and forest"),
-            Triple("Sunset", Color(0xFFFFB36B), "Warm amber and plum")
+            Triple("Essential", Color(0xFF344B63), "Free · Minimal, balanced and distraction-free"),
+            Triple("Glass", Color(0xFFB8D8FF), "Premium · iOS-inspired translucent layers and floating surfaces"),
+            Triple("Flow", Color(0xFF365F9D), "Premium · One UI-inspired spacious layout and bottom-focused controls")
         )
-        Column(
-            Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            SectionTitle("Appearance", "Choose Tesla-inspired Day or Night. Your selection stays saved on this device.")
+        Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = if (ThemeIsFlow) 22.dp else 18.dp).padding(top = 18.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(if (ThemeIsFlow) 18.dp else 14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("PERSONALISE YOUR SPACE", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
+                Text("Appearance", color = PrimaryText, fontSize = if (ThemeIsFlow) 32.sp else 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Choose a complete interface style. Layout, surfaces and navigation adapt with your theme.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            }
             themes.forEach { (name, accent, subtitle) ->
                 val active = selectedTheme == name
-                Surface(
-                    onClick = { onSelect(name) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(if (ThemeIsTesla) 12.dp else 22.dp),
-                    color = Panel,
-                    border = androidx.compose.foundation.BorderStroke(
-                        if (active) 2.dp else 1.dp,
-                        if (active) accent else ThemeOutline.copy(alpha = 0.10f)
-                    )
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Ink), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(25.dp).clip(CircleShape).background(accent))
+                val premium = name != "Essential"
+                Surface(onClick = { if (premium && !premiumUnlocked) onLocked() else onSelect(name) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(if (name == "Essential") 17.dp else 27.dp), color = if (name == "Glass") Panel.copy(alpha = 0.72f) else Panel, border = androidx.compose.foundation.BorderStroke(if (active) 2.dp else 1.dp, if (active) accent else ThemeOutline.copy(alpha = if (ThemeIsGlass) 0.34f else 0.10f))) {
+                    Row(Modifier.fillMaxWidth().padding(if (ThemeIsFlow) 20.dp else 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.size(if (ThemeIsFlow) 58.dp else 50.dp).clip(RoundedCornerShape(if (name == "Glass") 19.dp else 15.dp)).background(if (name == "Glass") Brush.linearGradient(listOf(Color(0xFF829AB4), Color(0xFF30465F))) else Brush.linearGradient(listOf(Ink, PanelSoft))), contentAlignment = Alignment.Center) { Box(Modifier.size(25.dp).clip(CircleShape).background(accent)) }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) { Text(name, color = PrimaryText, fontWeight = FontWeight.Bold); if (premium) Text("PREMIUM", color = accent, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold) }
+                            Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(name, color = PrimaryText, fontWeight = FontWeight.Bold)
-                            Text(subtitle, color = Muted, fontSize = 12.sp)
-                        }
-                        if (active) Text("SELECTED", color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                        if (active) Text("✓", color = accent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold) else if (premium && !premiumUnlocked) Icon(Icons.Default.Star, contentDescription = "Premium theme", tint = accent, modifier = Modifier.size(17.dp))
                     }
                 }
             }
             CardBlock {
-                Text("Navigation style", color = PrimaryText, fontWeight = FontWeight.Bold)
-                Text("Rounded pill navigation with a clear active-tab highlight is enabled.", color = Muted, fontSize = 12.sp)
+                Text("What changes with a theme?", color = PrimaryText, fontWeight = FontWeight.Bold)
+                Text("Essential keeps the interface intentionally simple. Glass changes surfaces, depth, transparency and navigation treatment. Flow changes hierarchy, spacing, section headers and control placement—not just the colour palette.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }
         }
     }
-
     @Composable
     private fun NativeAdminScreen(onPremiumClick: () -> Unit, onSupportChatsClick: () -> Unit) {
         val auth = remember { FirebaseAuth.getInstance() }
@@ -3609,9 +3628,9 @@ class MainActivity : ComponentActivity() {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(ThemeCardRadius))
-                .then(if (ThemeIsTesla) Modifier.background(Panel) else Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.90f), Panel.copy(alpha = 0.58f), PanelSoft.copy(alpha = 0.82f)))))
-                .border(1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
-                .padding(18.dp)
+                .then(if (ThemeIsGlass) Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.78f), Panel.copy(alpha = 0.48f), PanelSoft.copy(alpha = 0.72f)))) else Modifier.background(Panel))
+                .border(if (ThemeIsGlass) 1.2.dp else 1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
+                .padding(if (ThemeIsFlow) 22.dp else if (ThemeIsGlass) 20.dp else 16.dp)
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content
