@@ -28,7 +28,7 @@ export async function startVehicleChat(token: string, vehicle: { vehicleId: stri
   const message = await addDoc(collection(db, 'publicVehicles', token, 'chats', thread.id, 'messages'), {
     text: text.trim(), senderUid: uid, senderRole: 'visitor', createdAt: Date.now(),
   })
-  await notifyParkMateRelay('CHAT_MESSAGE', message.path)
+  void notifyParkMateRelay('CHAT_MESSAGE', message.path)
   return thread.id
 }
 
@@ -38,7 +38,7 @@ export async function sendChatMessage(token: string, threadId: string, text: str
   const message = await addDoc(collection(threadRef, 'messages'), { text: text.trim(), senderUid: uid, senderRole: role, createdAt: Date.now() })
   // Start the fast push relay immediately after the message is persisted.
   // Updating thread preview metadata can continue without delaying notification dispatch.
-  await notifyParkMateRelay('CHAT_MESSAGE', message.path)
+  void notifyParkMateRelay('CHAT_MESSAGE', message.path)
   await setDoc(threadRef, { lastMessage: text.trim(), lastSenderRole: role, updatedAt: Date.now() }, { merge: true })
 }
 
