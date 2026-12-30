@@ -22,7 +22,7 @@ function doPost(e) {
 }
 
 function dispatchEvent_(input) {
-  const allowed = ['CHAT_MESSAGE', 'PARKING_REPORT', 'HIGH_LEVEL_ALERT', 'ADMIN_ALERT'];
+  const allowed = ['CHAT_MESSAGE', 'PARKING_REPORT', 'HIGH_LEVEL_ALERT', 'ADMIN_ALERT', 'ADMIN_CONVERSATION_MESSAGE'];
   if (!input || !allowed.includes(input.kind) || typeof input.path !== 'string' || input.path.length > 500) {
     throw new Error('Invalid event envelope');
   }
@@ -84,6 +84,28 @@ function dispatchEvent_(input) {
     if (string_(fields.uid) === '' || string_(fields.body) === '') return { ok: true, ignored: true };
     payload = { kind: 'ADMIN_ALERT', title: string_(fields.title) || 'ParkMate administrator alert', body: string_(fields.body).slice(0, 300), registration: string_(fields.registration) || 'Your vehicle', reportId: string_(fields.reportId) || p[1], token: string_(fields.token), conversationId: string_(fields.conversationId) };
     recipients = listTokens_('users/' + string_(fields.uid) + '/devices');
+  } else if (input.kind === 'ADMIN_CONVERSATION_MESSAGE') {
+    const p = path.split('/');
+    if (p.length !== 4 || p[0] !== 'adminConversations' || p[2] !== 'messages') throw new Error('Invalid admin conversation message path');
+    const conversation = getDocument_('adminConversations/' + p[1]);
+    if (!conversation || string_(conversation.fields && conversation.fields.status) !== 'open') return { ok: true, ignored: true };
+    const conversationFields = conversation.fields || {};
+    const role = string_(fields.senderRole);
+    if (string_(fields.senderUid) !== caller) throw new Error('Support chat sender identity mismatch');
+    if (role === 'admin') {
+      const admin = getDocument_('adminUsers/' + caller);
+      if (!admin || !bool_(admin.fields && admin.fields.active)) throw new Error('Admin permission required');
+      const ownerUid = string_(conversationFields.uid);
+      if (!ownerUid) return { ok: true, ignored: true };
+      recipients = listTokens_('users/' + ownerUid + '/devices');
+      payload = { kind: 'CHAT_MESSAGE', title: 'ParkMate support replied', body: string_(fields.text).slice(0, 160) || 'ParkMate support sent you a message.', registration: string_(conversationFields.registration) || 'ParkMate Support', token: string_(conversationFields.token), threadId: p[1], conversationId: p[1], conversationType: 'admin' };
+    } else if (role === 'user') {
+      if (string_(conversationFields.uid) !== caller) throw new Error('Support conversation owner mismatch');
+      recipients = listActiveAdminTokens_();
+      payload = { kind: 'CHAT_MESSAGE', title: 'New ParkMate admin chat message', body: string_(fields.text).slice(0, 160) || 'A QR owner replied to support.', registration: string_(conversationFields.registration) || 'ParkMate Support', token: string_(conversationFields.token), threadId: p[1], conversationId: p[1], conversationType: 'admin' };
+    } else {
+      return { ok: true, ignored: true };
+    }
   }
 
   if (!recipients.length) return { ok: true, sent: 0, noDevices: true };
@@ -135,6 +157,20 @@ function listTokens_(collectionPath) {
   const data = firestoreRequest_('/' + collectionPath, 'get');
   const docs = data && data.documents ? data.documents : [];
   return docs.map(d => string_(d.fields && d.fields.fcmToken)).filter(Boolean);
+}
+function listActiveAdminTokens_() {
+  const data = firestoreRequest_('/adminUsers', 'get');
+  const admins = data && data.documents ? data.documents : [];
+  const tokens = [];
+  admins.forEach(admin => {
+    const fields = admin.fields || {};
+    if (!bool_(fields.active)) return;
+    const parts = String(admin.name || '').split('/');
+    const uid = parts[parts.length - 1];
+    if (!uid) return;
+    listTokens_('users/' + uid + '/devices').forEach(token => tokens.push(token));
+  });
+  return Array.from(new Set(tokens));
 }
 function getDocument_(path) {
   try { return firestoreRequest_('/' + path, 'get'); }
