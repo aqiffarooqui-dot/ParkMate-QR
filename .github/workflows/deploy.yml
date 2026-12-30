@@ -7,6 +7,11 @@ on:
       - '.github/release-trigger.json'
   workflow_dispatch:
 
+# Keep Hosting deploys ordered; a newer main commit supersedes older queued builds.
+concurrency:
+  group: parkmate-qr-hosting-deploy
+  cancel-in-progress: true
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -47,6 +52,19 @@ jobs:
           echo "ParkMate event relay URL is configured and embedded in the website bundle (value hidden)."
       - name: Generate Firebase Messaging service worker
         run: node scripts/generate-firebase-messaging-sw.mjs
+      - name: Verify browser push setup
+        env:
+          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY || vars.VITE_FIREBASE_VAPID_KEY }}
+        run: |
+          if [ -z "$VITE_FIREBASE_VAPID_KEY" ]; then
+            echo "::error::Firebase Web Push VAPID key is missing; visitor notification opt-in cannot work."
+            exit 1
+          fi
+          if [ ! -s dist/firebase-messaging-sw.js ] || ! grep -q "messaging.onBackgroundMessage" dist/firebase-messaging-sw.js; then
+            echo "::error::Firebase Messaging service worker was not generated correctly."
+            exit 1
+          fi
+          echo "Firebase Web Push key and root service worker are configured (key hidden)."
       - name: Preserve published OTA manifest
         run: |
           curl --fail --silent --show-error --max-time 20 https://parkmate-qr.web.app/version.json -o "$RUNNER_TEMP/current-version.json"
