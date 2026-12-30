@@ -326,12 +326,12 @@ export default function PublicVehicle({ token }: { token: string }) {
         <section className="visitor-report-card visitor-chat-card">
           <div className="visitor-report-heading"><div className="visitor-report-icon">✉</div><div><p className="visitor-kicker">PRIVATE IN-APP CHAT</p><h2>Chat with the owner</h2><p>Send a message without sharing your phone number. Replies appear here.</p></div></div>
           {chatThread && <div className="visitor-chat-messages" aria-live="polite">{chatMessages.map(item => <div key={item.id} className={item.senderRole === "visitor" ? "visitor-chat-bubble mine" : "visitor-chat-bubble"}><small>{item.senderRole === "visitor" ? "You" : "Vehicle owner"}</small><p>{item.text}</p></div>)}</div>}
-          <div className="visitor-chat-push-optin">
-            <button type="button" className="visitor-secondary-button" onClick={enableChatReplyNotifications} disabled={!chatThread || chatPushBusy || chatPushEnabled}>
-              {chatPushBusy ? 'Setting up…' : chatPushEnabled ? '✓ Reply notifications enabled' : !chatThread ? 'Start chat to enable notifications' : 'Enable reply notifications'}
+          {!chatPushEnabled && <div className="visitor-chat-push-optin">
+            <button type="button" className="visitor-secondary-button" onClick={enableChatReplyNotifications} disabled={!chatThread || chatPushBusy}>
+              {chatPushBusy ? 'Setting up…' : !chatThread ? 'Start chat to enable notifications' : 'Enable reply notifications'}
             </button>
             <small role="status" aria-live="polite">{chatPushMessage || (chatThread ? 'Get notified when the vehicle owner replies, even when this page is in the background.' : 'Send your first message to create a private chat. You can then turn on reply notifications.')}</small>
-          </div>
+          </div>}
           <form className="visitor-form" onSubmit={sendChat}><label>Your message<textarea rows={3} maxLength={1000} value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Hi, I’m contacting you about your vehicle…" required /></label>{chatError && <p className="error">{chatError}</p>}<button className="visitor-submit-button" disabled={chatSending || !chatText.trim()}>{chatSending ? "Sending…" : chatThread ? "Send message" : "Start chat"} <span>→</span></button></form>
           <small className="visitor-chat-privacy">Your chat is linked to this QR. Your phone number is not shared.</small>
         </section>
