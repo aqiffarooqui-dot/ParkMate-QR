@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { getPublicVehicle, submitParkingReport, submitAbuseReport, trackQrAnalytics } from './vehicleService'
 import { enableVisitorChatNotifications, registerVisitorChatNotifications, sendChatMessage, startVehicleChat, watchChatMessages, type ChatMessage } from './chatService'
 
@@ -54,6 +54,7 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [chatPushBusy, setChatPushBusy] = useState(false)
   const [chatPushEnabled, setChatPushEnabled] = useState(false)
   const [chatPushMessage, setChatPushMessage] = useState('')
+  const chatPushSeen = useRef<{ threadId: string | null; initialized: boolean; ids: Set<string> }>({ threadId: null, initialized: false, ids: new Set() })
 
   useEffect(() => {
     let active = true
@@ -133,6 +134,39 @@ export default function PublicVehicle({ token }: { token: string }) {
       })
     return () => { active = false }
   }, [token, chatThread])
+
+  useEffect(() => {
+    chatPushSeen.current = { threadId: chatThread, initialized: false, ids: new Set() }
+  }, [chatThread])
+
+  // Real-time foreground fallback: if the visitor keeps this QR page open in a background tab,
+  // show an OS notification as soon as Firestore receives an owner reply. Closed tabs still
+  // require a successfully registered FCM web-push token.
+  useEffect(() => {
+    if (!chatThread || !chatMessages.length) return
+    const tracker = chatPushSeen.current
+    if (tracker.threadId !== chatThread) return
+    if (!tracker.initialized) {
+      chatMessages.forEach(item => tracker.ids.add(item.id))
+      tracker.initialized = true
+      return
+    }
+    for (const item of chatMessages) {
+      if (tracker.ids.has(item.id)) continue
+      tracker.ids.add(item.id)
+      if (item.senderRole !== 'owner' || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') continue
+      try {
+        const notice = new Notification('ParkMate: vehicle owner replied', {
+          body: item.text || 'You have a new reply from the vehicle owner.',
+          icon: '/favicon.ico',
+          tag: `parkmate-chat-${chatThread}`,
+        })
+        notice.onclick = () => { window.focus(); notice.close() }
+      } catch (reason) {
+        console.warn('ParkMate foreground notification could not be displayed.', reason)
+      }
+    }
+  }, [chatMessages, chatThread])
 
   useEffect(() => {
     if (!chatThread) { setChatMessages([]); return }
@@ -332,6 +366,7 @@ export default function PublicVehicle({ token }: { token: string }) {
             </button>
             <small role="status" aria-live="polite">{chatPushMessage || (chatThread ? 'Get notified when the vehicle owner replies, even when this page is in the background.' : 'Send your first message to create a private chat. You can then turn on reply notifications.')}</small>
           </div>}
+          {chatPushEnabled && <p className="visitor-chat-push-enabled" role="status">✓ Reply notifications enabled on this browser</p>}
           <form className="visitor-form" onSubmit={sendChat}><label>Your message<textarea rows={3} maxLength={1000} value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Hi, I’m contacting you about your vehicle…" required /></label>{chatError && <p className="error">{chatError}</p>}<button className="visitor-submit-button" disabled={chatSending || !chatText.trim()}>{chatSending ? "Sending…" : chatThread ? "Send message" : "Start chat"} <span>→</span></button></form>
           <small className="visitor-chat-privacy">Your chat is linked to this QR. Your phone number is not shared.</small>
         </section>
