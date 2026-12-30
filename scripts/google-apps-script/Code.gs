@@ -22,7 +22,7 @@ function doPost(e) {
 }
 
 function dispatchEvent_(input) {
-  const allowed = ['CHAT_MESSAGE', 'PARKING_REPORT', 'HIGH_LEVEL_ALERT', 'ADMIN_ALERT', 'ADMIN_CONVERSATION_MESSAGE'];
+  const allowed = ['CHAT_MESSAGE', 'PARKING_REPORT', 'HIGH_LEVEL_ALERT', 'ADMIN_ALERT', 'ADMIN_CONVERSATION_MESSAGE', 'ADMIN_ACTIVITY'];
   if (!input || !allowed.includes(input.kind) || typeof input.path !== 'string' || input.path.length > 500) {
     throw new Error('Invalid event envelope');
   }
@@ -72,7 +72,7 @@ function dispatchEvent_(input) {
     if (!reporterUid || reporterUid !== caller) throw new Error('Report identity mismatch');
     const owner = findVehicleOwner_(p[1]);
     if (!owner) return { ok: true, ignored: true };
-    recipients = listTokens_('users/' + owner.uid + '/devices');
+    recipients = listTokens_('users/' + owner.uid + '/devices').concat(listActiveAdminTokens_());
     payload = input.kind === 'HIGH_LEVEL_ALERT'
       ? { kind: 'HIGH_LEVEL_ALERT', title: 'Urgent vehicle alert', body: 'A visitor needs your immediate attention. Please check your vehicle.', registration: owner.registration, reportId: p[3], token: p[1] }
       : { kind: 'PARKING_REPORT', title: 'New parking report', body: (category + ': ' + string_(fields.message)).slice(0, 220), registration: owner.registration, reportId: p[3], token: p[1] };
@@ -84,6 +84,28 @@ function dispatchEvent_(input) {
     if (string_(fields.uid) === '' || string_(fields.body) === '') return { ok: true, ignored: true };
     payload = { kind: 'ADMIN_ALERT', title: string_(fields.title) || 'ParkMate administrator alert', body: string_(fields.body).slice(0, 300), registration: string_(fields.registration) || 'Your vehicle', reportId: string_(fields.reportId) || p[1], token: string_(fields.token), conversationId: string_(fields.conversationId) };
     recipients = listTokens_('users/' + string_(fields.uid) + '/devices');
+  } else if (input.kind === 'ADMIN_ACTIVITY') {
+    const p = path.split('/');
+    if (p.length !== 2) throw new Error('Invalid admin activity path');
+    let title = 'New ParkMate activity';
+    let body = 'A new item needs review in the Admin Center.';
+    if (p[0] === 'betaFeedbackReports') {
+      if (string_(fields.reporterUid) !== caller) throw new Error('Feedback reporter identity mismatch');
+      title = 'New ParkMate beta feedback';
+      body = (string_(fields.category, 'Feedback') + ': ' + string_(fields.title, 'New report')).slice(0, 160);
+    } else if (p[0] === 'premiumRequests') {
+      if (string_(fields.uid) !== caller) throw new Error('Payment request identity mismatch');
+      title = 'New premium payment request';
+      body = (string_(fields.plan, 'Plan') + ' plan payment submitted by ' + string_(fields.email, 'a user')).slice(0, 160);
+    } else if (p[0] === 'publicAbuseReports') {
+      if (string_(fields.reporterUid) !== caller) throw new Error('Abuse report reporter identity mismatch');
+      title = 'New public QR abuse report';
+      body = (string_(fields.reason, 'QR report') + ': ' + string_(fields.details)).slice(0, 160);
+    } else {
+      throw new Error('Unsupported admin activity collection');
+    }
+    recipients = listActiveAdminTokens_();
+    payload = { kind: 'ADMIN_ALERT', title: title, body: body, conversationType: 'admin-activity', reportId: p[1] };
   } else if (input.kind === 'ADMIN_CONVERSATION_MESSAGE') {
     const p = path.split('/');
     if (p.length !== 4 || p[0] !== 'adminConversations' || p[2] !== 'messages') throw new Error('Invalid admin conversation message path');
