@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { User } from 'firebase/auth'
-import { addDoc, collection, doc, onSnapshot } from 'firebase/firestore'
+import { addDoc, collection, doc, limit, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
+import { notifyParkMateRelay } from './pushRelay'
 import { resolveAbuseReportOwners, sendQROwnerAdminAlert, subscribeAbuseReports, updateAbuseReportStatus, deleteAbuseReport, type AbuseReport } from './vehicleService'
 import { DEFAULT_FEATURE_FLAGS, PREMIUM_FEATURES, PREMIUM_PLANS, reviewPremiumRequest, saveFeatureFlags, savePaymentConfig, setUserPremium, subscribeAllPremiumRequests, subscribeAllUserProfiles, subscribeFeatureFlags, subscribePaymentConfig, type FeatureFlags, type PremiumPlan, type PremiumRequest, type UserProfile, setUserAccountAccess } from './premiumService'
 import { saveUserFeatureOverrides, subscribeUserFeatureOverrides, type UserFeatureOverrides } from './premiumAccess'
@@ -15,18 +16,50 @@ export default function AdminPanel({ user, onClose }: { user: User; onClose: () 
   const [payeeName, setPayeeName] = useState('')
   const [instructions, setInstructions] = useState('')
   const [filter, setFilter] = useState<'all' | 'pending' | 'reviewed' | 'dismissed'>('all')
-  const [tab, setTab] = useState<'payments' | 'users' | 'settings' | 'reports' | 'beta-feedback' | 'updates' | 'features'>('payments')
+  const [tab, setTab] = useState<'payments' | 'users' | 'settings' | 'reports' | 'beta-feedback' | 'updates' | 'features' | 'chats'>('chats')
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [updateTitle, setUpdateTitle] = useState('')
   const [updateBody, setUpdateBody] = useState('')
   const [featureFlags, setFeatureFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS)
+  const [conversations, setConversations] = useState<Array<{id:string; uid:string; token?:string; registration?:string; status?:string; lastMessage?:string; lastMessageAt?:number}>>([])
+  const [selectedConversationId, setSelectedConversationId] = useState('')
+  const [conversationMessages, setConversationMessages] = useState<Array<{id:string; text:string; senderRole:string; createdAt:number}>>([])
+  const [chatDraft, setChatDraft] = useState('')
+  const [chatSending, setChatSending] = useState(false)
   useEffect(() => subscribeAbuseReports(items => { void resolveAbuseReportOwners(items).then(setReports) }, e => setError(e.message)), [])
   useEffect(() => subscribeAllPremiumRequests(setRequests, e => setError(e.message)), [])
   useEffect(() => subscribeAllUserProfiles(setProfiles, e => setError(e.message)), [])
   useEffect(() => subscribePaymentConfig(value => { setUpiId(value.upiId || ''); setPayeeName(value.payeeName || ''); setInstructions(value.instructions || '') }, e => setError(e.message)), [])
   useEffect(() => subscribeFeatureFlags(setFeatureFlags, e => setError(e.message)), [])
+  useEffect(() => onSnapshot(collection(db, 'adminConversations'), snapshot => {
+    const items = snapshot.docs.map(item => ({ id: item.id, ...item.data() })) as typeof conversations
+    items.sort((a, b) => (b.lastMessageAt || 0) - (a.lastMessageAt || 0))
+    setConversations(items)
+    if (!selectedConversationId && items.find(item => item.status === 'open')) setSelectedConversationId(items.find(item => item.status === 'open')!.id)
+  }, e => setError(e.message)), [selectedConversationId])
+  useEffect(() => {
+    if (!selectedConversationId) { setConversationMessages([]); return }
+    return onSnapshot(query(collection(db, 'adminConversations', selectedConversationId, 'messages'), orderBy('createdAt', 'asc'), limit(150)), snapshot => {
+      setConversationMessages(snapshot.docs.map(item => ({ id: item.id, ...item.data() })) as typeof conversationMessages)
+    }, e => setError(e.message))
+  }, [selectedConversationId])
+  async function replyToConversation(event: FormEvent) {
+    event.preventDefault()
+    const text = chatDraft.trim()
+    const conversation = conversations.find(item => item.id === selectedConversationId)
+    if (!text || !conversation || conversation.status !== 'open' || chatSending) return
+    setChatSending(true); setError('')
+    try {
+      const now = Date.now()
+      const message = await addDoc(collection(db, 'adminConversations', conversation.id, 'messages'), { text, senderUid: user.uid, senderRole: 'admin', createdAt: now })
+      await updateDoc(doc(db, 'adminConversations', conversation.id), { lastMessage: text.slice(0, 1000), lastSenderRole: 'admin', lastMessageAt: now, updatedAt: now })
+      void notifyParkMateRelay('ADMIN_CONVERSATION_MESSAGE', message.path)
+      setChatDraft('')
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not send the support reply.') }
+    finally { setChatSending(false) }
+  }
   async function run(id: string, task: () => Promise<unknown>, success: string) {
     setBusyId(id); setError(''); setNotice('')
     try { await task(); setNotice(success) } catch (e) { setError(e instanceof Error ? e.message : 'Action failed.') } finally { setBusyId('') }
@@ -41,8 +74,10 @@ export default function AdminPanel({ user, onClose }: { user: User; onClose: () 
   const visibleReports = reports.filter(r => filter === 'all' || (filter === 'pending' ? !r.status : filter === 'reviewed' ? r.status === 'reviewed' || r.status === 'resolved' : r.status === filter))
   return <section className="admin-inline">
     <div className="admin-inline-heading"><div><p className="admin-eyebrow">PARKMATE QR · PRIVATE ADMIN</p><h2>Admin control centre</h2><p>Signed in as {user.email}</p></div><button className="admin-link-button" onClick={onClose}>Close admin</button></div>
-    <nav className="premium-admin-tabs"><button className={tab === 'payments' ? 'active' : ''} onClick={() => setTab('payments')}>Payments ({pending.length})</button><button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>Users & plans</button><button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>UPI settings</button><button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>Abuse reports</button><button className={tab === 'beta-feedback' ? 'active' : ''} onClick={() => setTab('beta-feedback')}>Beta feedback</button><button className={tab === 'updates' ? 'active' : ''} onClick={() => setTab('updates')}>App updates</button><button className={tab === 'features' ? 'active' : ''} onClick={() => setTab('features')}>Premium features</button></nav>
+    <nav className="premium-admin-tabs"><button className={tab === 'chats' ? 'active' : ''} onClick={() => setTab('chats')}>Support chats ({conversations.filter(item => item.status === 'open').length})</button><button className={tab === 'payments' ? 'active' : ''} onClick={() => setTab('payments')}>Payments ({pending.length})</button><button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>Users & plans</button><button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>UPI settings</button><button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>Abuse reports</button><button className={tab === 'beta-feedback' ? 'active' : ''} onClick={() => setTab('beta-feedback')}>Beta feedback</button><button className={tab === 'updates' ? 'active' : ''} onClick={() => setTab('updates')}>App updates</button><button className={tab === 'features' ? 'active' : ''} onClick={() => setTab('features')}>Premium features</button></nav>
     {error && <p className="admin-error">{error}</p>}{notice && <p className="success">{notice}</p>}
+    {tab === 'chats' && <section className="admin-reports"><div className="admin-report-heading"><div><p className="admin-eyebrow">LIVE SUPPORT INBOX</p><h2>Admin conversations</h2></div><span>{conversations.filter(item => item.status === 'open').length} open</span></div>{conversations.length === 0 ? <div className="admin-empty"><h3>No support conversations yet</h3><p>QR owner support conversations will appear here as soon as they are created.</p></div> : <div className="parkmate-chat-layout"><div className="parkmate-chat-list">{conversations.map(item => <button type="button" key={item.id} className={selectedConversationId === item.id ? 'parkmate-chat-thread active' : 'parkmate-chat-thread'} onClick={() => setSelectedConversationId(item.id)}><b>{item.registration || 'ParkMate support'}</b><span>{item.lastMessage || 'No messages yet'}</span><small>{item.status || 'open'} · {item.lastMessageAt ? new Date(item.lastMessageAt).toLocaleString() : 'Recently'}</small></button>)}</div><div className="parkmate-chat-conversation">{selectedConversationId ? <><div className="parkmate-chat-title"><b>{conversations.find(item => item.id === selectedConversationId)?.registration || 'Support conversation'}</b><small>QR owner support · {conversations.find(item => item.id === selectedConversationId)?.status || 'open'}</small></div><div className="parkmate-chat-messages">{conversationMessages.map(message => <div key={message.id} className={message.senderRole === 'admin' ? 'parkmate-chat-bubble mine' : 'parkmate-chat-bubble'}><small>{message.senderRole === 'admin' ? 'Admin' : 'QR owner'}</small><p>{message.text}</p></div>)}</div>{conversations.find(item => item.id === selectedConversationId)?.status === 'open' ? <form onSubmit={replyToConversation} className="parkmate-chat-reply"><input value={chatDraft} onChange={event => setChatDraft(event.target.value)} maxLength={1000} placeholder="Reply to QR owner…"/><button disabled={chatSending || !chatDraft.trim()}>{chatSending ? 'Sending…' : 'Send reply'}</button></form> : <p className="muted">This support conversation is closed.</p>}</> : <p className="muted">Select a conversation to read and reply.</p>}</div></div>}</section>}
+
     {tab === 'payments' && <section className="admin-reports"><div className="admin-report-heading"><div><p className="admin-eyebrow">PAYMENT VERIFICATION</p><h2>Pending UPI payments</h2></div><span>{pending.length} pending</span></div>
       {pending.length === 0 ? <div className="admin-empty"><h3>No pending payments</h3><p>New user payment requests will appear here.</p></div> : pending.map(r => <article className="admin-report-card" key={r.id}><div className="admin-report-top"><span className="admin-status pending">pending</span><time>{new Date(r.createdAt).toLocaleString()}</time></div><h3>{PREMIUM_PLANS[r.plan].name} · ₹{r.amount} / 30 days</h3><p>{r.email}</p><p>UID: <code>{r.uid}</code></p><p>UPI reference / UTR: <b>{r.utr}</b></p>{r.note && <p>Note: {r.note}</p>}<div className="admin-report-actions"><button disabled={busyId === r.id} onClick={() => approve(r)}>Approve & activate</button><button className="admin-dismiss" disabled={busyId === r.id} onClick={() => run(r.id, () => reviewPremiumRequest(r, false), 'Payment request rejected.')}>Reject</button></div></article>)}</section>}
     {tab === 'users' && <section className="admin-reports"><p className="admin-eyebrow">SUBSCRIBER CONTROL</p><h2>Registered users & access</h2><p className="muted">Control app access separately from paid-plan activation. Disabling an account blocks protected app data access and signs the user out.</p>{users.length === 0 ? <div className="admin-empty"><h3>No subscriber records yet</h3><p>Registered accounts appear here after signing in to ParkMate.</p></div> : users.map(profile => <UserSubscriptionRow key={profile.uid} profile={profile} adminUid={user.uid} busyId={busyId} onRun={run}/>)}</section>}
