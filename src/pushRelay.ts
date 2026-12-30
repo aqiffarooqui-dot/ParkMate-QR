@@ -1,4 +1,19 @@
-import { auth } from './firebase'
+import { getMessaging, getToken, isSupported } from 'firebase/messaging'
+import { doc, setDoc } from 'firebase/firestore'
+import { app, auth, db } from './firebase'
+
+export async function enableParkMateNotifications(uid: string) {
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) throw new Error('This browser does not support web push notifications.')
+  const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
+  if (permission !== 'granted') throw new Error('Notification permission was not granted. Enable notifications in your browser settings.')
+  if (!(await isSupported())) throw new Error('Firebase web messaging is not supported in this browser.')
+  if (!import.meta.env.VITE_FIREBASE_VAPID_KEY) throw new Error('Web push is not configured for this build. Please refresh after the latest deployment.')
+  const registration = await navigator.serviceWorker.ready
+  const token = await getToken(getMessaging(app), { vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY, serviceWorkerRegistration: registration })
+  if (!token) throw new Error('Could not register this browser for ParkMate notifications.')
+  await setDoc(doc(db, 'users', uid, 'devices', 'web_' + token.slice(0, 32)), { fcmToken: token, updatedAt: Date.now() }, { merge: true })
+  return true
+}
 
 const relayUrl = import.meta.env.VITE_PARKMATE_EVENT_RELAY_URL
 
