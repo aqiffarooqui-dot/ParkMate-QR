@@ -24,6 +24,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Validate free Apps Script push relay
+        run: |
+          node scripts/google-apps-script/validate-code.cjs
+          node --check < scripts/google-apps-script/Code.gs
       - name: Install dependencies
         run: npm install
       - name: Build
