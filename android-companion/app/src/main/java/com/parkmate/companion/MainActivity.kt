@@ -3313,7 +3313,18 @@ class MainActivity : ComponentActivity() {
                     val listener = messageCollection.orderBy("createdAt", com.google.firebase.firestore.Query.Direction.ASCENDING)
                         .addSnapshotListener { snapshot, error ->
                             if (error != null) status = "Message sync failed (${error.code}): ${error.localizedMessage ?: "Could not load messages."}"
-                            else messages = snapshot?.documents.orEmpty()
+                            else {
+                                val received = snapshot?.documents.orEmpty()
+                                // The owner app is the recipient for visitor messages. Opening this
+                                // conversation marks them delivered and seen for the visitor.
+                                received.filter { it.getString("senderRole") == "visitor" }.forEach { message ->
+                                    val receipt = mutableMapOf<String, Any>()
+                                    if (message.getLong("deliveredAt") == null) receipt["deliveredAt"] = System.currentTimeMillis()
+                                    if (message.getLong("seenAt") == null) receipt["seenAt"] = System.currentTimeMillis()
+                                    if (receipt.isNotEmpty()) message.reference.update(receipt)
+                                }
+                                messages = received
+                            }
                         }
                     onDispose { listener.remove() }
                 }
@@ -3414,6 +3425,14 @@ class MainActivity : ComponentActivity() {
                                         } else if (ownerMessage) "You" else "Visitor"
                                         Text(senderLabel, color = Muted, fontSize = 10.sp)
                                         Text(message.getString("text") ?: "", color = PrimaryText, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (ownerMessage) Color(0xFF254239) else PanelSoft).padding(11.dp))
+                                        if (!isAdminConversation && ownerMessage) {
+                                            val receiptLabel = when {
+                                                message.getLong("seenAt") != null -> "✓✓ Seen"
+                                                message.getLong("deliveredAt") != null -> "✓✓ Delivered"
+                                                else -> "✓ Sent"
+                                            }
+                                            Text(receiptLabel, color = if (message.getLong("seenAt") != null) Mint else Muted, fontSize = 10.sp)
+                                        }
                                     }
                                     if (!isAdminConversation || isAdminUser) {
                                         IconButton(onClick = { message.reference.delete().addOnFailureListener { status = it.localizedMessage ?: "Could not delete message." } }, modifier = Modifier.size(34.dp)) {
