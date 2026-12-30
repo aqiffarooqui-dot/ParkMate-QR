@@ -54,31 +54,51 @@ export function watchOwnerChats(token: string, callback: (items: ChatThread[]) =
  * Opt-in browser push for replies in a public QR chat.
  * Permission is requested only after the visitor presses the enable button.
  */
-export async function enableVisitorChatNotifications(token: string, threadId: string) {
+/**
+ * Register or refresh the visitor's browser token for owner replies.
+ * This is safe to call again after a page reload when permission is already granted.
+ */
+export async function registerVisitorChatNotifications(token: string, threadId: string) {
   if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
     throw new Error('This browser does not support web notifications.')
   }
+  if (Notification.permission !== 'granted') {
+    throw new Error('Allow notifications in your browser first, then try again.')
+  }
   const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY
   if (!vapidKey) throw new Error('Web notifications are not configured on this ParkMate website yet.')
-  if (Notification.permission === 'denied') {
-    throw new Error('Notifications are blocked in browser settings. Allow them for parkmate-qr.web.app and try again.')
-  }
-  // Trigger the permission prompt directly from the visitor's button click,
-  // before any asynchronous imports can consume the browser user gesture.
-  const permission = Notification.permission === 'granted'
-    ? 'granted'
-    : await Notification.requestPermission()
-  if (permission !== 'granted') throw new Error('Notification permission was not granted.')
+
   const { isSupported, getMessaging, getToken } = await import('firebase/messaging')
   if (!(await isSupported())) throw new Error('This browser does not support Firebase web push.')
-  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js')
+
+  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { updateViaCache: 'none' })
+  await registration.update().catch(() => undefined)
+  await navigator.serviceWorker.ready
   const messaging = getMessaging(app)
   const fcmToken = await getToken(messaging, { vapidKey, serviceWorkerRegistration: registration })
   if (!fcmToken) throw new Error('The browser did not return a push token. Please try again.')
+
   const uid = await ensureChatIdentity()
   await setDoc(doc(db, 'publicVehicles', token, 'chats', threadId, 'visitorDevices', uid), {
     fcmToken,
     updatedAt: Date.now(),
   }, { merge: true })
   return true
+}
+
+/**
+ * Ask permission from the button gesture, then register this chat's browser token.
+ */
+export async function enableVisitorChatNotifications(token: string, threadId: string) {
+  if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
+    throw new Error('This browser does not support web notifications.')
+  }
+  if (Notification.permission === 'denied') {
+    throw new Error('Notifications are blocked in browser settings. Open site settings for parkmate-qr.web.app and allow notifications.')
+  }
+  const permission = Notification.permission === 'granted'
+    ? 'granted'
+    : await Notification.requestPermission()
+  if (permission !== 'granted') throw new Error('Notification permission was not granted.')
+  return registerVisitorChatNotifications(token, threadId)
 }
