@@ -32,6 +32,19 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY || vars.VITE_FIREBASE_VAPID_KEY }}
           VITE_PARKMATE_EVENT_RELAY_URL: ${{ vars.VITE_PARKMATE_EVENT_RELAY_URL }}
+      - name: Verify instant push relay configuration
+        env:
+          VITE_PARKMATE_EVENT_RELAY_URL: ${{ vars.VITE_PARKMATE_EVENT_RELAY_URL }}
+        run: |
+          if [ -z "$VITE_PARKMATE_EVENT_RELAY_URL" ]; then
+            echo "::error::ParkMate event relay URL repository variable is empty or unavailable."
+            exit 1
+          fi
+          if ! grep -R -F -- "$VITE_PARKMATE_EVENT_RELAY_URL" dist/assets >/dev/null; then
+            echo "::error::ParkMate event relay URL was not embedded in the production website bundle."
+            exit 1
+          fi
+          echo "ParkMate event relay URL is configured and embedded in the website bundle (value hidden)."
       - name: Generate Firebase Messaging service worker
         run: node scripts/generate-firebase-messaging-sw.mjs
       - name: Preserve published OTA manifest
