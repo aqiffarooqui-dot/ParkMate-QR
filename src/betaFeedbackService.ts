@@ -1,5 +1,6 @@
 import { addDoc, collection, doc, limit, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
+import { notifyParkMateRelay } from './pushRelay'
 
 export type BetaFeedbackStatus = 'pending' | 'in_progress' | 'resolved'
 export type BetaFeedbackReport = {
@@ -36,7 +37,7 @@ export async function submitBetaFeedback(input: {
   if (details.length < 10 || details.length > 2000) throw new Error('Please describe the issue in 10–2000 characters.')
   const userAgent = typeof navigator === 'undefined' ? 'Unavailable' : navigator.userAgent.slice(0, 400)
   const platform = typeof navigator === 'undefined' ? 'Unknown' : (navigator.platform || 'Unknown').slice(0, 80)
-  await addDoc(feedbackCollection, {
+  const report = await addDoc(feedbackCollection, {
     reporterUid: input.uid,
     reporterEmail: input.email.slice(0, 254),
     reporterName: input.name.slice(0, 80),
@@ -49,6 +50,7 @@ export async function submitBetaFeedback(input: {
     createdAt: Date.now(),
     status: 'pending',
   })
+  void notifyParkMateRelay('ADMIN_ACTIVITY', report.path)
 }
 
 export function subscribeBetaFeedback(callback: (items: BetaFeedbackReport[]) => void, onError: (error: Error) => void) {
