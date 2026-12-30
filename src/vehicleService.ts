@@ -134,7 +134,7 @@ export async function submitParkingReport(token: string, category: string, messa
   const report = await addDoc(reportsCollection(token), {
     category, message: message.trim(), reporterUid: user.uid, createdAt: Date.now(),
   })
-  void notifyParkMateRelay(category === 'HIGH_LEVEL_ALERT' ? 'HIGH_LEVEL_ALERT' : 'PARKING_REPORT', report.path)
+  await notifyParkMateRelay(category === 'HIGH_LEVEL_ALERT' ? 'HIGH_LEVEL_ALERT' : 'PARKING_REPORT', report.path)
 }
 
 export function subscribeReports(token: string, callback: (reports: ParkingReport[]) => void, onError: (error: Error) => void) {
@@ -158,7 +158,7 @@ export async function submitAbuseReport(token: string, reason: string, details: 
     ...(reporter.email ? { reporterEmail: reporter.email } : {}),
     createdAt: Date.now(),
   })
-  void notifyParkMateRelay('ADMIN_ACTIVITY', report.path)
+  await notifyParkMateRelay('ADMIN_ACTIVITY', report.path)
 }
 
 type QROwner = NonNullable<AbuseReport['owner']>
@@ -301,7 +301,7 @@ export async function sendQROwnerAdminAlert(report: AbuseReport): Promise<{ emai
     conversationId,
     createdAt: now,
   })
-  void notifyParkMateRelay('ADMIN_ALERT', alert.path)
+  await notifyParkMateRelay('ADMIN_ALERT', alert.path)
   return { owner: report.owner, emailStatus, conversationId }
 }
 
@@ -356,7 +356,7 @@ export async function submitHighLevelAlert(token: string) {
     reporterUid: user.uid,
     createdAt: Date.now(),
   })
-  void notifyParkMateRelay('HIGH_LEVEL_ALERT', report.path)
+  await notifyParkMateRelay('HIGH_LEVEL_ALERT', report.path)
 }
 
 export type QrAnalyticsEvent = { id: string; eventType: 'page_view' | 'call_click' | 'sms_click' | 'whatsapp_click'; createdAt: number }
