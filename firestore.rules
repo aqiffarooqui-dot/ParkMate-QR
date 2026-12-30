@@ -256,7 +256,13 @@ service cloud.firestore {
             && ((request.resource.data.senderRole == 'owner' && ownerCanChat())
               || (request.resource.data.senderRole == 'visitor' && visitorCanChat()))
             && request.resource.data.createdAt is int;
-          allow update: if false;
+          // Only the receiving participant may advance delivery/read receipts on the other side's messages.
+          allow update: if (ownerCanChat() && resource.data.senderRole == 'visitor'
+              || visitorCanChat() && resource.data.senderRole == 'owner')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredAt', 'seenAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasAny(['deliveredAt', 'seenAt'])
+            && (!('deliveredAt' in request.resource.data) || request.resource.data.deliveredAt is int)
+            && (!('seenAt' in request.resource.data) || request.resource.data.seenAt is int);
           allow delete: if ownerCanChat();
         }
       }
