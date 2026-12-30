@@ -159,20 +159,47 @@ function verifyFirebaseIdToken_(idToken) {
 }
 
 function findVehicleOwner_(token) {
-  const query = { structuredQuery: {
-    from: [{ collectionId: 'vehicles', allDescendants: true }],
-    where: { fieldFilter: { field: { fieldPath: 'qrToken' }, op: 'EQUAL', value: { stringValue: token } } },
-    limit: 2
-  }};
-  const rows = firestoreRequest_(':runQuery', 'post', query);
-  const matches = (rows || []).filter(row => row.document && row.document.name);
+  // Fast path: collection-group query when its Firestore index is available.
+  try {
+    const query = { structuredQuery: {
+      from: [{ collectionId: 'vehicles', allDescendants: true }],
+      where: { fieldFilter: { field: { fieldPath: 'qrToken' }, op: 'EQUAL', value: { stringValue: token } } },
+      limit: 2
+    }};
+    const rows = firestoreRequest_(':runQuery', 'post', query);
+    const matches = (rows || []).filter(row => row.document && row.document.name);
+    if (matches.length > 1) return null;
+    if (matches.length === 1) {
+      const d = matches[0].document;
+      const f = d.fields || {};
+      if (bool_(f.qrDisabled)) return null;
+      const parts = d.name.split('/documents/')[1].split('/');
+      if (parts.length !== 4 || parts[0] !== 'users' || parts[2] !== 'vehicles') return null;
+      return { uid: parts[1], registration: string_(f.registration) || 'Your vehicle' };
+    }
+  } catch (err) {
+    console.warn('Collection-group QR owner lookup unavailable; using private profile fallback: ' + err);
+  }
+
+  // Index-independent fallback: public QR exposes only its private vehicle ID;
+  // userProfiles supplies candidate UIDs, and batchGet checks each private
+  // users/{uid}/vehicles/{vehicleId} record without exposing owner data publicly.
+  const publicRecord = getDocument_('publicVehicles/' + token);
+  if (!publicRecord) return null;
+  const vehicleId = string_(publicRecord.fields && publicRecord.fields.vehicleId);
+  if (!vehicleId) return null;
+  const profiles = firestoreRequest_('/userProfiles?pageSize=1000', 'get');
+  const candidates = (profiles.documents || []).map(profile => {
+    const uid = string_(profile.fields && profile.fields.uid);
+    return uid ? 'projects/' + PROJECT_ID + '/databases/(default)/documents/users/' + uid + '/vehicles/' + vehicleId : '';
+  }).filter(Boolean);
+  if (!candidates.length) return null;
+  const rows = firestoreRequest_(':batchGet', 'post', { documents: candidates });
+  const matches = (rows || []).filter(row => row.found && string_(row.found.fields && row.found.fields.qrToken) === token && !bool_(row.found.fields && row.found.fields.qrDisabled));
   if (matches.length !== 1) return null;
-  const d = matches[0].document;
-  const f = d.fields || {};
-  if (bool_(f.qrDisabled)) return null;
-  const parts = d.name.split('/documents/')[1].split('/');
+  const parts = matches[0].found.name.split('/documents/')[1].split('/');
   if (parts.length !== 4 || parts[0] !== 'users' || parts[2] !== 'vehicles') return null;
-  return { uid: parts[1], registration: string_(f.registration) || 'Your vehicle' };
+  return { uid: parts[1], registration: string_(matches[0].found.fields && matches[0].found.fields.registration) || 'Your vehicle' };
 }
 
 function listTokens_(collectionPath) {
