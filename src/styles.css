@@ -888,3 +888,62 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
 .google-signin-button svg{flex:none}
 .google-signin-button:disabled{opacity:.65;cursor:wait}
 @media(max-width:520px){.auth-card{padding:30px 22px}}
+
+
+/* Visitor chat push opt-in: aligned on desktop and stacked cleanly on phones. */
+.visitor-chat-card,
+.visitor-chat-card * { box-sizing: border-box; }
+.visitor-chat-push-optin {
+  display: grid;
+  grid-template-columns: minmax(190px, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0 18px;
+  padding: 14px;
+  border: 1px solid #c7f36b2b;
+  border-radius: 15px;
+  background: linear-gradient(120deg, #c7f36b10, #ffffff05);
+}
+.visitor-chat-push-optin .visitor-secondary-button {
+  display: inline-flex;
+  min-height: 44px;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid #c7f36b55;
+  border-radius: 11px;
+  background: #c7f36b18;
+  color: #d9ff91;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  cursor: pointer;
+}
+.visitor-chat-push-optin .visitor-secondary-button:disabled {
+  opacity: .72;
+  cursor: default;
+}
+.visitor-chat-push-optin small {
+  display: block;
+  min-width: 0;
+  color: #9aabbd;
+  font-size: 10px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.visitor-chat-card .visitor-report-heading > div { min-width: 0; }
+.visitor-chat-card .visitor-form { min-width: 0; }
+.visitor-chat-card .visitor-form label,
+.visitor-chat-card .visitor-form textarea { min-width: 0; width: 100%; }
+@media (max-width: 560px) {
+  .visitor-chat-push-optin {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+    padding: 12px;
+  }
+  .visitor-chat-push-optin .visitor-secondary-button { min-height: 46px; }
+  .visitor-chat-push-optin small { text-align: center; }
+}
