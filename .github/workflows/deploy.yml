@@ -64,7 +64,8 @@ jobs:
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY || vars.VITE_FIREBASE_VAPID_KEY || secrets.FIREBASE_VAPID_KEY || vars.FIREBASE_VAPID_KEY || secrets.VAPID_KEY || vars.VAPID_KEY }}
         run: |
           if [ -z "$VITE_FIREBASE_VAPID_KEY" ]; then
-            echo "::warning::Firebase Web Push VAPID key was not found under the supported repository secret/variable names. Hosting will still deploy; browser push opt-in will show a configuration error until the existing key name is mapped."
+            echo "::error::Firebase Web Push VAPID key is required. Configure VITE_FIREBASE_VAPID_KEY before deploying; refusing to publish a website with broken visitor push notifications." 
+            exit 1
           fi
           if [ ! -s dist/firebase-messaging-sw.js ] || ! grep -q "messaging.onBackgroundMessage" dist/firebase-messaging-sw.js; then
             echo "::error::Firebase Messaging service worker was not generated correctly."
