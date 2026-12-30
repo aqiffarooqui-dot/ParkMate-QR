@@ -18,7 +18,7 @@ import { BetaFeedbackForm } from './BetaFeedback'
 import { addVehicle, createVehicleQR, deleteParkingLocation, disableVehicleQR, editVehicle, removeVehicle, saveParkingLocation, subscribeParkingHistory, subscribeQrAnalytics, subscribeReports, subscribeVehicles, updateVehicleContactSettings, migratePublicQrOwnerUid, type QrAnalyticsEvent } from './vehicleService'
 import type { ParkingLocation, ParkingReport, Vehicle, VehicleInput } from './types'
 
-const ANDROID_APK_URL = 'https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/download/parkmate-v1.2.10-beta.5/ParkMate-Companion.apk'
+const ANDROID_APK_URL = 'https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/download/parkmate-v1.2.10-beta.7/ParkMate-Companion.apk'
 
 const empty: VehicleInput = { registration: '', type: 'Car', makeModel: '', color: '', displayName: '', notes: '', contactPhone: '', shareContact: false }
 
