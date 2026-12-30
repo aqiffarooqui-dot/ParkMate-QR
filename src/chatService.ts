@@ -9,7 +9,8 @@ export type ChatThread = { id: string; token: string; vehicleId: string; registr
 export async function ensureChatIdentity() {
   await auth.authStateReady()
   const user = auth.currentUser ?? (await signInAnonymously(auth)).user
-  await user.getIdToken(true)
+  // Firebase manages token refresh automatically. Avoid forcing a network refresh
+  // on every chat send; the relay obtains the cached/current token when needed.
   return user.uid
 }
 
@@ -35,8 +36,10 @@ export async function sendChatMessage(token: string, threadId: string, text: str
   const uid = await ensureChatIdentity()
   const threadRef = doc(db, 'publicVehicles', token, 'chats', threadId)
   const message = await addDoc(collection(threadRef, 'messages'), { text: text.trim(), senderUid: uid, senderRole: role, createdAt: Date.now() })
-  await setDoc(threadRef, { lastMessage: text.trim(), lastSenderRole: role, updatedAt: Date.now() }, { merge: true })
+  // Start the fast push relay immediately after the message is persisted.
+  // Updating thread preview metadata can continue without delaying notification dispatch.
   void notifyParkMateRelay('CHAT_MESSAGE', message.path)
+  await setDoc(threadRef, { lastMessage: text.trim(), lastSenderRole: role, updatedAt: Date.now() }, { merge: true })
 }
 
 export function watchChatMessages(token: string, threadId: string, callback: (items: ChatMessage[]) => void, onError: (error: Error) => void) {
