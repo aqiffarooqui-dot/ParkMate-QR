@@ -1,5 +1,5 @@
 {
-  "versionName": "1.2.10-beta.5",
-  "versionCode": 34,
-  "releaseNotes": "BETA VERSION — Early-access build for testing. Settings now clearly explains available features, beta-only behaviour, device requirements and known limitations. Updated app information and developer details, plus ongoing notification relay validation and stability improvements. Report issues from Settings → Feedback & Bug Reports. OTA update is optional (download now or later); this release is not mandatory. Do not rely on beta features for safety-critical decisions."
+  "versionName": "1.2.10-beta.6",
+  "versionCode": 35,
+  "releaseNotes": "BETA VERSION — Early-access build for testing. Improved support conversation experience, notification handling and overall stability. Notification delivery depends on network access, device registration and notification permission. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions."
 }
