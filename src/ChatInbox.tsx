@@ -18,12 +18,18 @@ export default function ChatInbox({ uid, vehicles }: { uid: string; vehicles: Ve
     return watchChatMessages(selected.token, selected.id, setMessages, e => setError(e.message))
   }, [selected])
   useEffect(() => {
-    if (!selected || !messages.length || typeof document === 'undefined' || document.visibilityState !== 'visible') return
-    messages.filter(item => item.senderRole === 'visitor').forEach(item => {
-      void markChatMessageDelivered(selected.token, selected.id, item, true).catch(reason =>
-        console.warn('Could not update owner chat delivery status.', reason)
-      )
-    })
+    if (!selected || !messages.length || typeof document === 'undefined') return
+    const updateReceipts = () => {
+      if (document.visibilityState !== 'visible') return
+      messages.filter(item => item.senderRole === 'visitor').forEach(item => {
+        void markChatMessageDelivered(selected.token, selected.id, item, true).catch(reason =>
+          console.warn('Could not update owner chat delivery status.', reason)
+        )
+      })
+    }
+    updateReceipts()
+    document.addEventListener('visibilitychange', updateReceipts)
+    return () => document.removeEventListener('visibilitychange', updateReceipts)
   }, [selected, messages])
     async function reply(e: FormEvent) {
     e.preventDefault(); if (!selected || !draft.trim() || sending) return
