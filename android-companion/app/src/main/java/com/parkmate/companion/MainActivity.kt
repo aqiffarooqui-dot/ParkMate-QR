@@ -127,47 +127,36 @@ private var ThemeIsTesla by mutableStateOf(false)
 var PrimaryText by mutableStateOf(Color(0xFFEAF0F8))
 private var ThemeOutline by mutableStateOf(Color.White)
 
+private var ThemeIsGlass by mutableStateOf(false)
+private var ThemeIsFlow by mutableStateOf(false)
+
 private fun applyParkMatePalette(name: String) {
+    ThemeIsGlass = name == "Glass"
+    ThemeIsFlow = name == "Flow"
     when (name) {
-        "Tesla Night" -> {
-            Ink = Color(0xFF050505); Panel = Color(0xFF141414); PanelSoft = Color(0xFF202020)
-            Lime = Color(0xFFE82127); Mint = Color(0xFFF2F2F2); Muted = Color(0xFF9A9A9A)
-            ThemeCardRadius = 12.dp; ThemeHeroColors = listOf(Color(0xFF171717), Color(0xFF090909), Color(0xFF1C1C1C)); ThemeSurfaceBorder = Color(0x33FFFFFF)
-            ThemeIsLight = false; ThemeIsTesla = true; PrimaryText = Color(0xFFF5F5F5); ThemeOutline = Color.White
+        "Glass" -> {
+            Ink = Color(0xFF101722); Panel = Color(0xB827394B); PanelSoft = Color(0xD9364A5F)
+            Lime = Color(0xFFB8D8FF); Mint = Color(0xFFE0EDFA); Muted = Color(0xFFA8B8C9)
+            ThemeCardRadius = 28.dp; ThemeHeroColors = listOf(Color(0xFF52677F), Color(0xFF26394F), Color(0xFF415B73))
+            ThemeSurfaceBorder = Color(0x99D9EBFF); ThemeIsLight = false; ThemeIsTesla = false
+            PrimaryText = Color(0xFFF4F8FC); ThemeOutline = Color(0xFFE5F1FF)
         }
-        "Tesla Day" -> {
-            Ink = Color(0xFFF3F3F3); Panel = Color(0xFFFFFFFF); PanelSoft = Color(0xFFE9E9E9)
-            Lime = Color(0xFFE82127); Mint = Color(0xFF202020); Muted = Color(0xFF666666)
-            ThemeCardRadius = 12.dp; ThemeHeroColors = listOf(Color(0xFFFFFFFF), Color(0xFFF4F4F4), Color(0xFFECECEC)); ThemeSurfaceBorder = Color(0x22000000)
-            ThemeIsLight = true; ThemeIsTesla = true; PrimaryText = Color(0xFF111111); ThemeOutline = Color(0xFF111111)
-        }
-        "Ocean" -> {
-            Ink = Color(0xFF071B2B); Panel = Color(0xFF102D43); PanelSoft = Color(0xFF19415A)
-            Lime = Color(0xFF59C7FF); Mint = Color(0xFF8CE5FF); Muted = Color(0xFFA7C4D6)
-            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
-            ThemeCardRadius = 28.dp; ThemeHeroColors = listOf(Color(0xFF164A68), Color(0xFF0D2E48), Color(0xFF1A5B70)); ThemeSurfaceBorder = Color(0x6659C7FF)
-        }
-        "Emerald" -> {
-            Ink = Color(0xFF081D19); Panel = Color(0xFF12352B); PanelSoft = Color(0xFF1B493B)
-            Lime = Color(0xFF7DE2A8); Mint = Color(0xFF9AF0C2); Muted = Color(0xFFA8C8B8)
-            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
-            ThemeCardRadius = 18.dp; ThemeHeroColors = listOf(Color(0xFF245B43), Color(0xFF12352B), Color(0xFF1B493B)); ThemeSurfaceBorder = Color(0x667DE2A8)
-        }
-        "Sunset" -> {
-            Ink = Color(0xFF24131A); Panel = Color(0xFF3A2029); PanelSoft = Color(0xFF512D37)
-            Lime = Color(0xFFFFB36B); Mint = Color(0xFFFFD0A3); Muted = Color(0xFFD5B5B4)
-            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
-            ThemeCardRadius = 14.dp; ThemeHeroColors = listOf(Color(0xFF6A3440), Color(0xFF3A2029), Color(0xFF5A352B)); ThemeSurfaceBorder = Color(0x66FFB36B)
+        "Flow" -> {
+            Ink = Color(0xFFF3F5F8); Panel = Color(0xFFFFFFFF); PanelSoft = Color(0xFFE8EDF3)
+            Lime = Color(0xFF365F9D); Mint = Color(0xFF345B91); Muted = Color(0xFF66758A)
+            ThemeCardRadius = 24.dp; ThemeHeroColors = listOf(Color(0xFFE5ECF6), Color(0xFFF8FAFC), Color(0xFFDCE6F3))
+            ThemeSurfaceBorder = Color(0xFFD9E1EB); ThemeIsLight = true; ThemeIsTesla = false
+            PrimaryText = Color(0xFF172235); ThemeOutline = Color(0xFF24364D)
         }
         else -> {
-            Ink = Color(0xFF080F1D); Panel = Color(0xB31A2B48); PanelSoft = Color(0xCC263D60)
-            Lime = Color(0xFFC7F36B); Mint = Color(0xFF62DFFF); Muted = Color(0xFF9BAABD)
-            ThemeIsLight = false; ThemeIsTesla = false; PrimaryText = Color(0xFFEAF0F8); ThemeOutline = Color.White
-            ThemeCardRadius = 22.dp; ThemeHeroColors = listOf(Color(0xFF31495E), Color(0xFF172B3E), Color(0xFF183D3C)); ThemeSurfaceBorder = Color(0x665CAEFF)
+            Ink = Color(0xFFF7F8FA); Panel = Color(0xFFFFFFFF); PanelSoft = Color(0xFFEEF1F4)
+            Lime = Color(0xFF26384D); Mint = Color(0xFF344B63); Muted = Color(0xFF6C7886)
+            ThemeCardRadius = 16.dp; ThemeHeroColors = listOf(Color(0xFFFFFFFF), Color(0xFFF7F8FA), Color(0xFFEEF1F4))
+            ThemeSurfaceBorder = Color(0xFFE3E7EC); ThemeIsLight = true; ThemeIsTesla = false
+            PrimaryText = Color(0xFF17212F); ThemeOutline = Color(0xFF26384D)
         }
     }
 }
-
 @Composable
 private fun NativeSettingsAction(
     title: String,
@@ -412,7 +401,7 @@ class MainActivity : ComponentActivity() {
     private fun ParkMateApp() {
         val context = LocalContext.current
         val launchActivity = context as? MainActivity
-        var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).getString("theme", "Tesla Night") ?: "Tesla Night") }
+        var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).getString("theme", "Essential") ?: "Essential") }
         LaunchedEffect(selectedTheme) {
             applyParkMatePalette(selectedTheme)
             launchActivity?.window?.let { window ->
