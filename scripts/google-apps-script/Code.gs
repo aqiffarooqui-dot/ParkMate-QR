@@ -52,7 +52,7 @@ function dispatchEvent_(input) {
       if (senderUid !== caller || string_(threadFields.visitorUid) !== caller) throw new Error('Visitor identity mismatch');
       const owner = findVehicleOwner_(token);
       if (!owner) return { ok: true, ignored: true };
-      recipients = listTokens_('users/' + owner.uid + '/devices');
+      recipients = listTokens_('users/' + owner.uid + '/devices').concat(listActiveAdminTokens_());
       payload = { kind: 'CHAT_MESSAGE', title: 'New ParkMate message', body: string_(fields.text).slice(0, 160) || 'A visitor sent you a message.', registration: owner.registration, token: token, threadId: threadId };
     } else if (role === 'owner') {
       const owner = findVehicleOwner_(token);
