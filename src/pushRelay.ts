@@ -21,34 +21,52 @@ const relayUrl = import.meta.env.VITE_PARKMATE_EVENT_RELAY_URL
  * Best-effort fast push path. Firestore remains the source of truth and the
  * scheduled GitHub worker remains the retry/fallback path.
  */
-export async function notifyParkMateRelay(kind: 'CHAT_MESSAGE' | 'PARKING_REPORT' | 'HIGH_LEVEL_ALERT' | 'ADMIN_ALERT' | 'ADMIN_CONVERSATION_MESSAGE' | 'ADMIN_ACTIVITY', path: string) {
+export async function notifyParkMateRelay(kind: 'CHAT_MESSAGE' | 'PARKING_REPORT' | 'HIGH_LEVEL_ALERT' | 'ADMIN_ALERT' | 'ADMIN_CONVERSATION_MESSAGE' | 'ADMIN_ACTIVITY', path: string): Promise<boolean> {
   if (!relayUrl) {
-    console.warn('ParkMate push relay is not configured in this website build (VITE_PARKMATE_EVENT_RELAY_URL is empty).')
-    return
+    console.error('ParkMate relay NOT SENT: VITE_PARKMATE_EVENT_RELAY_URL is empty in this website build.', { kind, path })
+    return false
   }
 
   try {
     await auth.authStateReady()
     const user = auth.currentUser
     if (!user) {
-      console.warn('ParkMate push relay skipped: no signed-in Firebase identity is available for', kind)
-      return
+      console.error('ParkMate relay NOT SENT: Firebase identity is missing after auth initialization.', { kind, path })
+      return false
     }
 
     const idToken = await user.getIdToken()
+    const body = JSON.stringify({ kind, path, idToken })
+    console.info('ParkMate relay dispatch starting:', { kind, path, uid: user.uid })
     await fetch(relayUrl, {
       method: 'POST',
       mode: 'no-cors',
+      redirect: 'follow',
+      credentials: 'omit',
+      cache: 'no-store',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ kind, path, idToken }),
+      body,
       keepalive: true,
     })
-    // no-cors intentionally hides the response; this confirms only that the
-    // browser accepted the request, not that Apps Script or FCM delivered it.
-    console.info('ParkMate push relay request queued:', kind)
+    // no-cors intentionally hides the Apps Script response. This confirms only
+    // that the browser queued the request, not that FCM delivered the message.
+    console.info('ParkMate relay request handed to browser:', { kind, path })
+    return true
   } catch (error) {
-    // The periodic GitHub Actions worker is the fallback; never fail a chat/report
-    // submission just because the best-effort push relay is unavailable.
-    console.warn('ParkMate push relay unavailable; scheduled fallback will retry.', error)
+    // Retry the hand-off with sendBeacon if fetch is interrupted during navigation.
+    try {
+      const body = JSON.stringify({ kind, path, idToken: await auth.currentUser?.getIdToken() })
+      const queued = typeof navigator !== 'undefined' && navigator.sendBeacon
+        ? navigator.sendBeacon(relayUrl, new Blob([body], { type: 'text/plain;charset=utf-8' }))
+        : false
+      if (queued) {
+        console.warn('ParkMate relay handed to sendBeacon after fetch error:', { kind, path })
+        return true
+      }
+    } catch (beaconError) {
+      console.error('ParkMate sendBeacon fallback failed:', beaconError)
+    }
+    console.error('ParkMate relay request failed before reaching Apps Script:', { kind, path, error })
+    return false
   }
 }
