@@ -52,6 +52,10 @@ jobs:
           test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          if printf "%s" "$RELEASE_NOTES" | grep -Eiq "admin|administrator"; then
+            echo "::error::Public release notes cannot contain internal-only administration details."
+            exit 1
+          fi
           echo "RELEASE_NOTES=$RELEASE_NOTES" >> "$GITHUB_ENV"
 
       - name: Validate release version
