@@ -1145,7 +1145,7 @@ class MainActivity : ComponentActivity() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PERSONALIZE", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 CardBlock {
-                    NativeSettingsAction("Appearance & themes", "Midnight, Ocean, Emerald and Sunset styles", "Change theme", onAppearance)
+                    NativeSettingsAction("Appearance & themes", "Essential, Glass and Flow interface styles", "Change theme", onAppearance)
                     HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     NativeSettingsAction("Premium app icons", "Five exclusive launcher styles for Pro members", "Customize icon", onAppIcons, highlight = true)
                 }
