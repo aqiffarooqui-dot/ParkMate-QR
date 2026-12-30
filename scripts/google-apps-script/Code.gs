@@ -92,15 +92,15 @@ function dispatchEvent_(input) {
     if (p[0] === 'betaFeedbackReports') {
       if (string_(fields.reporterUid) !== caller) throw new Error('Feedback reporter identity mismatch');
       title = 'New ParkMate beta feedback';
-      body = (string_(fields.category, 'Feedback') + ': ' + string_(fields.title, 'New report')).slice(0, 160);
+      body = ((string_(fields.category) || 'Feedback') + ': ' + (string_(fields.title) || 'New report')).slice(0, 160);
     } else if (p[0] === 'premiumRequests') {
       if (string_(fields.uid) !== caller) throw new Error('Payment request identity mismatch');
       title = 'New premium payment request';
-      body = (string_(fields.plan, 'Plan') + ' plan payment submitted by ' + string_(fields.email, 'a user')).slice(0, 160);
+      body = ((string_(fields.plan) || 'Plan') + ' plan payment submitted by ' + (string_(fields.email) || 'a user')).slice(0, 160);
     } else if (p[0] === 'publicAbuseReports') {
       if (string_(fields.reporterUid) !== caller) throw new Error('Abuse report reporter identity mismatch');
       title = 'New public QR abuse report';
-      body = (string_(fields.reason, 'QR report') + ': ' + string_(fields.details)).slice(0, 160);
+      body = ((string_(fields.reason) || 'QR report') + ': ' + string_(fields.details)).slice(0, 160);
     } else {
       throw new Error('Unsupported admin activity collection');
     }
