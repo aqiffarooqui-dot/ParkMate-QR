@@ -7,10 +7,19 @@ const relayUrl = import.meta.env.VITE_PARKMATE_EVENT_RELAY_URL
  * scheduled GitHub worker remains the retry/fallback path.
  */
 export async function notifyParkMateRelay(kind: 'CHAT_MESSAGE' | 'PARKING_REPORT' | 'HIGH_LEVEL_ALERT' | 'ADMIN_ALERT', path: string) {
-  if (!relayUrl) return
-  const user = auth.currentUser
-  if (!user) return
+  if (!relayUrl) {
+    console.warn('ParkMate push relay is not configured in this website build (VITE_PARKMATE_EVENT_RELAY_URL is empty).')
+    return
+  }
+
   try {
+    await auth.authStateReady()
+    const user = auth.currentUser
+    if (!user) {
+      console.warn('ParkMate push relay skipped: no signed-in Firebase identity is available for', kind)
+      return
+    }
+
     const idToken = await user.getIdToken()
     await fetch(relayUrl, {
       method: 'POST',
@@ -19,6 +28,9 @@ export async function notifyParkMateRelay(kind: 'CHAT_MESSAGE' | 'PARKING_REPORT
       body: JSON.stringify({ kind, path, idToken }),
       keepalive: true,
     })
+    // no-cors intentionally hides the response; this confirms only that the
+    // browser accepted the request, not that Apps Script or FCM delivered it.
+    console.info('ParkMate push relay request queued:', kind)
   } catch (error) {
     // The periodic GitHub Actions worker is the fallback; never fail a chat/report
     // submission just because the best-effort push relay is unavailable.
