@@ -608,6 +608,7 @@ class MainActivity : ComponentActivity() {
                                 add(Triple(16, "Inbox", Icons.Default.Notifications))
                                 add(Triple(1, "Garage", Icons.Default.DirectionsCar))
                                 add(Triple(15, "Safety", Icons.Default.Security))
+                                if (isAdmin) add(Triple(6, "Admin", Icons.Default.Security))
                                 add(Triple(7, "Account", Icons.Default.AccountCircle))
                             }
                             destinations.forEach { (destination, label, icon) ->
@@ -3403,7 +3404,11 @@ class MainActivity : ComponentActivity() {
                                         val role = if (adminConversation) { if (isAdminUser) "admin" else "user" } else "owner"
                                         threadRef.collection("messages").add(mapOf("text" to text, "senderUid" to sender, "senderRole" to role, "createdAt" to now))
                                             .addOnSuccessListener { messageDoc ->
-                                                if (!adminConversation && role == "owner") dispatchParkMateEvent("CHAT_MESSAGE", messageDoc.path)
+                                                if (adminConversation) {
+                                                    dispatchParkMateEvent("ADMIN_CONVERSATION_MESSAGE", messageDoc.path)
+                                                } else if (role == "owner") {
+                                                    dispatchParkMateEvent("CHAT_MESSAGE", messageDoc.path)
+                                                }
                                                 draft = ""
                                                 threadRef.update(
                                                     if (adminConversation) mapOf("lastMessage" to text, "lastSenderRole" to role, "lastMessageAt" to now, "updatedAt" to now)
