@@ -429,7 +429,7 @@ class MainActivity : ComponentActivity() {
             mutableStateOf(
                 context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE)
                     .getString("theme", "Mono Minimal")
-                    .let { saved -> if (saved in setOf("Mono Minimal", "Liquid Glass", "Aurora", "Obsidian", "Flow", "Ember")) saved ?: "Mono Minimal" else "Mono Minimal" }
+                    .let { saved -> if (saved in setOf("Mono Minimal", "Liquid Glass", "Aurora", "Opal")) saved ?: "Mono Minimal" else "Mono Minimal" }
             )
         }
         LaunchedEffect(selectedTheme) {
