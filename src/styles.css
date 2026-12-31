@@ -1875,3 +1875,35 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
     --admin-border:#354a68;--admin-accent:#72a9ff;--admin-accent-contrast:#102341;color-scheme:dark;
   }
 }
+
+
+/* Explicit Day/Night variants for every Admin theme */
+.app-shell.theme-aurora.appearance-light #admin-control-centre,
+.app-shell.theme-aurora.appearance-system #admin-control-centre{
+  --admin-bg:#e9f7f6;--admin-panel:rgba(255,255,255,.88);--admin-card:#fff;
+  --admin-text:#153b3b;--admin-muted:#527575;--admin-border:#c6e5e1;
+  --admin-accent:#087f78;--admin-accent-contrast:#fff;color-scheme:light;
+}
+.app-shell.theme-aurora.appearance-dark #admin-control-centre{
+  --admin-bg:#10262f;--admin-panel:#142f39;--admin-card:#1a3a45;
+  --admin-text:#effffc;--admin-muted:#b1d2cc;--admin-border:#315b60;
+  --admin-accent:#65dfcf;--admin-accent-contrast:#103039;color-scheme:dark;
+}
+.app-shell.theme-essential.appearance-dark #admin-control-centre{
+  --admin-bg:#111827;--admin-panel:#172235;--admin-card:#1e2b40;
+  --admin-text:#f2f5fa;--admin-muted:#b2bfd0;--admin-border:#35445a;
+  --admin-accent:#b8c8dc;--admin-accent-contrast:#172235;color-scheme:dark;
+}
+.app-shell.theme-essential.appearance-system #admin-control-centre{color-scheme:light dark}
+@media(prefers-color-scheme:dark){
+  .app-shell.theme-aurora.appearance-system #admin-control-centre{
+    --admin-bg:#10262f;--admin-panel:#142f39;--admin-card:#1a3a45;
+    --admin-text:#effffc;--admin-muted:#b1d2cc;--admin-border:#315b60;
+    --admin-accent:#65dfcf;--admin-accent-contrast:#103039;color-scheme:dark;
+  }
+  .app-shell.theme-essential.appearance-system #admin-control-centre{
+    --admin-bg:#111827;--admin-panel:#172235;--admin-card:#1e2b40;
+    --admin-text:#f2f5fa;--admin-muted:#b2bfd0;--admin-border:#35445a;
+    --admin-accent:#b8c8dc;--admin-accent-contrast:#172235;color-scheme:dark;
+  }
+}
