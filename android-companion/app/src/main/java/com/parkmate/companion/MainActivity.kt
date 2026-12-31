@@ -1585,7 +1585,7 @@ class MainActivity : ComponentActivity() {
                     Text("Open owner support chats")
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Active users", "Reported issues", "Broadcast & messages", "Beta feedback").forEach { section ->
+                    listOf("Active users", "Reported issues", "Broadcast & messages", "Support chats", "App updates", "Beta feedback").forEach { section ->
                         FilterChip(
                             selected = adminSection == section,
                             onClick = { adminSection = section },
@@ -1814,6 +1814,10 @@ class MainActivity : ComponentActivity() {
                     }
                     if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
                     }
+                } else if (adminSection == "Support chats") {
+                    NativeChatInboxScreen(adminOnly = true, modifier = Modifier.weight(1f))
+                } else if (adminSection == "App updates") {
+                    NativeAdminAppUpdatesPanel(modifier = Modifier.weight(1f))
                 } else if (adminSection == "Beta feedback") {
                     NativeBetaFeedbackInboxScreen()
                 } else {
@@ -3412,7 +3416,12 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun NativeChatInboxScreen(requestedConversationId: String? = null, onConversationOpened: () -> Unit = {}) {
+    private fun NativeChatInboxScreen(
+        requestedConversationId: String? = null,
+        onConversationOpened: () -> Unit = {},
+        adminOnly: Boolean = false,
+        modifier: Modifier = Modifier
+    ) {
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
         val uid = auth.currentUser?.uid
@@ -3448,13 +3457,13 @@ class MainActivity : ComponentActivity() {
             if (token == null || vehicle.getBoolean("qrDisabled") == true) null
             else token to (vehicle.getString("registration") ?: "Vehicle")
         }
-        DisposableEffect(uid, chatVehicles) {
+        DisposableEffect(uid, chatVehicles, adminOnly) {
             val listeners = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
             if (uid.isNullOrBlank()) {
                 conversations = emptyList()
                 onDispose { }
             } else {
-                chatVehicles.forEach { (token, registration) ->
+                if (!adminOnly) chatVehicles.forEach { (token, registration) ->
                     val listener = db.collection("publicVehicles").document(token).collection("chats")
                         .orderBy("updatedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
                         .addSnapshotListener { snapshot, error ->
@@ -3477,16 +3486,19 @@ class MainActivity : ComponentActivity() {
                         }
                     listeners.add(listener)
                 }
-                if (chatVehicles.isEmpty() && !isAdminUser) {
-                    conversations = conversations.filter { it["kind"] == "admin" }
+                if (adminOnly) status = "Admin support inbox · live conversations."
+                else if (chatVehicles.isEmpty() && !isAdminUser) {
+                    conversations = conversations.filterNot { it["kind"] != "admin" }
                     status = "No active vehicle QR found. Your ParkMate support conversations remain available below."
                 }
                 onDispose { listeners.forEach { it.remove() } }
             }
         }
-        DisposableEffect(uid, isAdminUser, selected?.get("id")) {
-            if (uid.isNullOrBlank()) onDispose { }
-            else {
+        DisposableEffect(uid, isAdminUser, selected?.get("id"), adminOnly) {
+            if (uid.isNullOrBlank() || (adminOnly && !isAdminUser)) {
+                if (adminOnly && !isAdminUser) { conversations = emptyList(); status = "Administrator access required." }
+                onDispose { }
+            } else {
                 val query = if (isAdminUser) db.collection("adminConversations")
                     else db.collection("adminConversations").whereEqualTo("uid", uid)
                 val listener = query.addSnapshotListener { snapshot, error ->
@@ -3597,10 +3609,22 @@ class MainActivity : ComponentActivity() {
                 ref.collection("messages").get().addOnSuccessListener { snap -> val batch = db.batch(); snap.documents.forEach { batch.delete(it.reference) }; batch.commit().addOnSuccessListener { ref.delete().addOnCompleteListener { remaining--; if (remaining == 0) { selected = null; status = "All conversations deleted."; clearAllChats = false } } } }
             }
         }) { Text("Delete all") } }, dismissButton = { TextButton(onClick = { clearAllChats = false }) { Text("Cancel") } })
-        Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 56.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { SectionTitle(if (isAdminUser) "Support & vehicle chat" else "Vehicle chat", if (isAdminUser) "Reply to QR owners in open support conversations, or respond to visitors." else "Reply to visitors who contact you through your QR sticker.") }; TextButton(onClick = { clearAllChats = true }, enabled = conversations.isNotEmpty()) { Text("Delete all", color = Color(0xFFFF9999)) } }
-            if (conversations.isEmpty()) {
-                CardBlock { Text("No conversations yet", color = PrimaryText, fontWeight = FontWeight.Bold); Text("When a visitor starts a chat from your vehicle QR, it will appear here.", color = Muted, fontSize = 12.sp) }
+        Column(modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 56.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    SectionTitle(
+                        if (adminOnly) "Admin support inbox" else if (isAdminUser) "Support & vehicle chat" else "Vehicle chat",
+                        if (adminOnly) "Continue every private user conversation from the Admin Centre. History stays saved and updates live."
+                        else if (isAdminUser) "Reply to QR owners in open support conversations, or respond to visitors."
+                        else "Reply to visitors who contact you through your QR sticker."
+                    )
+                }
+                if (!adminOnly) TextButton(onClick = { clearAllChats = true }, enabled = conversations.isNotEmpty()) { Text("Delete all", color = Color(0xFFFF9999)) }
+            }
+            if (adminOnly && !isAdminUser) {
+                CardBlock { Text("Admin access required", color = PrimaryText, fontWeight = FontWeight.Bold); Text("Only an authorised ParkMate administrator can open this inbox.", color = Muted, fontSize = 12.sp) }
+            } else if (conversations.isEmpty()) {
+                CardBlock { Text("No conversations yet", color = PrimaryText, fontWeight = FontWeight.Bold); Text(if (adminOnly) "New private user messages and support threads will appear here." else "When a visitor starts a chat from your vehicle QR, it will appear here.", color = Muted, fontSize = 12.sp) }
             } else {
                 Text("INBOX · ${conversations.size}", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
