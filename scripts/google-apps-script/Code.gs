@@ -239,7 +239,12 @@ function listAllUserTokens_() {
   users.forEach(user => {
     const parts = String(user.name || '').split('/');
     const uid = parts[parts.length - 1];
-    if (uid) listTokens_('users/' + uid + '/devices').forEach(token => tokens.push(token));
+    if (!uid) return;
+    // Match Firestore activeAccount(): users without an access override remain enabled,
+    // while explicitly disabled accounts are excluded from broadcasts.
+    const access = getDocument_('accountAccess/' + uid);
+    if (access && !bool_(access.fields && access.fields.enabled)) return;
+    listTokens_('users/' + uid + '/devices').forEach(token => tokens.push(token));
   });
   return Array.from(new Set(tokens));
 }
