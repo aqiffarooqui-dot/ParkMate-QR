@@ -1061,3 +1061,68 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
 .theme-opal .eyebrow,.theme-opal .plate{color:#657db5}
 .theme-opal .muted,.theme-opal .vehicle-info p{color:#68758b}
 .theme-opal input,.theme-opal select,.theme-opal textarea{background:#fff;color:#202a3c;border-color:#d9deeb}
+
+
+/* Opal surfaces extend through inbox, chat and private admin tools. */
+.theme-opal .notification-center,
+.theme-opal .admin-inline,
+.theme-opal .admin-reports,
+.theme-opal .admin-report-card,
+.theme-opal .admin-inline .admin-reports,
+.theme-opal .admin-inline .admin-report-card {
+  color:#263249;background:rgba(255,255,255,.84);border-color:#dfe3ef;box-shadow:0 8px 26px rgba(43,53,83,.06)
+}
+.theme-opal .notification-heading h2,
+.theme-opal .notification-copy h3,
+.theme-opal .admin-inline-heading h2,
+.theme-opal .admin-report-heading h2,
+.theme-opal .admin-report-card h3,
+.theme-opal .admin-report-top,
+.theme-opal .admin-report-details {color:#263249}
+.theme-opal .notification-heading p:not(.eyebrow),
+.theme-opal .notification-copy small,
+.theme-opal .notification-copy time,
+.theme-opal .notification-empty p,
+.theme-opal .admin-inline-heading p:last-child,
+.theme-opal .admin-report-meta,
+.theme-opal .admin-report-top time,
+.theme-opal .admin-reviewed-note {color:#69768c}
+.theme-opal .notification-item,
+.theme-opal .notification-empty,
+.theme-opal .parking-location-panel {background:#f6f7fb;border-color:#dfe3ef;color:#263249}
+.theme-opal .notification-copy p,
+.theme-opal .notification-empty {color:#46536a}
+.theme-opal .notification-heading>span {background:#e8ecf7;color:#536b9c}
+.theme-opal .parkmate-chat-thread {background:#fff;border-color:#dfe3ed;color:#263249}
+.theme-opal .parkmate-chat-thread.active {background:#edf0fa;border-color:#8295c6}
+.theme-opal .parkmate-chat-title {border-color:#dfe3ed;color:#263249}
+.theme-opal .parkmate-chat-bubble {background:#edf0f6;color:#27334a}
+.theme-opal .parkmate-chat-bubble.mine {background:#e4edf9;color:#263b5c}
+.theme-opal .parkmate-chat-message-status {color:#657ba8}
+.theme-opal .admin-inline-heading .admin-link-button,
+.theme-opal .premium-admin-tabs button {color:#46536a;border-color:#d6dceb}
+.theme-opal .premium-admin-tabs button.active {background:#657db5;color:#fff;border-color:#657db5}
+.theme-opal .admin-inline .admin-report-card {background:#f6f7fb;border-color:#e0e4ee}
+.theme-opal .admin-report-meta {border-color:#e0e4ee}
+.theme-opal .admin-report-meta code,
+.theme-opal .admin-setup code {color:#657db5}
+.theme-opal .admin-report-heading select {background:#fff;color:#263249;border-color:#d6dceb}
+.theme-opal .admin-stats article {background:#fff;border-color:#e0e4ee;color:#263249}
+.theme-opal .admin-stats small {color:#69768c}
+.theme-opal .premium-admin-tabs {scrollbar-width:thin;scrollbar-color:#aab5d0 transparent}
+.theme-opal .premium-admin-tabs::-webkit-scrollbar,
+.theme-opal .parkmate-chat-list::-webkit-scrollbar,
+.theme-opal .parkmate-chat-messages::-webkit-scrollbar,
+.theme-opal .notification-list::-webkit-scrollbar {height:4px;width:4px}
+.theme-opal .premium-admin-tabs::-webkit-scrollbar-thumb,
+.theme-opal .parkmate-chat-list::-webkit-scrollbar-thumb,
+.theme-opal .parkmate-chat-messages::-webkit-scrollbar-thumb,
+.theme-opal .notification-list::-webkit-scrollbar-thumb {background:#aab5d0;border-radius:99px}
+
+.app-shell .parkmate-chat-list,
+.app-shell .parkmate-chat-messages,
+.app-shell .notification-list,
+.app-shell .premium-admin-tabs {
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
