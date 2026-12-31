@@ -683,7 +683,7 @@ class MainActivity : ComponentActivity() {
                             .navigationBarsPadding()
                             .padding(horizontal = if (ThemeIsFlow) 0.dp else if (ThemeIsGlass) 12.dp else 16.dp, vertical = if (ThemeIsFlow) 0.dp else 6.dp),
                         shape = RoundedCornerShape(if (ThemeIsGlass) 34.dp else if (ThemeIsFlow) 26.dp else 18.dp),
-                        color = when { ThemeIsGlass -> Panel.copy(alpha = 0.62f); ThemeIsAurora -> Panel.copy(alpha = 0.94f); ThemeIsOpal -> Color.White.copy(alpha = 0.86f); ThemeIsFlow -> Panel; else -> Panel },
+                        color = when { ThemeIsGlass -> Panel.copy(alpha = 0.62f); ThemeIsAurora -> Panel.copy(alpha = 0.94f); ThemeIsOpal -> if (ThemeIsLight) Color.White.copy(alpha = 0.86f) else Panel.copy(alpha = 0.9f); ThemeIsFlow -> Panel; else -> Panel },
                         border = androidx.compose.foundation.BorderStroke(if (ThemeIsGlass || ThemeIsAurora || ThemeIsOpal) 1.4.dp else 1.dp, ThemeSurfaceBorder),
                         shadowElevation = if (ThemeIsGlass) 22.dp else if (ThemeIsAurora) 10.dp else if (ThemeIsOpal || ThemeIsFlow) 0.dp else 0.dp
                     ) {
@@ -3821,7 +3821,7 @@ class MainActivity : ComponentActivity() {
                 .then(when {
                     ThemeIsGlass -> Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.78f), Panel.copy(alpha = 0.48f), PanelSoft.copy(alpha = 0.72f))))
                     ThemeIsAurora -> Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.96f), PanelSoft.copy(alpha = 0.88f), Panel.copy(alpha = 0.94f))))
-                    ThemeIsOpal -> Modifier.background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.96f), Panel.copy(alpha = 0.9f), PanelSoft.copy(alpha = 0.92f))))
+                    ThemeIsOpal -> Modifier.background(Brush.linearGradient(if (ThemeIsLight) listOf(Color.White.copy(alpha = 0.96f), Panel.copy(alpha = 0.9f), PanelSoft.copy(alpha = 0.92f)) else listOf(Panel.copy(alpha = 0.96f), PanelSoft.copy(alpha = 0.88f), Panel.copy(alpha = 0.94f))))
                     else -> Modifier.background(Panel)
                 })
                 .border(if (ThemeIsGlass || ThemeIsAurora || ThemeIsOpal) 1.2.dp else 1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
