@@ -37,10 +37,14 @@ class ParkMateMessagingService : FirebaseMessagingService() {
             "CHAT_MESSAGE" -> showChatNotification(message.data)
             "PARKING_REPORT" -> showParkingReportNotification(message.data)
             "ADMIN_ALERT" -> {
-                val title = message.data["title"] ?: "ParkMate administrator alert"
-                val body = message.data["body"] ?: "Please review an important update about your vehicle QR."
-                val registration = message.data["registration"] ?: "Your vehicle"
-                showHighAlert(title, "$registration · $body", message.data["reportId"])
+                val title = message.data["title"] ?: "ParkMate Team"
+                val body = message.data["body"] ?: "You have a new ParkMate update."
+                if (message.data["conversationType"] == "admin-direct" || message.data["conversationType"] == "admin-broadcast") {
+                    showAdminMessage(title, body, message.data["messageId"] ?: message.data["broadcastId"] ?: title)
+                } else {
+                    val registration = message.data["registration"] ?: "Your vehicle"
+                    showHighAlert(title, "$registration · $body", message.data["reportId"])
+                }
             }
             else -> return
         }
@@ -108,6 +112,41 @@ class ParkMateMessagingService : FirebaseMessagingService() {
             .apply { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) setSound(sound) }
             .build()
         manager.notify(threadId.hashCode(), notification)
+    }
+
+    private fun showAdminMessage(title: String, body: String, eventId: String) {
+        val manager = getSystemService(NotificationManager::class.java)
+        val channelId = "parkmate_chat_messages_v3"
+        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(NotificationChannel(
+                channelId, "ParkMate message notifications", NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Private messages and announcements from ParkMate Team"
+                enableVibration(true)
+                setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            })
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("openInbox", true)
+        }
+        val pending = PendingIntent.getActivity(this, eventId.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.sym_action_chat)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .apply { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) setSound(sound) }
+            .build()
+        manager.notify(eventId.hashCode(), notification)
     }
 
     private fun showParkingReportNotification(data: Map<String, String>) {
