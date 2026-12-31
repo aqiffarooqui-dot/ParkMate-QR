@@ -20,6 +20,7 @@ const android = read('android-companion/app/src/main/java/com/parkmate/companion
 const manifest = read('android-companion/app/src/main/AndroidManifest.xml');
 const gradle = read('android-companion/app/build.gradle.kts');
 const workflow = read('.github/workflows/free-push-notifications.yml');
+const otaRelease = read('.github/workflows/release-android-ota.yml');
 
 // Server-side FCM: background-compatible notification + data, Android high priority.
 has(worker, /sendEachForMulticast/, 'Worker must send through Firebase Admin multicast.');
@@ -59,5 +60,6 @@ has(gradle, /firebase-messaging/, 'Android Firebase Messaging dependency is requ
 // not the instant path; the Apps Script relay remains the event-driven path.
 has(workflow, /schedule:[\s\S]*cron:\s*"\*\/5 \* \* \* \*"/, 'Free scheduled fallback must remain enabled.');
 has(workflow, /workflow_dispatch/, 'Worker must remain manually runnable.');
+has(otaRelease, /node scripts\/notification-core-contract\.test\.cjs/, 'Every signed OTA release must pass the notification core contract before building/publishing.');
 
 console.log('PASS: ParkMate notification core contract checks passed.');
