@@ -5,7 +5,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
 const requiredFunctions = [
   'doPost', 'dispatchEvent_', 'verifyFirebaseIdToken_', 'findVehicleOwner_',
-  'listTokens_', 'listActiveAdminTokens_', 'getDocument_', 'firestoreRequest_', 'accessToken_',
+  'listTokens_', 'listAllUserTokens_', 'listActiveAdminTokens_', 'getDocument_', 'firestoreRequest_', 'accessToken_',
   'sendFcm_', 'claimDispatch_', 'finishDispatch_', 'testParkMateRelaySetup',
   'string_', 'bool_', 'sha256_', 'json_'
 ];
@@ -26,4 +26,19 @@ if (!source.includes('ScriptApp.getOAuthToken()')) {
 if (source.includes('PARKMATE_SERVICE_ACCOUNT_JSON')) {
   throw new Error('Obsolete service-account JSON configuration must not be present');
 }
-process.stdout.write('Apps Script source validation passed (' + declared.size + ' functions).\n');
+const requiredRelayContracts = [
+  ["direct-message event", "ADMIN_DIRECT_MESSAGE"],
+  ["broadcast event", "ADMIN_BROADCAST"],
+  ["support conversation event", "ADMIN_CONVERSATION_MESSAGE"],
+  ["vehicle chat event", "CHAT_MESSAGE"],
+  ["active-admin authorization", "adminUsers/' + caller"],
+  ["direct recipient device routing", "users/' + p[1] + '/devices"],
+  ["broadcast device pagination", "listAllUserTokens_()"],
+  ["disabled-account broadcast exclusion", "accountAccess/"],
+  ["high-priority FCM delivery", "priority: 'HIGH'"],
+  ["FCM retry state", "partial_failed"]
+];
+for (const [label, marker] of requiredRelayContracts) {
+  if (!source.includes(marker)) throw new Error("Missing Apps Script relay contract: " + label);
+}
+process.stdout.write('Apps Script source validation passed (' + declared.size + ' functions and relay contracts).\n');

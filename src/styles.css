@@ -976,3 +976,220 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
   line-height: 1.35;
   text-align: right;
 }
+
+/* Essential is intentionally a genuinely flat baseline: no inherited elevation or text shadows. */
+.theme-essential,
+.theme-essential *,
+.theme-essential *::before,
+.theme-essential *::after {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+.theme-essential .topbar,
+.theme-essential .dashboard-nav,
+.theme-essential .settings-panel,
+.theme-essential .panel,
+.theme-essential .vehicle-card,
+.theme-essential .stat-card,
+.theme-essential .membership-highlight,
+.theme-essential .hero-art,
+.theme-essential .qr-modal,
+.theme-essential .care-dashboard {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Mobile navigation: respect gesture areas and keep every destination reachable on compact screens. */
+.app-shell .dashboard-nav {
+  box-sizing: border-box;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(132,153,177,.55) transparent;
+}
+.app-shell .dashboard-nav button {
+  flex: 0 0 auto;
+  min-height: 42px;
+  white-space: nowrap;
+}
+.app-shell .dashboard-nav::-webkit-scrollbar { height: 4px; }
+.app-shell .dashboard-nav::-webkit-scrollbar-thumb {
+  background: rgba(132,153,177,.55);
+  border-radius: 99px;
+}
+@media (max-width: 640px) {
+  .app-shell .dashboard-nav {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 4px;
+    padding-bottom: max(7px, env(safe-area-inset-bottom, 0px));
+  }
+  .app-shell .dashboard-nav button {
+    flex: 1 0 auto;
+    min-width: max-content;
+    padding-inline: 10px;
+  }
+}
+
+/* Make horizontally scrollable navigation predictable for touch and keyboard users. */
+.app-shell .dashboard-nav {
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 12px;
+}
+.app-shell .dashboard-nav button {
+  scroll-snap-align: center;
+}
+.app-shell .dashboard-nav button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+
+/* Opal: a complete pearl-light appearance paired with the native Android theme. */
+.theme-opal{background:radial-gradient(ellipse at 12% 0%,#e8e7f7 0,transparent 38%),radial-gradient(ellipse at 92% 12%,#e1edf5 0,transparent 42%),#f5f6fa;color:#202a3c}
+.theme-opal .vehicle-switcher,.theme-opal .settings-panel,.theme-opal .panel,.theme-opal .vehicle-card,.theme-opal .stat-card,.theme-opal .membership-highlight{background:rgba(255,255,255,.88);border:1px solid #dfe2ed;box-shadow:0 8px 28px rgba(43,53,83,.07)}
+.theme-opal .topbar{background:rgba(248,249,253,.82);border-color:#dfe2ed;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.theme-opal .dashboard-nav{background:rgba(255,255,255,.76);border:1px solid #d9deeb;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 10px 30px rgba(45,54,82,.10)}
+.theme-opal .dashboard-nav button{color:#69758a}
+.theme-opal .dashboard-nav button.active,.theme-opal .theme-option.active{background:linear-gradient(135deg,#657db5,#8798ca);color:#fff;box-shadow:0 4px 12px rgba(101,125,181,.22)}
+.theme-opal .theme-option{background:#fff;color:#46536a;border-color:#dfe2ed}
+.theme-opal .hero-art{background:linear-gradient(145deg,#eeedf9,#e5eff5);border:1px solid #dfe2ed;filter:none;box-shadow:none}
+.theme-opal .eyebrow,.theme-opal .plate{color:#657db5}
+.theme-opal .muted,.theme-opal .vehicle-info p{color:#68758b}
+.theme-opal input,.theme-opal select,.theme-opal textarea{background:#fff;color:#202a3c;border-color:#d9deeb}
+
+
+/* Opal surfaces extend through inbox, chat and private admin tools. */
+.theme-opal .notification-center,
+.theme-opal .admin-inline,
+.theme-opal .admin-reports,
+.theme-opal .admin-report-card,
+.theme-opal .admin-inline .admin-reports,
+.theme-opal .admin-inline .admin-report-card {
+  color:#263249;background:rgba(255,255,255,.84);border-color:#dfe3ef;box-shadow:0 8px 26px rgba(43,53,83,.06)
+}
+.theme-opal .notification-heading h2,
+.theme-opal .notification-copy h3,
+.theme-opal .admin-inline-heading h2,
+.theme-opal .admin-report-heading h2,
+.theme-opal .admin-report-card h3,
+.theme-opal .admin-report-top,
+.theme-opal .admin-report-details {color:#263249}
+.theme-opal .notification-heading p:not(.eyebrow),
+.theme-opal .notification-copy small,
+.theme-opal .notification-copy time,
+.theme-opal .notification-empty p,
+.theme-opal .admin-inline-heading p:last-child,
+.theme-opal .admin-report-meta,
+.theme-opal .admin-report-top time,
+.theme-opal .admin-reviewed-note {color:#69768c}
+.theme-opal .notification-item,
+.theme-opal .notification-empty,
+.theme-opal .parking-location-panel {background:#f6f7fb;border-color:#dfe3ef;color:#263249}
+.theme-opal .notification-copy p,
+.theme-opal .notification-empty {color:#46536a}
+.theme-opal .notification-heading>span {background:#e8ecf7;color:#536b9c}
+.theme-opal .parkmate-chat-thread {background:#fff;border-color:#dfe3ed;color:#263249}
+.theme-opal .parkmate-chat-thread.active {background:#edf0fa;border-color:#8295c6}
+.theme-opal .parkmate-chat-title {border-color:#dfe3ed;color:#263249}
+.theme-opal .parkmate-chat-bubble {background:#edf0f6;color:#27334a}
+.theme-opal .parkmate-chat-bubble.mine {background:#e4edf9;color:#263b5c}
+.theme-opal .parkmate-chat-message-status {color:#657ba8}
+.theme-opal .admin-inline-heading .admin-link-button,
+.theme-opal .premium-admin-tabs button {color:#46536a;border-color:#d6dceb}
+.theme-opal .premium-admin-tabs button.active {background:#657db5;color:#fff;border-color:#657db5}
+.theme-opal .admin-inline .admin-report-card {background:#f6f7fb;border-color:#e0e4ee}
+.theme-opal .admin-report-meta {border-color:#e0e4ee}
+.theme-opal .admin-report-meta code,
+.theme-opal .admin-setup code {color:#657db5}
+.theme-opal .admin-report-heading select {background:#fff;color:#263249;border-color:#d6dceb}
+.theme-opal .admin-stats article {background:#fff;border-color:#e0e4ee;color:#263249}
+.theme-opal .admin-stats small {color:#69768c}
+.theme-opal .premium-admin-tabs {scrollbar-width:thin;scrollbar-color:#aab5d0 transparent}
+.theme-opal .premium-admin-tabs::-webkit-scrollbar,
+.theme-opal .parkmate-chat-list::-webkit-scrollbar,
+.theme-opal .parkmate-chat-messages::-webkit-scrollbar,
+.theme-opal .notification-list::-webkit-scrollbar {height:4px;width:4px}
+.theme-opal .premium-admin-tabs::-webkit-scrollbar-thumb,
+.theme-opal .parkmate-chat-list::-webkit-scrollbar-thumb,
+.theme-opal .parkmate-chat-messages::-webkit-scrollbar-thumb,
+.theme-opal .notification-list::-webkit-scrollbar-thumb {background:#aab5d0;border-radius:99px}
+
+.app-shell .parkmate-chat-list,
+.app-shell .parkmate-chat-messages,
+.app-shell .notification-list,
+.app-shell .premium-admin-tabs {
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+
+
+/* Liquid Glass: carry the frosted iOS surface language through Inbox, Chat and Admin. */
+.theme-glass .notification-center,
+.theme-glass .admin-inline,
+.theme-glass .admin-reports,
+.theme-glass .admin-report-card,
+.theme-glass .admin-inline .admin-reports,
+.theme-glass .admin-inline .admin-report-card {
+  color:#f4f8ff;
+  background:linear-gradient(145deg,rgba(225,239,255,.17),rgba(173,202,235,.065));
+  border:1px solid rgba(226,241,255,.23);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 14px 38px rgba(2,9,20,.2);
+  backdrop-filter:blur(26px) saturate(175%);
+  -webkit-backdrop-filter:blur(26px) saturate(175%);
+}
+.theme-glass .notification-item,
+.theme-glass .parkmate-chat-thread,
+.theme-glass .premium-admin-tabs button {
+  color:#f4f8ff;
+  background:rgba(225,239,255,.075);
+  border-color:rgba(226,241,255,.2);
+}
+.theme-glass .parkmate-chat-thread.active,
+.theme-glass .premium-admin-tabs button.active {
+  color:#14243a;
+  background:linear-gradient(145deg,#f1f7ff,#b8d3f1);
+  border-color:rgba(255,255,255,.72);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 22px rgba(3,12,25,.22);
+}
+.theme-glass .admin-inline-heading h2,
+.theme-glass .admin-report-card h3,
+.theme-glass .parkmate-chat-title,
+.theme-glass .notification-item strong {
+  color:#f5f9ff;
+}
+.theme-glass .admin-inline-heading p:last-child,
+.theme-glass .admin-report-details,
+.theme-glass .parkmate-chat-thread small,
+.theme-glass .parkmate-chat-title small,
+.theme-glass .notification-item small {
+  color:#bdcde0;
+}
+.theme-glass .parkmate-chat-title {border-color:rgba(226,241,255,.2)}
+.theme-glass .parkmate-chat-bubble {background:rgba(224,238,255,.16);color:#f4f8ff;border:1px solid rgba(226,241,255,.18)}
+.theme-glass .parkmate-chat-bubble.mine {background:linear-gradient(145deg,#dcecff,#a9c9ed);color:#17283e;border-color:rgba(255,255,255,.55)}
+.theme-glass .parkmate-chat-message-status {color:#c7dcf5}
+.theme-glass .admin-inline .admin-link-button {border-color:rgba(226,241,255,.3);color:#e8f2ff}
+.theme-glass .premium-admin-tabs {scrollbar-width:thin;scrollbar-color:rgba(204,225,249,.48) transparent}
+.theme-glass .premium-admin-tabs::-webkit-scrollbar,
+.theme-glass .parkmate-chat-list::-webkit-scrollbar,
+.theme-glass .parkmate-chat-messages::-webkit-scrollbar,
+.theme-glass .notification-list::-webkit-scrollbar {height:5px;width:5px}
+.theme-glass .premium-admin-tabs::-webkit-scrollbar-thumb,
+.theme-glass .parkmate-chat-list::-webkit-scrollbar-thumb,
+.theme-glass .parkmate-chat-messages::-webkit-scrollbar-thumb,
+.theme-glass .notification-list::-webkit-scrollbar-thumb {background:rgba(204,225,249,.38);border-radius:99px}
+.theme-glass .parkmate-chat-reply input,
+.theme-glass .parkmate-chat-reply textarea {background:rgba(8,18,32,.55);color:#f4f8ff;border-color:rgba(226,241,255,.25)}
+.theme-glass .parkmate-chat-reply input::placeholder,
+.theme-glass .parkmate-chat-reply textarea::placeholder {color:#aebfd3}
+@media (prefers-reduced-transparency:reduce) {
+  .theme-glass .notification-center,
+  .theme-glass .admin-inline,
+  .theme-glass .admin-reports,
+  .theme-glass .admin-report-card {backdrop-filter:none;-webkit-backdrop-filter:none;background:#1a2b40}
+}

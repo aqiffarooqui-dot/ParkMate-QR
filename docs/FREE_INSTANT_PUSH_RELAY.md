@@ -19,5 +19,10 @@ This relay is an optional event-driven fast path. GitHub Actions polling remains
 6. Configure the GitHub repository Actions variable `VITE_PARKMATE_EVENT_RELAY_URL` with that URL, then rebuild/deploy the website. The endpoint URL is public configuration; do not add private credentials to GitHub. The Apps Script project needs only the `FIREBASE_WEB_API_KEY` Script Property; do not create or paste service-account JSON/private keys.
 7. Keep the existing scheduled GitHub Actions worker enabled. It remains the fallback if the Apps Script relay is temporarily unavailable.
 
+## Admin messaging push events
+- `ADMIN_DIRECT_MESSAGE` is accepted only for `adminDirectMessages/{recipientUid}/messages/{messageId}` and only when the caller is an active admin who matches the document `senderUid`. FCM tokens are loaded from the target user's private device collection.
+- `ADMIN_BROADCAST` is accepted only for `adminBroadcasts/{broadcastId}` and only when the caller is an active admin who matches `senderUid`. Device tokens are enumerated server-side from user device collections; the browser cannot supply recipient UIDs or tokens.
+- Both events are delivered as normal ParkMate message notifications, not urgent full-screen vehicle alarms. Tapping opens the app Inbox. The Admin Center UI still needs the new Firestore rules to be deployed before these messages can be written/read successfully.
+
 ## Limitations
 Apps Script is free within Google account quotas but is not a guaranteed real-time delivery service. Cold starts, quotas, token delivery and Android force-stop behavior can delay/prevent notifications. A force-stopped Android app may not receive FCM until it is opened again. Do not promise instant delivery as an SLA.

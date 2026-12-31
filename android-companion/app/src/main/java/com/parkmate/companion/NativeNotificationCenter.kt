@@ -134,6 +134,7 @@ fun NativeNotificationCenterScreen(
                                         createdAt = chat.getLong("lastMessageAt") ?: chat.getLong("updatedAt") ?: chat.getLong("createdAt") ?: 0L,
                                         type = "Message",
                                         destination = 5,
+                                        conversationId = chat.id,
                                         documentPath = chat.reference.path
                                     )
                                 }
@@ -170,6 +171,69 @@ fun NativeNotificationCenterScreen(
                     }
                     publish()
                 }
+            val directMessageListener = db.collection("adminDirectMessages").document(uid).collection("messages")
+                .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(50)
+                .addSnapshotListener { messages, messageError ->
+                    if (messageError != null) {
+                        loadError = messageError.localizedMessage ?: "Could not load ParkMate Team messages."
+                        return@addSnapshotListener
+                    }
+                    val directReadIds = messages?.documents.orEmpty().filter { it.getBoolean("read") == true }.map { "direct:${it.id}" }.toSet()
+                    val current = readIds.filterNot { it.startsWith("direct:") }.toSet() + directReadIds
+                    readIds = current
+                    prefs.edit().putStringSet("read_ids", current).apply()
+                    messages?.documents.orEmpty().forEach { message ->
+                        val id = "direct:${message.id}"
+                        collected[id] = ParkMateInboxItem(
+                            id = id,
+                            title = message.getString("title") ?: "Message from ParkMate Team",
+                            body = message.getString("body") ?: "",
+                            registration = message.getString("senderLabel") ?: "ParkMate Team",
+                            createdAt = message.getLong("createdAt") ?: 0L,
+                            type = "Admin",
+                            destination = 5,
+                            documentPath = message.reference.path
+                        )
+                    }
+                    publish()
+                }
+            val broadcastReceiptListeners = mutableListOf<ListenerRegistration>()
+            val broadcastListener = db.collection("adminBroadcasts")
+                .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(50)
+                .addSnapshotListener { broadcasts, broadcastError ->
+                    if (broadcastError != null) {
+                        loadError = broadcastError.localizedMessage ?: "Could not load ParkMate announcements."
+                        return@addSnapshotListener
+                    }
+                    broadcastReceiptListeners.forEach { it.remove() }
+                    broadcastReceiptListeners.clear()
+                    broadcasts?.documents.orEmpty().forEach { broadcast ->
+                        val id = "broadcast:${broadcast.id}"
+                        collected[id] = ParkMateInboxItem(
+                            id = id,
+                            title = broadcast.getString("title") ?: "ParkMate announcement",
+                            body = broadcast.getString("body") ?: "",
+                            registration = broadcast.getString("senderLabel") ?: "ParkMate Team",
+                            createdAt = broadcast.getLong("createdAt") ?: 0L,
+                            type = "Admin",
+                            destination = 5,
+                            documentPath = broadcast.reference.path
+                        )
+                        broadcastReceiptListeners += broadcast.reference.collection("receipts").document(uid)
+                            .addSnapshotListener { receipt, receiptError ->
+                                if (receiptError != null) {
+                                    loadError = receiptError.localizedMessage ?: "Could not sync announcement read status."
+                                    return@addSnapshotListener
+                                }
+                                val updated = if (receipt?.getBoolean("read") == true) readIds + id else readIds - id
+                                readIds = updated
+                                prefs.edit().putStringSet("read_ids", updated).apply()
+                            }
+                    }
+                    publish()
+                }
             val supportQuery = if (isAdmin) db.collection("adminConversations")
                 else db.collection("adminConversations").whereEqualTo("uid", uid)
             val supportListener = supportQuery
@@ -197,7 +261,7 @@ fun NativeNotificationCenterScreen(
                     }
                     publish()
                 }
-            onDispose { vehicleListener.remove(); adminListener.remove(); adminAccessListener.remove(); supportListener.remove(); vehicleListeners.forEach { it.remove() } }
+            onDispose { vehicleListener.remove(); adminListener.remove(); adminAccessListener.remove(); supportListener.remove(); directMessageListener.remove(); broadcastListener.remove(); broadcastReceiptListeners.forEach { it.remove() }; vehicleListeners.forEach { it.remove() } }
         }
     }
 
@@ -246,8 +310,10 @@ fun NativeNotificationCenterScreen(
     val visibleItems = items.filter { item ->
         when (filter) {
             "Unread" -> item.id !in readIds
-            "Alerts" -> item.type != "Message"
-            "Messages" -> item.type == "Message"
+            "Alerts" -> item.type == "Alert"
+            // Admin direct messages, broadcasts and support replies are messages too;
+            // keep them out of the parking-alert filter.
+            "Messages" -> item.type == "Message" || item.type == "Admin"
             else -> true
         }
     }
@@ -279,9 +345,21 @@ fun NativeNotificationCenterScreen(
         if (unreadCount > 0) {
             TextButton(
                 onClick = {
+                    val now = System.currentTimeMillis()
                     val updated = readIds + items.map { it.id }
                     readIds = updated
                     prefs.edit().putStringSet("read_ids", updated).apply()
+                    items.forEach { item ->
+                        when {
+                            item.id.startsWith("direct:") && !item.documentPath.isNullOrBlank() ->
+                                db.document(item.documentPath!!).update(mapOf("read" to true, "readAt" to now))
+                                    .addOnFailureListener { error -> loadError = error.localizedMessage ?: "Could not sync message read status." }
+                            item.id.startsWith("broadcast:") && !item.documentPath.isNullOrBlank() && !user?.uid.isNullOrBlank() ->
+                                db.document(item.documentPath!!).collection("receipts").document(user!!.uid!!)
+                                    .set(mapOf("read" to true, "readAt" to now))
+                                    .addOnFailureListener { error -> loadError = error.localizedMessage ?: "Could not sync announcement read status." }
+                        }
+                    }
                 },
                 modifier = Modifier.align(Alignment.End)
             ) {
@@ -321,7 +399,19 @@ fun NativeNotificationCenterScreen(
                             val updated = readIds + item.id
                             readIds = updated
                             prefs.edit().putStringSet("read_ids", updated).apply()
-                            if (item.destination == 5) onOpenChat(item.conversationId) else onOpenAlerts()
+                            if (item.id.startsWith("direct:") && !item.documentPath.isNullOrBlank()) {
+                                db.document(item.documentPath!!).update(mapOf("read" to true, "readAt" to System.currentTimeMillis()))
+                                    .addOnFailureListener { error -> loadError = error.localizedMessage ?: "Could not mark the message as read." }
+                            } else if (item.id.startsWith("broadcast:") && user?.uid != null) {
+                                val broadcastId = item.id.removePrefix("broadcast:")
+                                db.collection("adminBroadcasts").document(broadcastId)
+                                    .collection("receipts").document(user.uid!!)
+                                    .set(mapOf("read" to true, "readAt" to System.currentTimeMillis()))
+                                    .addOnFailureListener { error -> loadError = error.localizedMessage ?: "Could not mark the announcement as read." }
+                            }
+                            val opensConversation = item.type == "Message" || item.documentPath?.startsWith("adminConversations/") == true
+                            if (item.destination == 5 && opensConversation) onOpenChat(item.conversationId)
+                            else if (item.destination == 4) onOpenAlerts()
                         },
                         colors = CardDefaults.cardColors(containerColor = panel),
                         shape = RoundedCornerShape(20.dp),

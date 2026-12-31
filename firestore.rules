@@ -463,6 +463,52 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Admin broadcasts are readable by active accounts; only verified admins can publish.
+    match /adminBroadcasts/{broadcastId} {
+      allow get, list: if activeAccount();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'body', 'senderLabel', 'senderUid', 'createdAt'])
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 90
+        && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 1000
+        && request.resource.data.senderLabel == 'ParkMate Team'
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.createdAt is int;
+      allow update, delete: if isAdmin();
+    }
+
+    // Each recipient writes only their own broadcast read receipt; the shared announcement stays immutable to users.
+    match /adminBroadcasts/{broadcastId}/receipts/{uid} {
+      allow get: if isAdmin() || (activeAccount() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create: if activeAccount() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['read', 'readAt'])
+        && request.resource.data.read == true
+        && request.resource.data.readAt is int;
+      allow update: if activeAccount() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+        && request.resource.data.read == true
+        && request.resource.data.readAt is int;
+      allow delete: if isAdmin();
+    }
+
+    // Direct messages are isolated under the recipient UID and never visible to other users.
+    match /adminDirectMessages/{uid}/messages/{messageId} {
+      allow get, list: if isAdmin() || (activeAccount() && request.auth.uid == uid);
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'body', 'senderLabel', 'senderUid', 'createdAt', 'read'])
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 90
+        && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 1000
+        && request.resource.data.senderLabel == 'ParkMate Team'
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.createdAt is int
+        && request.resource.data.read == false;
+      allow update: if isAdmin() || (activeAccount() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+        && request.resource.data.read == true
+        && request.resource.data.readAt is int);
+      allow delete: if isAdmin();
+    }
+
     match /appUpdates/{updateId} {
       allow get, list: if activeAccount();
       allow create, update, delete: if isAdmin();
