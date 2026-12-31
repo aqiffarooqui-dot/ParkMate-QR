@@ -179,6 +179,10 @@ fun NativeNotificationCenterScreen(
                         loadError = messageError.localizedMessage ?: "Could not load ParkMate Team messages."
                         return@addSnapshotListener
                     }
+                    val directReadIds = messages?.documents.orEmpty().filter { it.getBoolean("read") == true }.map { "direct:${it.id}" }.toSet()
+                    val current = readIds.filterNot { it.startsWith("direct:") }.toSet() + directReadIds
+                    readIds = current
+                    prefs.edit().putStringSet("read_ids", current).apply()
                     messages?.documents.orEmpty().forEach { message ->
                         val id = "direct:${message.id}"
                         collected[id] = ParkMateInboxItem(
@@ -194,6 +198,7 @@ fun NativeNotificationCenterScreen(
                     }
                     publish()
                 }
+            val broadcastReceiptListeners = mutableListOf<ListenerRegistration>()
             val broadcastListener = db.collection("adminBroadcasts")
                 .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
                 .limit(50)
@@ -202,6 +207,8 @@ fun NativeNotificationCenterScreen(
                         loadError = broadcastError.localizedMessage ?: "Could not load ParkMate announcements."
                         return@addSnapshotListener
                     }
+                    broadcastReceiptListeners.forEach { it.remove() }
+                    broadcastReceiptListeners.clear()
                     broadcasts?.documents.orEmpty().forEach { broadcast ->
                         val id = "broadcast:${broadcast.id}"
                         collected[id] = ParkMateInboxItem(
@@ -214,6 +221,16 @@ fun NativeNotificationCenterScreen(
                             destination = 5,
                             documentPath = broadcast.reference.path
                         )
+                        broadcastReceiptListeners += broadcast.reference.collection("receipts").document(uid)
+                            .addSnapshotListener { receipt, receiptError ->
+                                if (receiptError != null) {
+                                    loadError = receiptError.localizedMessage ?: "Could not sync announcement read status."
+                                    return@addSnapshotListener
+                                }
+                                val updated = if (receipt?.getBoolean("read") == true) readIds + id else readIds - id
+                                readIds = updated
+                                prefs.edit().putStringSet("read_ids", updated).apply()
+                            }
                     }
                     publish()
                 }
@@ -244,7 +261,7 @@ fun NativeNotificationCenterScreen(
                     }
                     publish()
                 }
-            onDispose { vehicleListener.remove(); adminListener.remove(); adminAccessListener.remove(); supportListener.remove(); directMessageListener.remove(); broadcastListener.remove(); vehicleListeners.forEach { it.remove() } }
+            onDispose { vehicleListener.remove(); adminListener.remove(); adminAccessListener.remove(); supportListener.remove(); directMessageListener.remove(); broadcastListener.remove(); broadcastReceiptListeners.forEach { it.remove() }; vehicleListeners.forEach { it.remove() } }
         }
     }
 
