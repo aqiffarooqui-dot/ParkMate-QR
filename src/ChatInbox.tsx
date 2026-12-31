@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { markChatMessageDelivered, sendChatMessage, watchChatMessages, watchOwnerChats, type ChatMessage, type ChatThread } from './chatService'
 import type { Vehicle } from './types'
 
@@ -9,6 +9,7 @@ export default function ChatInbox({ uid, vehicles }: { uid: string; vehicles: Ve
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
+  const messagesScrollRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     const stops = vehicles.filter(v => v.qrToken && !v.qrDisabled).map(v => watchOwnerChats(v.qrToken!, items => setThreads(old => [...old.filter(t => t.token !== v.qrToken), ...items].sort((a,b) => b.updatedAt-a.updatedAt)), e => setError(e.message)))
     return () => stops.forEach(stop => stop())
@@ -17,6 +18,10 @@ export default function ChatInbox({ uid, vehicles }: { uid: string; vehicles: Ve
     if (!selected) { setMessages([]); return }
     return watchChatMessages(selected.token, selected.id, setMessages, e => setError(e.message))
   }, [selected])
+  useEffect(() => {
+    const element = messagesScrollRef.current
+    if (element) element.scrollTop = element.scrollHeight
+  }, [messages])
   useEffect(() => {
     if (!selected || !messages.length || typeof document === 'undefined') return
     const updateReceipts = () => {
@@ -43,7 +48,7 @@ export default function ChatInbox({ uid, vehicles }: { uid: string; vehicles: Ve
     {error && <p className="error">{error}</p>}
     {threads.length === 0 ? <p className="muted">No chats yet. When someone starts a chat from your vehicle QR, it will appear here.</p> : <div className="parkmate-chat-layout">
       <div className="parkmate-chat-list">{threads.map(thread => <button type="button" key={thread.id} className={selected?.id === thread.id ? 'parkmate-chat-thread active' : 'parkmate-chat-thread'} onClick={() => setSelected(thread)}><b>{thread.registration}</b><span>{thread.lastMessage}</span><small>{new Date(thread.updatedAt).toLocaleString()}</small></button>)}</div>
-      <div className="parkmate-chat-conversation">{selected ? <><div className="parkmate-chat-title"><b>{selected.registration}</b><small>Visitor conversation · phone number hidden</small></div><div className="parkmate-chat-messages">{messages.map(m => <div key={m.id} className={m.senderRole === 'owner' ? 'parkmate-chat-bubble mine' : 'parkmate-chat-bubble'}><small>{m.senderRole === 'owner' ? 'You' : 'Visitor'}</small><p>{m.text}</p>{m.senderRole === 'owner' && <small className="parkmate-chat-message-status">{m.seenAt ? '✓✓ Seen' : m.deliveredAt ? '✓✓ Delivered' : '✓ Sent'}</small>}</div>)}</div><form onSubmit={reply} className="parkmate-chat-reply"><input value={draft} onChange={e => setDraft(e.target.value)} maxLength={1000} placeholder="Write a reply…" /><button disabled={sending || !draft.trim()}>{sending ? 'Sending…' : 'Reply'}</button></form></> : <p className="muted">Select a conversation to read and reply.</p>}</div>
+      <div className="parkmate-chat-conversation">{selected ? <><div className="parkmate-chat-title"><b>{selected.registration}</b><small>Visitor conversation · phone number hidden</small></div><div className="parkmate-chat-messages" ref={messagesScrollRef}>{messages.map(m => <div key={m.id} className={m.senderRole === 'owner' ? 'parkmate-chat-bubble mine' : 'parkmate-chat-bubble'}><small>{m.senderRole === 'owner' ? 'You' : 'Visitor'}</small><p>{m.text}</p>{m.senderRole === 'owner' && <small className="parkmate-chat-message-status">{m.seenAt ? '✓✓ Seen' : m.deliveredAt ? '✓✓ Delivered' : '✓ Sent'}</small>}</div>)}</div><form onSubmit={reply} className="parkmate-chat-reply"><input value={draft} onChange={e => setDraft(e.target.value)} maxLength={1000} placeholder="Write a reply…" /><button disabled={sending || !draft.trim()}>{sending ? 'Sending…' : 'Reply'}</button></form></> : <p className="muted">Select a conversation to read and reply.</p>}</div>
     </div>}
   </section>
 }
