@@ -44,7 +44,8 @@ fun NativeNotificationCenterScreen(
     accent: Color,
     muted: Color,
     onOpenAlerts: () -> Unit,
-    onOpenChat: (String?) -> Unit
+    onOpenChat: (String?) -> Unit,
+    onUnreadCountChanged: (Int) -> Unit = {}
 ) {
     val user = remember { FirebaseAuth.getInstance().currentUser }
     val db = remember { FirebaseFirestore.getInstance() }
@@ -318,6 +319,9 @@ fun NativeNotificationCenterScreen(
         }
     }
     val unreadCount = items.count { it.id !in readIds }
+    val alertCount = items.count { it.type == "Alert" }
+    val messageCount = items.count { it.type == "Message" || it.type == "Admin" }
+    LaunchedEffect(unreadCount) { onUnreadCountChanged(unreadCount) }
     Column(
         Modifier.fillMaxSize().background(ink).padding(horizontal = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -333,11 +337,16 @@ fun NativeNotificationCenterScreen(
             Text("Visitor chats, parking alerts and administrator updates in one place.", color = muted, fontSize = 12.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("All", "Unread", "Alerts", "Messages").forEach { option ->
+            listOf(
+                "All" to items.size,
+                "Unread" to unreadCount,
+                "Alerts" to alertCount,
+                "Messages" to messageCount
+            ).forEach { (option, count) ->
                 FilterChip(
                     selected = filter == option,
                     onClick = { filter = option },
-                    label = { Text(option, fontSize = 11.sp) },
+                    label = { Text("$option · $count", fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accent, selectedLabelColor = ink, labelColor = PrimaryText)
                 )
             }
