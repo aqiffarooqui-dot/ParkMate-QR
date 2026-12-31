@@ -1,10 +1,11 @@
 {
-  "versionName": "1.2.8",
-  "versionCode": 28,
+  "versionName": "1.2.10-beta.13",
+  "versionCode": 42,
   "minSupportedVersionCode": 1,
   "mandatory": false,
-  "releaseNotes": "Improved support experience, clearer account controls and overall app stability.",
-  "apkUrl": "https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk",
-  "sha256": "fd8b34d41d5b8f149652933cc075eb34a5c5f4b419d23f809e6910b12b7d39f2",
-  "publishedAt": "2026-12-27T10:17:38.000Z"
+  "releaseNotes": "BETA VERSION — Early-access build for testing. Adds a new System Default / Day / Night appearance control, adaptive readable colours for light and dark mode, refined Liquid Glass surfaces, richer Aurora gradients and pearl Opal styling. Existing dashboard layout is preserved. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions.",
+  "releaseChannel": "beta",
+  "apkUrl": "https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/download/parkmate-v1.2.10-beta.13/ParkMate-Companion.apk",
+  "sha256": "d78650dd5d8733effbdd6827ffb834565b37c22e480e5ae4595a317194704774",
+  "publishedAt": "2026-12-31T07:33:54.000Z"
 }
