@@ -1351,6 +1351,12 @@ class MainActivity : ComponentActivity() {
         var accountAccessStates by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
         var qrOwnerProfiles by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
         var pendingDeleteReport by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
+        var messageMode by remember { mutableStateOf("all") }
+        var messageTitle by remember { mutableStateOf("") }
+        var messageBody by remember { mutableStateOf("") }
+        var messageRecipientUid by remember { mutableStateOf("") }
+        var recipientMenuOpen by remember { mutableStateOf(false) }
+        var messageSending by remember { mutableStateOf(false) }
 
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
@@ -1555,7 +1561,7 @@ class MainActivity : ComponentActivity() {
                     Text("Open owner support chats")
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Active users", "Reported issues", "Beta feedback").forEach { section ->
+                    listOf("Active users", "Reported issues", "Broadcast & messages", "Beta feedback").forEach { section ->
                         FilterChip(selected = adminSection == section, onClick = { adminSection = section }, label = { Text(section) }, modifier = Modifier.weight(1f))
                     }
                 }
@@ -1764,8 +1770,73 @@ class MainActivity : ComponentActivity() {
                     }
                     if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
                     }
-                } else {
+                } else if (adminSection == "Beta feedback") {
                     NativeBetaFeedbackInboxScreen()
+                } else {
+                    val recipients = qrInventory.mapNotNull { it.reference.parent.parent?.id }.distinct().filter { it != user?.uid }
+                    val recipientLabel = qrOwnerProfiles.entries.firstOrNull { entry ->
+                        val uid = qrInventory.firstOrNull { it.reference.path == entry.key }?.reference?.parent?.parent?.id
+                        uid == messageRecipientUid
+                    }?.value?.first ?: messageRecipientUid.ifBlank { "Select a user" }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CardBlock {
+                            Text("ParkMate Team messages", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Send a private message to one account or publish an announcement to all active users. Your personal administrator name is not shown to recipients.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = messageMode == "all", onClick = { messageMode = "all" }, label = { Text("All active users") })
+                                FilterChip(selected = messageMode == "individual", onClick = { messageMode = "individual" }, label = { Text("One user") })
+                            }
+                            if (messageMode == "individual") {
+                                Box {
+                                    OutlinedButton(onClick = { recipientMenuOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Recipient: $recipientLabel") }
+                                    DropdownMenu(expanded = recipientMenuOpen, onDismissRequest = { recipientMenuOpen = false }) {
+                                        recipients.forEach { uid ->
+                                            val label = qrInventory.firstOrNull { it.reference.parent.parent?.id == uid }?.let { doc ->
+                                                val owner = qrOwnerProfiles[doc.reference.path]
+                                                owner?.first ?: uid
+                                            } ?: uid
+                                            DropdownMenuItem(text = { Text(label) }, onClick = { messageRecipientUid = uid; recipientMenuOpen = false })
+                                        }
+                                    }
+                                }
+                                if (recipients.isEmpty()) Text("No other QR owner accounts are available for selection yet.", color = Muted, fontSize = 11.sp)
+                            }
+                            OutlinedTextField(value = messageTitle, onValueChange = { messageTitle = it.take(90) }, label = { Text("Message title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(value = messageBody, onValueChange = { messageBody = it.take(1000) }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                            Button(
+                                onClick = {
+                                    val title = messageTitle.trim()
+                                    val body = messageBody.trim()
+                                    val target = messageRecipientUid
+                                    if (title.isBlank() || body.isBlank() || (messageMode == "individual" && target.isBlank())) {
+                                        message = "Enter a title and message, then select a recipient if sending privately."
+                                        return@Button
+                                    }
+                                    messageSending = true
+                                    val now = System.currentTimeMillis()
+                                    val payload = if (messageMode == "all") {
+                                        mapOf("title" to title, "body" to body, "senderLabel" to "ParkMate Team", "senderUid" to (user?.uid ?: ""), "createdAt" to now)
+                                    } else {
+                                        mapOf("title" to title, "body" to body, "senderLabel" to "ParkMate Team", "senderUid" to (user?.uid ?: ""), "createdAt" to now, "read" to false)
+                                    }
+                                    val write = if (messageMode == "all") db.collection("adminBroadcasts").add(payload)
+                                        else db.collection("adminDirectMessages").document(target).collection("messages").add(payload)
+                                    write.addOnSuccessListener { doc ->
+                                        messageSending = false
+                                        message = if (messageMode == "all") "Announcement published to active-user inboxes." else "Private ParkMate Team message sent."
+                                        messageTitle = ""; messageBody = ""
+                                    }.addOnFailureListener { error ->
+                                        messageSending = false
+                                        message = error.localizedMessage ?: "Message could not be sent. Check admin permissions and network."
+                                    }
+                                },
+                                enabled = !messageSending && messageTitle.isNotBlank() && messageBody.isNotBlank() && (messageMode == "all" || messageRecipientUid.isNotBlank()),
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
+                            ) { Text(if (messageSending) "Sending…" else if (messageMode == "all") "Send to all active users" else "Send private message") }
+                        }
+                        if (message.isNotBlank()) Text(message, color = Muted, fontSize = 12.sp)
+                    }
                 }
             }
         }
