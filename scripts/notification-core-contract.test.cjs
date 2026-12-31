@@ -56,10 +56,10 @@ has(android, /POST_NOTIFICATIONS/, 'Android 13+ notification permission check is
 has(manifest, /com\.google\.firebase\.MESSAGING_EVENT/, 'Manifest must register the Firebase messaging service.');
 has(manifest, /\.ParkMateMessagingService/, 'Manifest must retain ParkMate messaging service.');
 has(gradle, /firebase-messaging/, 'Android Firebase Messaging dependency is required.');
-has(mainActivity, /FirebaseMessaging\\.getInstance\\(\\)\\.token/, 'MainActivity must register the signed-in Android device FCM token.');
+has(mainActivity, /FirebaseMessaging\.getInstance\(\)\.token/, 'MainActivity must register the signed-in Android device FCM token.');
 has(mainActivity, /showBackgroundChatNotification/, 'MainActivity must retain background chat notification handling.');
-has(mainActivity, /dispatchParkMateEvent\\(\\"ADMIN_CONVERSATION_MESSAGE\\"/, 'MainActivity must retain admin conversation push dispatch.');
-has(mainActivity, /dispatchParkMateEvent\\(\\"CHAT_MESSAGE\\"/, 'MainActivity must retain owner/visitor chat push dispatch.');
+has(mainActivity, /dispatchParkMateEvent\("ADMIN_CONVERSATION_MESSAGE"/, 'MainActivity must retain admin conversation push dispatch.');
+has(mainActivity, /dispatchParkMateEvent\("CHAT_MESSAGE"/, 'MainActivity must retain owner/visitor chat push dispatch.');
 
 // Keep the free fallback worker alive. Its five-minute schedule is a fallback,
 // not the instant path; the Apps Script relay remains the event-driven path.
