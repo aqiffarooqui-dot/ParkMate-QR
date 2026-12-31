@@ -1414,7 +1414,7 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
   box-sizing:border-box;
   min-width:0;
 }
-#admin-control-centre .admin-inline{
+#admin-control-centre{
   width:100%;
   max-width:100%;
   margin:18px 0 28px;
@@ -1793,10 +1793,10 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
 #admin-control-centre :where(button,input,select,textarea){font-family:inherit}
 #admin-control-centre :where(button,input,select,textarea):focus-visible{outline:3px solid color-mix(in srgb,var(--admin-accent) 45%,transparent);outline-offset:2px}
 #admin-control-centre :where(p,h2,h3,small,b,strong,span,time,code){overflow-wrap:anywhere}
-#admin-control-centre .admin-inline .admin-stats{color:var(--admin-text)}
-#admin-control-centre .admin-inline .admin-stats article{background:var(--admin-card);border:1px solid var(--admin-border);border-radius:15px}
-#admin-control-centre .admin-inline .admin-stats strong{color:var(--admin-text)}
-#admin-control-centre .admin-inline .admin-stats small{color:var(--admin-muted)}
+#admin-control-centre .admin-stats{color:var(--admin-text)}
+#admin-control-centre .admin-stats article{background:var(--admin-card);border:1px solid var(--admin-border);border-radius:15px}
+#admin-control-centre .admin-stats strong{color:var(--admin-text)}
+#admin-control-centre .admin-stats small{color:var(--admin-muted)}
 #admin-control-centre .admin-status{border:1px solid var(--admin-border);background:var(--admin-bg);color:var(--admin-muted)}
 .app-shell.theme-glass #admin-control-centre{
   --admin-bg:rgba(35,31,75,.72);--admin-panel:rgba(31,29,69,.72);--admin-card:rgba(255,255,255,.10);
@@ -1827,7 +1827,7 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
 .app-shell.theme-opal.appearance-system #admin-control-centre,
 .app-shell.theme-glass.appearance-system #admin-control-centre{color-scheme:light dark}
 @media(max-width:760px){
-  #admin-control-centre .admin-inline{padding:14px;border-radius:18px}
+  #admin-control-centre{padding:14px;border-radius:18px}
   #admin-control-centre .admin-inline-heading{align-items:flex-start}
   #admin-control-centre .premium-admin-tabs{margin:8px 0 14px}
   #admin-control-centre .admin-reports{padding:14px;border-radius:16px}
@@ -1842,7 +1842,7 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
   #admin-control-centre .admin-report-actions>*{flex:1 1 130px}
 }
 @media(max-width:420px){
-  #admin-control-centre .admin-inline{padding:11px}
+  #admin-control-centre{padding:11px}
   #admin-control-centre .admin-inline-heading h2{font-size:20px}
   #admin-control-centre .admin-report-heading{align-items:flex-start}
   #admin-control-centre .parkmate-chat-list{grid-template-columns:minmax(0,1fr)}
