@@ -134,6 +134,7 @@ fun NativeNotificationCenterScreen(
                                         createdAt = chat.getLong("lastMessageAt") ?: chat.getLong("updatedAt") ?: chat.getLong("createdAt") ?: 0L,
                                         type = "Message",
                                         destination = 5,
+                                        conversationId = chat.id,
                                         documentPath = chat.reference.path
                                     )
                                 }
