@@ -1,5 +1,5 @@
 {
-  "versionName": "1.2.10-beta.15",
-  "versionCode": 44,
-  "releaseNotes": "BETA VERSION — Early-access build for testing. Refines the iOS Colour and Samsung One UI appearance collections, improves theme consistency and responsive text alignment across screens, and includes layout and stability refinements. System Default / Day / Night appearance remains available. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions."
+  "versionName": "1.2.10-beta.16",
+  "versionCode": 45,
+  "releaseNotes": "BETA VERSION — Early-access build for testing. Adds persistent one-to-one chat history with two-way replies, an Inbox unread badge, and All / Unread / Alerts / Messages counts. Includes messaging continuity, navigation and stability refinements. System Default / Day / Night appearance remains available. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions."
 }
