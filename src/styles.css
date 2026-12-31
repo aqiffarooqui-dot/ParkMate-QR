@@ -976,3 +976,25 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
   line-height: 1.35;
   text-align: right;
 }
+
+/* Essential is intentionally a genuinely flat baseline: no inherited elevation or text shadows. */
+.theme-essential,
+.theme-essential *,
+.theme-essential *::before,
+.theme-essential *::after {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+.theme-essential .topbar,
+.theme-essential .dashboard-nav,
+.theme-essential .settings-panel,
+.theme-essential .panel,
+.theme-essential .vehicle-card,
+.theme-essential .stat-card,
+.theme-essential .membership-highlight,
+.theme-essential .hero-art,
+.theme-essential .qr-modal,
+.theme-essential .care-dashboard {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
