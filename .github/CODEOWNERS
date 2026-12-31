@@ -15,3 +15,4 @@
  /.github/workflows/validate-web.yml @aqiffarooqui-dot
 
 /.github/CODEOWNERS @aqiffarooqui-dot
+/.github/workflows/release-android-ota.yml @aqiffarooqui-dot
