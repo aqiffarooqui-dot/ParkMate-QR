@@ -74,11 +74,13 @@ export default function AdminPanel({ user, onClose }: { user: User; onClose: () 
     try {
       const now = Date.now()
       if (messageMode === 'all') {
-        await addDoc(collection(db, 'adminBroadcasts'), { title, body, senderLabel: 'ParkMate Team', senderUid: user.uid, createdAt: now })
-        setNotice('Broadcast published. It will appear in every active user inbox.')
+        const broadcast = await addDoc(collection(db, 'adminBroadcasts'), { title, body, senderLabel: 'ParkMate Team', senderUid: user.uid, createdAt: now })
+        void notifyParkMateRelay('ADMIN_BROADCAST', broadcast.path)
+        setNotice('Broadcast published. It will appear in every active user inbox; push delivery is best-effort.')
       } else {
-        await addDoc(collection(db, 'adminDirectMessages', messageTargetUid, 'messages'), { title, body, senderLabel: 'ParkMate Team', senderUid: user.uid, createdAt: now, read: false })
-        setNotice('Private message sent to the selected user.')
+        const directMessage = await addDoc(collection(db, 'adminDirectMessages', messageTargetUid, 'messages'), { title, body, senderLabel: 'ParkMate Team', senderUid: user.uid, createdAt: now, read: false })
+        void notifyParkMateRelay('ADMIN_DIRECT_MESSAGE', directMessage.path)
+        setNotice('Private message sent to the selected user; push delivery is best-effort.')
       }
       setMessageTitle(''); setMessageBody('')
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not send the message. Check the Firestore rules deployment.') }
