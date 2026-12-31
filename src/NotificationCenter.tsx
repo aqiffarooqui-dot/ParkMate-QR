@@ -48,16 +48,15 @@ export default function NotificationCenter({ uid }: { uid: string }) {
     const directStop = onSnapshot(directQuery, snapshot => {
       const directItems = snapshot.docs.map(item => {
         const data = item.data()
-        if (data.read !== true) void updateDoc(item.ref, { read: true, readAt: Date.now() })
-        return { id: item.id, title: String(data.title || 'Message from ParkMate Team'), body: String(data.body || ''), createdAt: Number(data.createdAt || 0), kind: 'message' as const }
+        return { id: item.id, title: String(data.title || 'Message from ParkMate Team'), body: String(data.body || ''), createdAt: Number(data.createdAt || 0), kind: 'message' as const, read: data.read === true }
       })
       setItems(current => [...current.filter(item => item.kind !== 'message'), ...directItems].sort((a, b) => b.createdAt - a.createdAt))
     }, e => setError(e.message))
     const broadcastStop = onSnapshot(broadcastQuery, snapshot => {
       void Promise.all(snapshot.docs.map(async item => {
         const data = item.data()
-        const receipt = await getDoc(doc(db, 'adminBroadcasts', item.id, 'receipts', uid))
-        return { id: item.id, title: String(data.title || 'ParkMate announcement'), body: String(data.body || ''), createdAt: Number(data.createdAt || 0), kind: 'broadcast' as const, read: receipt.exists() && receipt.data().read === true }
+        const receipt = await getDoc(doc(db, 'adminBroadcasts', item.id, 'receipts', uid)).catch(() => null)
+        return { id: item.id, title: String(data.title || 'ParkMate announcement'), body: String(data.body || ''), createdAt: Number(data.createdAt || 0), kind: 'broadcast' as const, read: receipt?.exists() === true && receipt.data()?.read === true }
       })).then(broadcastItems => {
         setItems(current => [...current.filter(item => item.kind !== 'broadcast'), ...broadcastItems].sort((a, b) => b.createdAt - a.createdAt))
       }).catch(e => setError(e instanceof Error ? e.message : 'Could not load announcement read status.'))
@@ -65,13 +64,17 @@ export default function NotificationCenter({ uid }: { uid: string }) {
     return () => { adminStop(); conversationStop(); updateStop(); directStop(); broadcastStop() }
   }, [uid, selectedConversationId])
 
-  async function markBroadcastRead(item: Notice) {
-    if (item.kind !== 'broadcast' || item.read === true) return
+  async function markNoticeRead(item: Notice) {
+    if ((item.kind !== 'broadcast' && item.kind !== 'message') || item.read === true) return
     try {
-      await setDoc(doc(db, 'adminBroadcasts', item.id, 'receipts', uid), { read: true, readAt: Date.now() }, { merge: true })
-      setItems(current => current.map(row => row.kind === 'broadcast' && row.id === item.id ? { ...row, read: true } : row))
+      if (item.kind === 'broadcast') {
+        await setDoc(doc(db, 'adminBroadcasts', item.id, 'receipts', uid), { read: true, readAt: Date.now() }, { merge: true })
+      } else {
+        await updateDoc(doc(db, 'adminDirectMessages', uid, 'messages', item.id), { read: true, readAt: Date.now() })
+      }
+      setItems(current => current.map(row => row.id === item.id && row.kind === item.kind ? { ...row, read: true } : row))
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not save announcement read status.')
+      setError(reason instanceof Error ? reason.message : 'Could not save message read status.')
     }
   }
 
@@ -111,6 +114,6 @@ export default function NotificationCenter({ uid }: { uid: string }) {
     {error && <p className="admin-error">Could not load all notifications: {error}</p>}
     {conversations.length > 0 && <section className="admin-reports"><div className="notification-heading"><div><p className="eyebrow">PARKMATE SUPPORT</p><h2>Support chat</h2><p>Replies from the ParkMate admin team.</p></div><span>{conversations.filter(item => item.status === 'open').length} open</span></div><div className="parkmate-chat-layout"><div className="parkmate-chat-list">{conversations.map(item => <button type="button" key={item.id} className={selectedConversationId === item.id ? 'parkmate-chat-thread active' : 'parkmate-chat-thread'} onClick={() => setSelectedConversationId(item.id)}><b>{item.registration || 'ParkMate support'}</b><span>{item.lastMessage || 'Support conversation'}</span><small>{item.status || 'open'}</small></button>)}</div><div className="parkmate-chat-conversation">{selectedConversationId ? <><div className="parkmate-chat-messages">{messages.map(message => <div key={message.id} className={message.senderRole === 'user' ? 'parkmate-chat-bubble mine' : 'parkmate-chat-bubble'}><small>{message.senderRole === 'user' ? 'You' : 'ParkMate Admin'}</small><p>{message.text}</p></div>)}</div>{conversations.find(item => item.id === selectedConversationId)?.status === 'open' ? <form onSubmit={replyToSupport} className="parkmate-chat-reply"><input value={draft} onChange={event => setDraft(event.target.value)} maxLength={1000} placeholder="Reply to ParkMate support…"/><button disabled={sending || !draft.trim()}>{sending ? 'Sending…' : 'Send reply'}</button></form> : <p className="muted">This conversation is closed.</p>}</> : <p className="muted">Select a support conversation.</p>}</div></div></section>}
 
-    {items.length === 0 ? <div className="notification-empty"><b>You're all caught up.</b><p>New alerts, messages and ParkMate announcements will appear here.</p></div> : <div className="notification-list">{items.map(item => <article className="notification-item" key={item.kind + item.id} role={item.kind === 'broadcast' ? 'button' : undefined} tabIndex={item.kind === 'broadcast' ? 0 : undefined} onClick={() => { if (item.kind === 'broadcast') void markBroadcastRead(item) }} onKeyDown={event => { if (item.kind === 'broadcast' && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); void markBroadcastRead(item) } }}><div className={'notification-type ' + item.kind}>{item.kind === 'admin' ? 'ADMIN ALERT' : item.kind === 'update' ? 'APP UPDATE' : item.kind === 'message' ? 'PARKMATE TEAM · PRIVATE MESSAGE' : 'PARKMATE TEAM · ANNOUNCEMENT'}</div><div className="notification-copy"><h3>{item.title}</h3>{item.registration && <small>Vehicle: {item.registration}</small>}<p>{item.body}</p><time>{item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Recently'}</time>{item.kind === 'broadcast' && <small className="muted">{item.read ? 'Read' : 'Unread'}</small>}</div></article>)}</div>}
+    {items.length === 0 ? <div className="notification-empty"><b>You're all caught up.</b><p>New alerts, messages and ParkMate announcements will appear here.</p></div> : <div className="notification-list">{items.map(item => <article className="notification-item" key={item.kind + item.id} role={item.kind === 'broadcast' || item.kind === 'message' ? 'button' : undefined} tabIndex={item.kind === 'broadcast' || item.kind === 'message' ? 0 : undefined} onClick={() => { if (item.kind === 'broadcast' || item.kind === 'message') void markNoticeRead(item) }} onKeyDown={event => { if ((item.kind === 'broadcast' || item.kind === 'message') && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); void markNoticeRead(item) } }}><div className={'notification-type ' + item.kind}>{item.kind === 'admin' ? 'ADMIN ALERT' : item.kind === 'update' ? 'APP UPDATE' : item.kind === 'message' ? 'PARKMATE TEAM · PRIVATE MESSAGE' : 'PARKMATE TEAM · ANNOUNCEMENT'}</div><div className="notification-copy"><h3>{item.title}</h3>{item.registration && <small>Vehicle: {item.registration}</small>}<p>{item.body}</p><time>{item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Recently'}</time>{(item.kind === 'broadcast' || item.kind === 'message') && <small className="muted">{item.read ? 'Read' : 'Unread'}</small>}</div></article>)}</div>}
   </section>
 }
