@@ -293,8 +293,10 @@ fun NativeNotificationCenterScreen(
     val visibleItems = items.filter { item ->
         when (filter) {
             "Unread" -> item.id !in readIds
-            "Alerts" -> item.type != "Message"
-            "Messages" -> item.type == "Message"
+            "Alerts" -> item.type == "Alert"
+            // Admin direct messages, broadcasts and support replies are messages too;
+            // keep them out of the parking-alert filter.
+            "Messages" -> item.type == "Message" || item.type == "Admin"
             else -> true
         }
     }
