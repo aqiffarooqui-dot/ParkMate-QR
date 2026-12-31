@@ -373,6 +373,12 @@ fun NativeNotificationCenterScreen(
                             if (item.id.startsWith("direct:") && !item.documentPath.isNullOrBlank()) {
                                 db.document(item.documentPath!!).update(mapOf("read" to true, "readAt" to System.currentTimeMillis()))
                                     .addOnFailureListener { error -> loadError = error.localizedMessage ?: "Could not mark the message as read." }
+                            } else if (item.id.startsWith("broadcast:") && user?.uid != null) {
+                                val broadcastId = item.id.removePrefix("broadcast:")
+                                db.collection("adminBroadcasts").document(broadcastId)
+                                    .collection("receipts").document(user.uid!!)
+                                    .set(mapOf("read" to true, "readAt" to System.currentTimeMillis()))
+                                    .addOnFailureListener { error -> loadError = error.localizedMessage ?: "Could not mark the announcement as read." }
                             }
                             val opensConversation = item.type == "Message" || item.documentPath?.startsWith("adminConversations/") == true
                             if (item.destination == 5 && opensConversation) onOpenChat(item.conversationId)
