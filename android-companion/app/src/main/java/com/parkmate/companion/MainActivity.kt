@@ -454,7 +454,7 @@ class MainActivity : ComponentActivity() {
             val destination = launchActivity?.notificationDestination ?: 0
             if (destination != 0) {
                 tab = destination
-                launchActivity.notificationDestination = 0
+                launchActivity?.notificationDestination = 0
             }
         }
         var showExitDialog by remember { mutableStateOf(false) }
