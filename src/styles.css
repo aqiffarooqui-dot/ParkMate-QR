@@ -1034,3 +1034,16 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
     padding-inline: 10px;
   }
 }
+
+/* Make horizontally scrollable navigation predictable for touch and keyboard users. */
+.app-shell .dashboard-nav {
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 12px;
+}
+.app-shell .dashboard-nav button {
+  scroll-snap-align: center;
+}
+.app-shell .dashboard-nav button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
