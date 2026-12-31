@@ -132,6 +132,7 @@ private var ThemeIsFlow by mutableStateOf(false)
 private var ThemeIsAurora by mutableStateOf(false)
 private var ThemeIsObsidian by mutableStateOf(false)
 private var ThemeIsEmber by mutableStateOf(false)
+private var ThemeIsOpal by mutableStateOf(false)
 
 private fun applyParkMatePalette(name: String) {
     ThemeIsGlass = name == "Liquid Glass"
@@ -139,6 +140,7 @@ private fun applyParkMatePalette(name: String) {
     ThemeIsAurora = name == "Aurora"
     ThemeIsObsidian = false
     ThemeIsEmber = false
+    ThemeIsOpal = name == "Opal"
     when (name) {
         "Liquid Glass" -> {
             Ink = Color(0xFF0C1422); Panel = Color(0xA82B405A); PanelSoft = Color(0xC83A526D)
@@ -681,9 +683,9 @@ class MainActivity : ComponentActivity() {
                             .navigationBarsPadding()
                             .padding(horizontal = if (ThemeIsFlow) 0.dp else if (ThemeIsGlass) 12.dp else 16.dp, vertical = if (ThemeIsFlow) 0.dp else 6.dp),
                         shape = RoundedCornerShape(if (ThemeIsGlass) 34.dp else if (ThemeIsFlow) 26.dp else 18.dp),
-                        color = when { ThemeIsGlass -> Panel.copy(alpha = 0.62f); ThemeIsFlow -> Panel; else -> Panel },
-                        border = androidx.compose.foundation.BorderStroke(if (ThemeIsGlass) 1.4.dp else 1.dp, ThemeSurfaceBorder),
-                        shadowElevation = if (ThemeIsGlass) 22.dp else if (ThemeIsFlow) 2.dp else 0.dp
+                        color = when { ThemeIsGlass -> Panel.copy(alpha = 0.62f); ThemeIsAurora -> Panel.copy(alpha = 0.94f); ThemeIsOpal -> Color.White.copy(alpha = 0.86f); ThemeIsFlow -> Panel; else -> Panel },
+                        border = androidx.compose.foundation.BorderStroke(if (ThemeIsGlass || ThemeIsAurora || ThemeIsOpal) 1.4.dp else 1.dp, ThemeSurfaceBorder),
+                        shadowElevation = if (ThemeIsGlass) 22.dp else if (ThemeIsAurora) 10.dp else if (ThemeIsOpal || ThemeIsFlow) 0.dp else 0.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -3816,8 +3818,13 @@ class MainActivity : ComponentActivity() {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(ThemeCardRadius))
-                .then(if (ThemeIsGlass) Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.78f), Panel.copy(alpha = 0.48f), PanelSoft.copy(alpha = 0.72f)))) else Modifier.background(Panel))
-                .border(if (ThemeIsGlass) 1.2.dp else 1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
+                .then(when {
+                    ThemeIsGlass -> Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.78f), Panel.copy(alpha = 0.48f), PanelSoft.copy(alpha = 0.72f))))
+                    ThemeIsAurora -> Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.96f), PanelSoft.copy(alpha = 0.88f), Panel.copy(alpha = 0.94f))))
+                    ThemeIsOpal -> Modifier.background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.96f), Panel.copy(alpha = 0.9f), PanelSoft.copy(alpha = 0.92f))))
+                    else -> Modifier.background(Panel)
+                })
+                .border(if (ThemeIsGlass || ThemeIsAurora || ThemeIsOpal) 1.2.dp else 1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
                 .padding(if (ThemeIsFlow) 22.dp else if (ThemeIsGlass) 20.dp else 16.dp)
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
