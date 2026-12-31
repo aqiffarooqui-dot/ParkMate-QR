@@ -430,7 +430,7 @@ class MainActivity : ComponentActivity() {
                 } else 0
             }
         }
-        var tab by remember { mutableStateOf(if (launchActivity?.intent?.getBooleanExtra("openChat", false) == true) 16 else 0) }
+        var tab by remember { mutableStateOf(if (launchActivity?.intent?.getBooleanExtra("openChat", false) == true) 16 else if (launchActivity?.intent?.getBooleanExtra("openInbox", false) == true) 4 else 0) }
         var requestedChatConversationId by remember { mutableStateOf<String?>(null) }
         var tabHistory by remember { mutableStateOf(listOf(tab)) }
         LaunchedEffect(tab) { if (tabHistory.lastOrNull() != tab) tabHistory = tabHistory + tab }
