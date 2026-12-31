@@ -1,0 +1,15 @@
+# Notification delivery is protected infrastructure. Require owner review for changes.
+# Do not change these paths as part of routine UI/theme/OTA work.
+ /functions/free-push-worker.cjs @aqiffarooqui-dot
+ /functions/package.json @aqiffarooqui-dot
+ /functions/package-lock.json @aqiffarooqui-dot
+ /scripts/google-apps-script/ @aqiffarooqui-dot
+ /scripts/notification-core-contract.test.cjs @aqiffarooqui-dot
+ /src/pushRelay.ts @aqiffarooqui-dot
+ /android-companion/app/src/main/java/com/parkmate/companion/ParkMateMessagingService.kt @aqiffarooqui-dot
+ /android-companion/app/src/main/AndroidManifest.xml @aqiffarooqui-dot
+ /android-companion/app/build.gradle.kts @aqiffarooqui-dot
+ /.github/workflows/free-push-notifications.yml @aqiffarooqui-dot
+ /.github/workflows/notification-core-guard.yml @aqiffarooqui-dot
+
+ /.github/workflows/validate-web.yml @aqiffarooqui-dot
