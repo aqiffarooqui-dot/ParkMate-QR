@@ -484,6 +484,7 @@ class MainActivity : ComponentActivity() {
         }
         var tab by remember { mutableStateOf(if (launchActivity?.intent?.getBooleanExtra("openChat", false) == true) 16 else if (launchActivity?.intent?.getBooleanExtra("openInbox", false) == true) 16 else 0) }
         var requestedChatConversationId by remember { mutableStateOf<String?>(null) }
+        var inboxUnreadCount by remember { mutableIntStateOf(0) }
         var tabHistory by remember { mutableStateOf(listOf(tab)) }
         LaunchedEffect(tab) { if (tabHistory.lastOrNull() != tab) tabHistory = tabHistory + tab }
         LaunchedEffect(Unit) {
@@ -728,7 +729,17 @@ class MainActivity : ComponentActivity() {
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center
                                     ) {
-                                        Icon(icon, contentDescription = label, modifier = Modifier.size(iconSize))
+                                        if (destination == 16) {
+                                            BadgedBox(badge = {
+                                                if (inboxUnreadCount > 0) Badge {
+                                                    Text(if (inboxUnreadCount > 99) "99+" else inboxUnreadCount.toString())
+                                                }
+                                            }) {
+                                                Icon(icon, contentDescription = label, modifier = Modifier.size(iconSize))
+                                            }
+                                        } else {
+                                            Icon(icon, contentDescription = label, modifier = Modifier.size(iconSize))
+                                        }
                                         Spacer(Modifier.height(3.dp))
                                         Text(
                                             label,
@@ -760,7 +771,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         AnimatedVisibility(visible = tab == 0, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { CompanionScreen(onNavigate = { destination -> tab = destination }) }
                         AnimatedVisibility(visible = tab == 16, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
-                            NativeNotificationCenterScreen(ink = Ink, panel = Panel, accent = Lime, muted = Muted, onOpenAlerts = { tab = 4 }, onOpenChat = { conversationId -> requestedChatConversationId = conversationId; tab = 5 })
+                            NativeNotificationCenterScreen(ink = Ink, panel = Panel, accent = Lime, muted = Muted, onOpenAlerts = { tab = 4 }, onOpenChat = { conversationId -> requestedChatConversationId = conversationId; tab = 5 }, onUnreadCountChanged = { inboxUnreadCount = it })
                         }
                         AnimatedVisibility(visible = tab == 1, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeGarageScreen(onNavigate = { destination -> tab = destination }) }
                         AnimatedVisibility(visible = tab == 2, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) { NativeQrStudioScreen() }
