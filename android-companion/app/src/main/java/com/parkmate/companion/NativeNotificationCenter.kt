@@ -345,9 +345,21 @@ fun NativeNotificationCenterScreen(
         if (unreadCount > 0) {
             TextButton(
                 onClick = {
+                    val now = System.currentTimeMillis()
                     val updated = readIds + items.map { it.id }
                     readIds = updated
                     prefs.edit().putStringSet("read_ids", updated).apply()
+                    items.forEach { item ->
+                        when {
+                            item.id.startsWith("direct:") && !item.documentPath.isNullOrBlank() ->
+                                db.document(item.documentPath!!).update(mapOf("read" to true, "readAt" to now))
+                                    .addOnFailureListener { error -> loadError = error.localizedMessage ?: "Could not sync message read status." }
+                            item.id.startsWith("broadcast:") && !item.documentPath.isNullOrBlank() && !user?.uid.isNullOrBlank() ->
+                                db.document(item.documentPath!!).collection("receipts").document(user!!.uid!!)
+                                    .set(mapOf("read" to true, "readAt" to now))
+                                    .addOnFailureListener { error -> loadError = error.localizedMessage ?: "Could not sync announcement read status." }
+                        }
+                    }
                 },
                 modifier = Modifier.align(Alignment.End)
             ) {
