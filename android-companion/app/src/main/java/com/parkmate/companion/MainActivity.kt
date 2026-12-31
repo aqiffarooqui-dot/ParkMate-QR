@@ -47,6 +47,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -169,6 +170,36 @@ private fun applyParkMatePalette(name: String) {
         }
     }
 }
+
+private fun applyParkMateAppearanceMode(dark: Boolean) {
+    ThemeIsLight = !dark
+    if (dark) {
+        Ink = Color(0xFF0B1020)
+        Panel = if (ThemeIsGlass) Color(0xA82A3B55) else Color(0xFF172238)
+        PanelSoft = if (ThemeIsGlass) Color(0xC83A506D) else Color(0xFF22314A)
+        Muted = Color(0xFFADBBD0)
+        PrimaryText = Color(0xFFF4F7FC)
+        ThemeOutline = Color(0xFFDCE8F8)
+        ThemeHeroColors = when {
+            ThemeIsAurora -> listOf(Color(0xFF205B68), Color(0xFF403568), Color(0xFF14253E))
+            ThemeIsGlass -> listOf(Color(0xFF6F91B5), Color(0xFF263E5C), Color(0xFF172A43))
+            else -> listOf(Color(0xFF24334D), Color(0xFF18243A), Color(0xFF111B2E))
+        }
+    } else {
+        Ink = Color(0xFFF4F6FA)
+        Panel = if (ThemeIsGlass) Color(0xD9FFFFFF) else Color(0xFFFFFFFF)
+        PanelSoft = Color(0xFFE9EDF4)
+        Muted = Color(0xFF68758A)
+        PrimaryText = Color(0xFF1D293B)
+        ThemeOutline = Color(0xFF65758D)
+        ThemeHeroColors = when {
+            ThemeIsAurora -> listOf(Color(0xFFE0F6F2), Color(0xFFECE7FF), Color(0xFFF5F7FC))
+            ThemeIsGlass -> listOf(Color(0xFFEAF3FF), Color(0xFFD9E8F8), Color(0xFFF7FAFF))
+            else -> listOf(Color(0xFFFFFFFF), Color(0xFFF3F5F9), Color(0xFFE9EDF4))
+        }
+    }
+}
+
 @Composable
 private fun NativeSettingsAction(
     title: String,
@@ -432,8 +463,14 @@ class MainActivity : ComponentActivity() {
                     .let { saved -> if (saved in setOf("Mono Minimal", "Liquid Glass", "Aurora", "Opal")) saved ?: "Mono Minimal" else "Mono Minimal" }
             )
         }
-        LaunchedEffect(selectedTheme) {
+        var appearanceMode by remember {
+            mutableStateOf(context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).getString("appearance_mode", "system") ?: "system")
+        }
+        val systemDark = isSystemInDarkTheme()
+        LaunchedEffect(selectedTheme, appearanceMode, systemDark) {
             applyParkMatePalette(selectedTheme)
+            val useDark = when (appearanceMode) { "light" -> false; "dark" -> true; else -> systemDark }
+            applyParkMateAppearanceMode(useDark)
             launchActivity?.window?.let { window ->
                 window.statusBarColor = Ink.toArgb()
                 window.navigationBarColor = Ink.toArgb()
@@ -776,7 +813,12 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 10, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             NativeThemeScreen(
                                 selectedTheme = selectedTheme,
+                                appearanceMode = appearanceMode,
                                 premiumUnlocked = premiumThemesUnlocked,
+                                onAppearanceMode = { value ->
+                                    appearanceMode = value
+                                    context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).edit().putString("appearance_mode", value).apply()
+                                },
                                 onLocked = { showThemePaywall = true },
                                 onSelect = { theme ->
                                     selectedTheme = theme
@@ -1242,7 +1284,7 @@ class MainActivity : ComponentActivity() {
     }
 
         @Composable
-    private fun NativeThemeScreen(selectedTheme: String, premiumUnlocked: Boolean, onLocked: () -> Unit, onSelect: (String) -> Unit) {
+    private fun NativeThemeScreen(selectedTheme: String, appearanceMode: String, premiumUnlocked: Boolean, onLocked: () -> Unit, onAppearanceMode: (String) -> Unit, onSelect: (String) -> Unit) {
         val themes = listOf(
             Triple("Mono Minimal", Color(0xFF344B63), "FREE · Clean, flat, precise and completely shadow-free"),
             Triple("Liquid Glass", Color(0xFFDCEBFF), "PRO · Frosted glass, floating iOS-style pill navigation and soft reflections"),
@@ -1272,6 +1314,15 @@ class MainActivity : ComponentActivity() {
                         }
                         if (active) Text("✓", color = accent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                         else if (premium && !premiumUnlocked) Icon(Icons.Default.Star, contentDescription = "Premium theme", tint = accent, modifier = Modifier.size(17.dp))
+                    }
+                }
+            }
+            CardBlock {
+                Text("Day & night appearance", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Choose how every theme adapts its background, text, cards, fields and navigation.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("system" to "System default", "light" to "Day", "dark" to "Night").forEach { (value, label) ->
+                        FilterChip(selected = appearanceMode == value, onClick = { onAppearanceMode(value) }, label = { Text(label, fontSize = 11.sp) }, modifier = Modifier.weight(1f))
                     }
                 }
             }
