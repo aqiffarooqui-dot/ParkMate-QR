@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           git diff --name-only "$BASE_SHA...$HEAD_SHA" > /tmp/changed-files.txt
-          if ! grep -Eq '^(functions/free-push-worker\.cjs|functions/package(-lock)?\.json|scripts/google-apps-script/|scripts/notification-core-contract\.test\.cjs|src/pushRelay\.ts|android-companion/app/src/main/java/com/parkmate/companion/ParkMateMessagingService\.kt|android-companion/app/src/main/AndroidManifest\.xml|android-companion/app/build\.gradle\.kts|\.github/workflows/free-push-notifications\.yml|\.github/workflows/notification-core-guard\.yml|\.github/workflows/validate-web\.yml|\.github/workflows/release-android-ota\.yml|\.github/CODEOWNERS)' /tmp/changed-files.txt; then
+          if ! grep -Eq '^(functions/free-push-worker\.cjs|functions/package(-lock)?\.json|scripts/google-apps-script/|scripts/notification-core-contract\.test\.cjs|src/pushRelay\.ts|android-companion/app/src/main/java/com/parkmate/companion/ParkMateMessagingService\.kt|android-companion/app/src/main/java/com/parkmate/companion/MainActivity\.kt|android-companion/app/src/main/AndroidManifest\.xml|android-companion/app/build\.gradle\.kts|\.github/workflows/free-push-notifications\.yml|\.github/workflows/notification-core-guard\.yml|\.github/workflows/validate-web\.yml|\.github/workflows/release-android-ota\.yml|\.github/CODEOWNERS)' /tmp/changed-files.txt; then
             echo "No protected notification-core files changed."
             exit 0
           fi
