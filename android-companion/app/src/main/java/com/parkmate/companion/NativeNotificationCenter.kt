@@ -170,6 +170,52 @@ fun NativeNotificationCenterScreen(
                     }
                     publish()
                 }
+            val directMessageListener = db.collection("adminDirectMessages").document(uid).collection("messages")
+                .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(50)
+                .addSnapshotListener { messages, messageError ->
+                    if (messageError != null) {
+                        loadError = messageError.localizedMessage ?: "Could not load ParkMate Team messages."
+                        return@addSnapshotListener
+                    }
+                    messages?.documents.orEmpty().forEach { message ->
+                        val id = "direct:${message.id}"
+                        collected[id] = ParkMateInboxItem(
+                            id = id,
+                            title = message.getString("title") ?: "Message from ParkMate Team",
+                            body = message.getString("body") ?: "",
+                            registration = message.getString("senderLabel") ?: "ParkMate Team",
+                            createdAt = message.getLong("createdAt") ?: 0L,
+                            type = "Admin",
+                            destination = 5,
+                            documentPath = message.reference.path
+                        )
+                    }
+                    publish()
+                }
+            val broadcastListener = db.collection("adminBroadcasts")
+                .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(50)
+                .addSnapshotListener { broadcasts, broadcastError ->
+                    if (broadcastError != null) {
+                        loadError = broadcastError.localizedMessage ?: "Could not load ParkMate announcements."
+                        return@addSnapshotListener
+                    }
+                    broadcasts?.documents.orEmpty().forEach { broadcast ->
+                        val id = "broadcast:${broadcast.id}"
+                        collected[id] = ParkMateInboxItem(
+                            id = id,
+                            title = broadcast.getString("title") ?: "ParkMate announcement",
+                            body = broadcast.getString("body") ?: "",
+                            registration = broadcast.getString("senderLabel") ?: "ParkMate Team",
+                            createdAt = broadcast.getLong("createdAt") ?: 0L,
+                            type = "Admin",
+                            destination = 5,
+                            documentPath = broadcast.reference.path
+                        )
+                    }
+                    publish()
+                }
             val supportQuery = if (isAdmin) db.collection("adminConversations")
                 else db.collection("adminConversations").whereEqualTo("uid", uid)
             val supportListener = supportQuery
@@ -197,7 +243,7 @@ fun NativeNotificationCenterScreen(
                     }
                     publish()
                 }
-            onDispose { vehicleListener.remove(); adminListener.remove(); adminAccessListener.remove(); supportListener.remove(); vehicleListeners.forEach { it.remove() } }
+            onDispose { vehicleListener.remove(); adminListener.remove(); adminAccessListener.remove(); supportListener.remove(); directMessageListener.remove(); broadcastListener.remove(); vehicleListeners.forEach { it.remove() } }
         }
     }
 
