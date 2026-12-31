@@ -23,6 +23,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: read
 
 jobs:
   release:
@@ -31,6 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Set up Node.js for notification contract
         uses: actions/setup-node@v4
@@ -39,6 +41,171 @@ jobs:
 
       - name: Block OTA release if notification core contract fails
         run: node scripts/notification-core-contract.test.cjs
+
+      - name: Require explicit approval for notification-core changes since previous OTA release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git fetch --force --tags
+          latest_tag="$(git tag --list 'parkmate-v*' --sort=-version:refname | head -n1)"
+          if [ -z "$latest_tag" ]; then
+            echo "No previous ParkMate OTA tag found; no historical notification changes to approve."
+            exit 0
+          fi
+          protected='^(functions/free-push-worker\.cjs|functions/package(-lock)?\.json|scripts/google-apps-script/|scripts/notification-core-contract\.test\.cjs|src/pushRelay\.ts|android-companion/app/src/main/java/com/parkmate/companion/(ParkMateMessagingService|MainActivity)\.kt|android-companion/app/src/main/AndroidManifest\.xml|android-companion/app/build\.gradle\.kts|\.github/workflows/(free-push-notifications|notification-core-guard|validate-web|release-android-ota)\.yml|\.github/CODEOWNERS)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            VERSION_NAME=$(node -e "const x=require('./.github/release-trigger.json'); process.stdout.write(String(x.versionName || ''))")
+            VERSION_CODE=$(node -e "const x=require('./.github/release-trigger.json'); process.stdout.write(String(x.versionCode || ''))")
+            RELEASE_NOTES=$(node -e "const x=require('./.github/release-trigger.json'); process.stdout.write(String(x.releaseNotes || ''))")
+          else
+            VERSION_NAME="$INPUT_VERSION_NAME"
+            VERSION_CODE="$INPUT_VERSION_CODE"
+            RELEASE_NOTES="$INPUT_RELEASE_NOTES"
+          fi
+          test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          if printf "%s" "$RELEASE_NOTES" | grep -Eiq "admin|administrator"; then
+            echo "::error::Public release notes cannot contain internal-only administration details."
+            exit 1
+          fi
+          echo "RELEASE_NOTES=$RELEASE_NOTES" >> "$GITHUB_ENV"
+
+      - name: Validate release version
+        run: |
+          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
+          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]
+          curl --fail --silent --show-error --max-time 20 https://parkmate-qr.web.app/version.json -o "$RUNNER_TEMP/current-version.json"
+          CURRENT_CODE=$(node -e "const m=require(process.env.RUNNER_TEMP + '/current-version.json'); process.stdout.write(String(m.versionCode))")
+          if ! [[ "$VERSION_CODE" -gt "$CURRENT_CODE" ]]; then
+            echo "::error::Version code $VERSION_CODE must be greater than the currently published code $CURRENT_CODE. Use at least $((CURRENT_CODE + 1))."
+            exit 1
+          fi
+          echo "Release version $VERSION_NAME ($VERSION_CODE) is newer than manifest code $CURRENT_CODE."
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;35.0.0'
+          accept-android-sdk-licenses: true
+
+      - name: Add Android Build Tools to PATH
+        run: |
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+
+      - name: Configure Android signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/parkmate-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/parkmate-release.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build signed APK
+        working-directory: android-companion
+        env:
+          PARKMATE_EVENT_RELAY_URL: ${{ vars.VITE_PARKMATE_EVENT_RELAY_URL }}
+        run: gradle testDebugUnitTest assembleRelease -PVERSION_NAME="$VERSION_NAME" -PVERSION_CODE="$VERSION_CODE"
+
+      - name: Verify APK signature and checksum
+        run: |
+          APK=android-companion/app/build/outputs/apk/release/app-release.apk
+          apksigner verify "$APK"
+          sha256sum "$APK" | cut -d' ' -f1 > "$RUNNER_TEMP/parkmate.sha256"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=android-companion/app/build/outputs/apk/release/app-release.apk
+          TAG="parkmate-v$VERSION_NAME"
+          cp "$APK" ParkMate-Companion.apk
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" ParkMate-Companion.apk --clobber
+          else
+            if [[ "$VERSION_NAME" == *-beta* ]]; then
+              gh release create "$TAG" ParkMate-Companion.apk --title "ParkMate $VERSION_NAME (Beta)" --notes "$RELEASE_NOTES" --prerelease
+            else
+              gh release create "$TAG" ParkMate-Companion.apk --title "ParkMate $VERSION_NAME" --notes "$RELEASE_NOTES"
+            fi
+          fi
+
+      - name: Generate Hosting manifest
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const manifest = {
+            versionName: process.env.VERSION_NAME,
+            versionCode: Number(process.env.VERSION_CODE),
+            minSupportedVersionCode: 1,
+            mandatory: false,
+            releaseNotes: (process.env.RELEASE_NOTES || 'Bug fixes and improvements.').trim(),
+            releaseChannel: process.env.VERSION_NAME.includes('-beta') ? 'beta' : 'stable',
+            apkUrl: `https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/download/parkmate-v${process.env.VERSION_NAME}/ParkMate-Companion.apk`,
+            sha256: fs.readFileSync(process.env.RUNNER_TEMP + '/parkmate.sha256', 'utf8').trim(),
+            publishedAt: new Date().toISOString()
+          };
+          fs.writeFileSync('public/version.json', JSON.stringify(manifest, null, 2));
+          NODE
+
+      - name: Deploy version manifest to Firebase Hosting
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: parkmate-qr
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        run: |
+          test -n "$FIREBASE_SERVICE_ACCOUNT"
+          for name in VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_STORAGE_BUCKET VITE_FIREBASE_MESSAGING_SENDER_ID VITE_FIREBASE_APP_ID; do
+            [ -n "${!name}" ] || { echo "::error::Missing Firebase web configuration: $name"; exit 1; }
+          done
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          node -e "const c=require(process.env.RUNNER_TEMP + '/firebase-service-account.json'); if (c.type !== 'service_account' || !c.client_email || !c.private_key) process.exit(1)"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
+          npm install --no-audit --no-fund
+          npm run build
+          cp public/version.json dist/version.json
+          npx --yes firebase-tools deploy --only hosting --project parkmate-qr
+
+          while IFS= read -r commit; do
+            [ -n "$commit" ] || continue
+            changed="$(git diff-tree --no-commit-id --name-only -r -m "$commit")"
+            if printf '%s\n' "$changed" | grep -Eq "$protected"; then
+              approved="$(gh api "repos/$GH_REPOSITORY/commits/$commit/pulls" --jq '[.[] | select(.merged_at != null) | select(any(.labels[]; .name == "notification-core-approved"))] | length')"
+              if [ "$approved" -lt 1 ]; then
+                echo "::error::Protected notification code changed in commit $commit without an associated merged PR carrying the notification-core-approved label."
+                exit 1
+              fi
+              echo "Approved notification-core change verified for $commit."
+            fi
+          done < <(git rev-list "$latest_tag..$GITHUB_SHA")
+          echo "No unapproved notification-core changes found since $latest_tag."
 
       - name: Resolve release metadata
         env:
