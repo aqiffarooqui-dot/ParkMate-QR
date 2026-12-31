@@ -218,16 +218,25 @@ function findVehicleOwner_(token) {
   return { uid: parts[1], registration: string_(matches[0].found.fields && matches[0].found.fields.registration) || 'Your vehicle' };
 }
 
+function listCollectionDocuments_(collectionPath) {
+  const docs = [];
+  let pageToken = '';
+  do {
+    const suffix = '/' + collectionPath + '?pageSize=1000' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+    const data = firestoreRequest_(suffix, 'get');
+    if (data && Array.isArray(data.documents)) docs.push.apply(docs, data.documents);
+    pageToken = data && data.nextPageToken ? String(data.nextPageToken) : '';
+  } while (pageToken);
+  return docs;
+}
 function listTokens_(collectionPath) {
-  const data = firestoreRequest_('/' + collectionPath, 'get');
-  const docs = data && data.documents ? data.documents : [];
-  return docs.map(d => string_(d.fields && d.fields.fcmToken)).filter(Boolean);
+  return listCollectionDocuments_(collectionPath)
+    .map(d => string_(d.fields && d.fields.fcmToken)).filter(Boolean);
 }
 function listAllUserTokens_() {
-  const data = firestoreRequest_('/users', 'get');
-  const docs = data && data.documents ? data.documents : [];
+  const users = listCollectionDocuments_('users');
   const tokens = [];
-  docs.forEach(user => {
+  users.forEach(user => {
     const parts = String(user.name || '').split('/');
     const uid = parts[parts.length - 1];
     if (uid) listTokens_('users/' + uid + '/devices').forEach(token => tokens.push(token));
