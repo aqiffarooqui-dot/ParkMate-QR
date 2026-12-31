@@ -22,7 +22,7 @@ export default function NotificationCenter({ uid }: { uid: string }) {
     const conversationQuery = query(collection(db, 'adminConversations'), where('uid', '==', uid), limit(50))
     const updateQuery = query(collection(db, 'appUpdates'), limit(50))
     const directQuery = query(collection(db, 'adminDirectMessages', uid, 'messages'), orderBy('createdAt', 'desc'), limit(50))
-    const broadcastQuery = query(collection(db, 'adminBroadcasts'), limit(50))
+    const broadcastQuery = query(collection(db, 'adminBroadcasts'), orderBy('createdAt', 'desc'), limit(50))
     const adminStop = onSnapshot(adminQuery, snapshot => {
       const adminItems = snapshot.docs.map(item => {
         const data = item.data()
