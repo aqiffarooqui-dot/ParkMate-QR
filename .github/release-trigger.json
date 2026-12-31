@@ -1,5 +1,5 @@
 {
-  "versionName": "1.2.10-beta.12",
-  "versionCode": 41,
-  "releaseNotes": "BETA VERSION — Early-access build for testing. Introduces refreshed Essential, Liquid Glass, Aurora and Opal visual themes, a cleaner dashboard, improved Inbox navigation, and clearer message delivery and read receipts across devices. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions."
+  "versionName": "1.2.10-beta.13",
+  "versionCode": 42,
+  "releaseNotes": "BETA VERSION — Early-access build for testing. Adds a new System Default / Day / Night appearance control, adaptive readable colours for light and dark mode, refined Liquid Glass surfaces, richer Aurora gradients and pearl Opal styling. Existing dashboard layout is preserved. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions."
 }
