@@ -32,6 +32,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      - name: Set up Node.js for notification contract
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Block OTA release if notification core contract fails
+        run: node scripts/notification-core-contract.test.cjs
+
       - name: Resolve release metadata
         env:
           EVENT_NAME: ${{ github.event_name }}
