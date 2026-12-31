@@ -1,5 +1,5 @@
 {
-  "versionName": "1.2.10-beta.11",
-  "versionCode": 40,
-  "releaseNotes": "BETA VERSION — Early-access build for testing. Improves QR chat receipt visibility so visitors can see when owner replies are received and seen, while owners can track delivery and read receipts in the app. Includes chat status rendering and reliability updates. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions."
+  "versionName": "1.2.10-beta.12",
+  "versionCode": 41,
+  "releaseNotes": "BETA VERSION — Early-access build for testing. Introduces refreshed Essential, Liquid Glass, Aurora and Opal visual themes, a cleaner dashboard, improved Inbox navigation, and clearer message delivery and read receipts across devices. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions."
 }
