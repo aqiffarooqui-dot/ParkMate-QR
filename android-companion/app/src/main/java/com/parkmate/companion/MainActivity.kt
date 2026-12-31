@@ -3302,7 +3302,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(requestedConversationId, conversations) {
             val requested = requestedConversationId
             if (!requested.isNullOrBlank()) {
-                val match = conversations.firstOrNull { it["kind"] == "admin" && it["id"] == requested }
+                val match = conversations.firstOrNull { it["id"] == requested }
                 if (match != null) {
                     selected = match
                     onConversationOpened()
