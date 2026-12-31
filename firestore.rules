@@ -476,6 +476,21 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // Each recipient writes only their own broadcast read receipt; the shared announcement stays immutable to users.
+    match /adminBroadcasts/{broadcastId}/receipts/{uid} {
+      allow get: if isAdmin() || (activeAccount() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create: if activeAccount() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['read', 'readAt'])
+        && request.resource.data.read == true
+        && request.resource.data.readAt is int;
+      allow update: if activeAccount() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+        && request.resource.data.read == true
+        && request.resource.data.readAt is int;
+      allow delete: if isAdmin();
+    }
+
     // Direct messages are isolated under the recipient UID and never visible to other users.
     match /adminDirectMessages/{uid}/messages/{messageId} {
       allow get, list: if isAdmin() || (activeAccount() && request.auth.uid == uid);
