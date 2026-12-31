@@ -374,7 +374,8 @@ fun NativeNotificationCenterScreen(
                                 db.document(item.documentPath!!).update(mapOf("read" to true, "readAt" to System.currentTimeMillis()))
                                     .addOnFailureListener { error -> loadError = error.localizedMessage ?: "Could not mark the message as read." }
                             }
-                            if (item.destination == 5 && item.type != "Admin") onOpenChat(item.conversationId)
+                            val opensConversation = item.type == "Message" || item.documentPath?.startsWith("adminConversations/") == true
+                            if (item.destination == 5 && opensConversation) onOpenChat(item.conversationId)
                             else if (item.destination == 4) onOpenAlerts()
                         },
                         colors = CardDefaults.cardColors(containerColor = panel),
