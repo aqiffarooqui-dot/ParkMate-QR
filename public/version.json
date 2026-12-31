@@ -1,11 +1,11 @@
 {
-  "versionName": "1.2.10-beta.13",
-  "versionCode": 42,
+  "versionName": "1.2.10-beta.14",
+  "versionCode": 43,
   "minSupportedVersionCode": 1,
   "mandatory": false,
-  "releaseNotes": "BETA VERSION — Early-access build for testing. Adds a new System Default / Day / Night appearance control, adaptive readable colours for light and dark mode, refined Liquid Glass surfaces, richer Aurora gradients and pearl Opal styling. Existing dashboard layout is preserved. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions.",
+  "releaseNotes": "BETA VERSION — Early-access build for testing. Introduces redesigned iOS Colour and Samsung One UI appearance collections, stronger colour identity, improved text hierarchy and responsive alignment refinements. System Default / Day / Night appearance remains available. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions.",
   "releaseChannel": "beta",
-  "apkUrl": "https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/download/parkmate-v1.2.10-beta.13/ParkMate-Companion.apk",
-  "sha256": "d78650dd5d8733effbdd6827ffb834565b37c22e480e5ae4595a317194704774",
-  "publishedAt": "2026-12-31T07:33:54.000Z"
+  "apkUrl": "https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/download/parkmate-v1.2.10-beta.14/ParkMate-Companion.apk",
+  "sha256": "7e548bb23462f01955d161cc9ba27139902689de9055f458b1e09635f0afcf5e",
+  "publishedAt": "2026-12-31T07:57:58.000Z"
 }
