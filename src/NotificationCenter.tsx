@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { addDoc, collection, doc, limit, onSnapshot, orderBy, query, updateDoc, where } from 'firebase/firestore'
+import { addDoc, collection, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where } from 'firebase/firestore'
 import { db } from './firebase'
 import { enableParkMateNotifications, notifyParkMateRelay } from './pushRelay'
 
-type Notice = { id: string; title: string; body: string; createdAt: number; kind: 'admin' | 'update' | 'message' | 'broadcast'; registration?: string }
+type Notice = { id: string; title: string; body: string; createdAt: number; kind: 'admin' | 'update' | 'message' | 'broadcast'; registration?: string; read?: boolean }
 
 export default function NotificationCenter({ uid }: { uid: string }) {
   const [items, setItems] = useState<Notice[]>([])
@@ -62,6 +62,26 @@ export default function NotificationCenter({ uid }: { uid: string }) {
     }, e => setError(e.message))
     return () => { adminStop(); conversationStop(); updateStop(); directStop(); broadcastStop() }
   }, [uid, selectedConversationId])
+
+  // Persist per-user broadcast read receipts without mutating the shared announcement document.
+  useEffect(() => {
+    const broadcasts = items.filter(item => item.kind === 'broadcast' && item.read !== true)
+    if (!broadcasts.length) return
+    let cancelled = false
+    void Promise.all(broadcasts.map(async item => {
+      const receiptRef = doc(db, 'adminBroadcasts', item.id, 'receipts', uid)
+      try {
+        const receipt = await getDoc(receiptRef)
+        if (!receipt.exists() || receipt.data().read !== true) {
+          await setDoc(receiptRef, { read: true, readAt: Date.now() }, { merge: true })
+        }
+        if (!cancelled) setItems(current => current.map(row => row.kind === 'broadcast' && row.id === item.id ? { ...row, read: true } : row))
+      } catch (reason) {
+        if (!cancelled) setError(reason instanceof Error ? reason.message : 'Could not save announcement read status.')
+      }
+    }))
+    return () => { cancelled = true }
+  }, [items, uid])
 
 
   useEffect(() => {
