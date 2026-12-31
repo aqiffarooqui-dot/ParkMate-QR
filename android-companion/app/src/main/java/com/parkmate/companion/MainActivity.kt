@@ -1352,6 +1352,7 @@ class MainActivity : ComponentActivity() {
         var qrInventory by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
         var accountAccessStates by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
         var qrOwnerProfiles by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
+        var allUserProfiles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
         var pendingDeleteReport by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
         var messageMode by remember { mutableStateOf("all") }
         var messageTitle by remember { mutableStateOf("") }
@@ -1405,7 +1406,11 @@ class MainActivity : ComponentActivity() {
                     if (error != null) message = error.localizedMessage ?: "Could not load user access states."
                     else accountAccessStates = snapshot?.documents.orEmpty().associate { it.id to (it.getBoolean("enabled") != false) }
                 }
-                onDispose { inventoryListener.remove(); accessListener.remove() }
+                val profilesListener = db.collection("userProfiles").addSnapshotListener { snapshot, error ->
+                    if (error != null) message = error.localizedMessage ?: "Could not load user profiles."
+                    else allUserProfiles = snapshot?.documents.orEmpty()
+                }
+                onDispose { inventoryListener.remove(); accessListener.remove(); profilesListener.remove() }
             }
         }
         LaunchedEffect(qrInventory, accessGranted) {
@@ -1775,11 +1780,11 @@ class MainActivity : ComponentActivity() {
                 } else if (adminSection == "Beta feedback") {
                     NativeBetaFeedbackInboxScreen()
                 } else {
-                    val recipients = qrInventory.mapNotNull { it.reference.parent.parent?.id }.distinct().filter { it != user?.uid }
-                    val recipientLabel = qrOwnerProfiles.entries.firstOrNull { entry ->
-                        val uid = qrInventory.firstOrNull { it.reference.path == entry.key }?.reference?.parent?.parent?.id
-                        uid == messageRecipientUid
-                    }?.value?.first ?: messageRecipientUid.ifBlank { "Select a user" }
+                    val recipients = allUserProfiles.map { it.id }.filter { it != user?.uid && accountAccessStates[it] != false }
+                    val recipientLabel = allUserProfiles.firstOrNull { it.id == messageRecipientUid }?.let { profile ->
+                        profile.getString("displayName")?.takeIf { it.isNotBlank() }
+                            ?: profile.getString("email")?.takeIf { it.isNotBlank() }
+                    } ?: messageRecipientUid.ifBlank { "Select a user" }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         CardBlock {
                             Text("ParkMate Team messages", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -1793,9 +1798,9 @@ class MainActivity : ComponentActivity() {
                                     OutlinedButton(onClick = { recipientMenuOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Recipient: $recipientLabel") }
                                     DropdownMenu(expanded = recipientMenuOpen, onDismissRequest = { recipientMenuOpen = false }) {
                                         recipients.forEach { uid ->
-                                            val label = qrInventory.firstOrNull { it.reference.parent.parent?.id == uid }?.let { doc ->
-                                                val owner = qrOwnerProfiles[doc.reference.path]
-                                                owner?.first ?: uid
+                                            val label = allUserProfiles.firstOrNull { it.id == uid }?.let { profile ->
+                                                profile.getString("displayName")?.takeIf { it.isNotBlank() }
+                                                    ?: profile.getString("email")?.takeIf { it.isNotBlank() }
                                             } ?: uid
                                             DropdownMenuItem(text = { Text(label) }, onClick = { messageRecipientUid = uid; recipientMenuOpen = false })
                                         }
