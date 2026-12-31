@@ -39,6 +39,20 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
 import java.util.EnumMap
 
+
+private val nativeAdminFeatureLabels = listOf(
+    "smartParking" to "Smart Parking Intelligence",
+    "emergencyAlerts" to "Advanced Emergency Alerts",
+    "qrStudio" to "Premium QR Studio",
+    "multipleVehicles" to "Multiple Vehicle Management",
+    "vehicleCare" to "Vehicle Care & Reminders",
+    "vehicleSecurity" to "Vehicle Security Tools",
+    "qrAnalytics" to "QR Scan Analytics",
+    "personalization" to "Premium Personalization",
+    "appIcons" to "Premium App Icons"
+)
+private val nativeAdminFeatureDefaults = nativeAdminFeatureLabels.associate { it.first to true }
+
 private data class NativePlan(val id: String, val title: String, val price: Int, val details: List<String>)
 private val nativePlans = listOf(
     NativePlan("basic", "Basic", 10, listOf("Smart parking intelligence", "Premium QR Studio and printable stickers")),
@@ -192,6 +206,7 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
     var instructions by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busyId by remember { mutableStateOf("") }
+    var featureFlags by remember { mutableStateOf(nativeAdminFeatureDefaults) }
 
     DisposableEffect(Unit) {
         val a = db.collection("premiumRequests").orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(200).addSnapshotListener { s, e -> if (e == null) requests = s?.documents.orEmpty() else message = e.localizedMessage ?: "Could not load requests." }
@@ -201,7 +216,11 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
         val d = db.collection("appConfig").document("payment").addSnapshotListener { s, _ ->
             if (s != null && s.exists()) { upiId = s.getString("upiId") ?: ""; payee = s.getString("payeeName") ?: ""; instructions = s.getString("instructions") ?: "" }
         }
-        onDispose { a.remove(); b.remove(); c.remove(); accessListener.remove(); d.remove() }
+        val e = db.collection("appConfig").document("featureFlags").addSnapshotListener { s, _ ->
+            val saved = s?.get("flags") as? Map<String, Any> ?: emptyMap()
+            featureFlags = nativeAdminFeatureDefaults.mapValues { (key, default) -> saved[key] as? Boolean ?: default }
+        }
+        onDispose { a.remove(); b.remove(); c.remove(); accessListener.remove(); d.remove(); e.remove() }
     }
 
     fun savePlan(uid: String, plan: String, enabled: Boolean) {
@@ -249,7 +268,7 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
             Text("Review UPI payments and control individual memberships.", color = muted, fontSize = 12.sp)
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Payments", "Users", "UPI settings").forEach { label ->
+            listOf("Payments", "Users", "UPI settings", "Features").forEach { label ->
                 FilterChip(selected = section == label, onClick = { section = label }, label = { Text(label) })
             }
         }
@@ -270,6 +289,29 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { review(request, true) }, enabled = busyId != request.id, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = lime, contentColor = ink)) { Text(if (busyId == request.id) "Saving…" else "Approve") }
                                 OutlinedButton(onClick = { review(request, false) }, enabled = busyId != request.id, modifier = Modifier.weight(1f)) { Text("Reject") }
+                            }
+                        }
+                    }
+                }
+            }
+            "Features" -> {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
+                    item { Text("GLOBAL FEATURE ROLLOUT · A disabled feature is unavailable to every plan.", color = muted, fontSize = 11.sp) }
+                    items(nativeAdminFeatureLabels, key = { it.first }) { (key, label) ->
+                        val enabled = featureFlags[key] != false
+                        NativePremiumCard(panel) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(label, color = PrimaryText, fontWeight = FontWeight.Bold)
+                                    Text(if (enabled) "Global rollout enabled" else "Global rollout disabled", color = muted, fontSize = 11.sp)
+                                }
+                                Switch(checked = enabled, onCheckedChange = { next ->
+                                    val updated = featureFlags.toMutableMap().apply { put(key, next) }
+                                    busyId = "feature-$key"
+                                    db.collection("appConfig").document("featureFlags").set(mapOf("flags" to updated, "updatedAt" to System.currentTimeMillis()))
+                                        .addOnSuccessListener { featureFlags = updated; busyId = ""; message = "$label rollout setting saved." }
+                                        .addOnFailureListener { busyId = ""; message = it.localizedMessage ?: "Could not save feature rollout." }
+                                }, enabled = busyId != "feature-$key")
                             }
                         }
                     }
@@ -322,6 +364,47 @@ fun NativePremiumAdmin(db: FirebaseFirestore, ink: Color, panel: Color, lime: Co
                             }
                             Button(onClick = { savePlan(uid, selectedPlan, enabled) }, enabled = busyId != uid, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = lime, contentColor = ink)) {
                                 Text(if (busyId == uid) "Saving…" else if (enabled) "Activate / extend 30 days" else "Deactivate premium")
+                            }
+                            var showOverrides by remember(uid) { mutableStateOf(false) }
+                            var overrides by remember(uid) { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+                            DisposableEffect(uid) {
+                                val listener = db.collection("userFeatureAccess").document(uid).addSnapshotListener { snap, _ ->
+                                    @Suppress("UNCHECKED_CAST")
+                                    overrides = snap?.get("overrides") as? Map<String, Boolean> ?: emptyMap()
+                                }
+                                onDispose { listener.remove() }
+                            }
+                            TextButton(onClick = { showOverrides = !showOverrides }) {
+                                Text(if (showOverrides) "Hide individual feature overrides" else "Individual feature overrides")
+                            }
+                            if (showOverrides) {
+                                Text("Plan default inherits the subscription. Grant/deny affects only this account; global disable always wins.", color = muted, fontSize = 10.sp)
+                                nativeAdminFeatureLabels.forEach { (featureKey, featureName) ->
+                                    val selectedOverride = overrides[featureKey]
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(featureName, color = PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            FilterChip(selected = selectedOverride == null, onClick = {
+                                                val next = overrides.toMutableMap().apply { remove(featureKey) }
+                                                db.collection("userFeatureAccess").document(uid).set(mapOf("uid" to uid, "overrides" to next, "updatedAt" to System.currentTimeMillis()))
+                                                    .addOnSuccessListener { overrides = next; message = "$featureName restored to plan default." }
+                                                    .addOnFailureListener { message = it.localizedMessage ?: "Could not save feature override." }
+                                            }, label = { Text("Plan default") })
+                                            FilterChip(selected = selectedOverride == true, onClick = {
+                                                val next = overrides.toMutableMap().apply { put(featureKey, true) }
+                                                db.collection("userFeatureAccess").document(uid).set(mapOf("uid" to uid, "overrides" to next, "updatedAt" to System.currentTimeMillis()))
+                                                    .addOnSuccessListener { overrides = next; message = "$featureName granted to this user." }
+                                                    .addOnFailureListener { message = it.localizedMessage ?: "Could not save feature override." }
+                                            }, label = { Text("Grant") })
+                                            FilterChip(selected = selectedOverride == false, onClick = {
+                                                val next = overrides.toMutableMap().apply { put(featureKey, false) }
+                                                db.collection("userFeatureAccess").document(uid).set(mapOf("uid" to uid, "overrides" to next, "updatedAt" to System.currentTimeMillis()))
+                                                    .addOnSuccessListener { overrides = next; message = "$featureName denied for this user." }
+                                                    .addOnFailureListener { message = it.localizedMessage ?: "Could not save feature override." }
+                                            }, label = { Text("Deny") })
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
