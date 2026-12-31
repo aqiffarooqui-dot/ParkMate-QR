@@ -414,9 +414,6 @@ export default function App() {
   const selectedVehicle = vehicles.find(vehicle => vehicle.id === selectedVehicleId) ?? null
   const activeSubscription = !!subscription?.active && (subscription.expiresAt ?? 0) > Date.now()
   const planName = activeSubscription ? (subscription?.plan ?? 'premium').toUpperCase() : 'FREE'
-  const planExpiryLabel = activeSubscription && subscription?.expiresAt
-    ? new Date(subscription.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-    : 'No active premium subscription'
 
   return <main className={`app-shell theme-${theme}`}>
     <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small">P</span> ParkMate <b>QR</b></a><div className="user-menu"><a className="app-download-link header-download-link" href={ANDROID_APK_URL}>↓ <span>Download App</span></a><button type="button" className={`notification-bell ${showNotifications ? "active" : ""}`} aria-label="Notifications" title="Notifications" onClick={() => { setShowSettings(false); setShowNotifications(value => !value) }}>♢</button><button className="account-avatar" aria-label="Account settings" onClick={() => { setShowNotifications(false); setShowSettings(true) }}>👤</button></div></header>
