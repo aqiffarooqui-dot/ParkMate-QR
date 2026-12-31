@@ -54,6 +54,7 @@ export default function PublicVehicle({ token }: { token: string }) {
   const [chatPushBusy, setChatPushBusy] = useState(false)
   const [chatPushEnabled, setChatPushEnabled] = useState(false)
   const [chatPushMessage, setChatPushMessage] = useState('')
+  const chatMessagesScrollRef = useRef<HTMLDivElement | null>(null)
   const chatPushSeen = useRef<{ threadId: string | null; initialized: boolean; ids: Set<string> }>({ threadId: null, initialized: false, ids: new Set() })
 
   useEffect(() => {
@@ -182,6 +183,11 @@ export default function PublicVehicle({ token }: { token: string }) {
     document.addEventListener('visibilitychange', updateReceipts)
     return () => document.removeEventListener('visibilitychange', updateReceipts)
   }, [token, chatThread, chatMessages])
+
+  useEffect(() => {
+    const element = chatMessagesScrollRef.current
+    if (element) element.scrollTop = element.scrollHeight
+  }, [chatMessages])
 
   useEffect(() => {
     if (!chatThread) { setChatMessages([]); return }
@@ -374,7 +380,7 @@ export default function PublicVehicle({ token }: { token: string }) {
 
         <section className="visitor-report-card visitor-chat-card">
           <div className="visitor-report-heading"><div className="visitor-report-icon">✉</div><div><p className="visitor-kicker">PRIVATE IN-APP CHAT</p><h2>Chat with the owner</h2><p>Send a message without sharing your phone number. Replies appear here.</p></div></div>
-          {chatThread && <div className="visitor-chat-messages" aria-live="polite">{chatMessages.map(item => <div key={item.id} className={item.senderRole === "visitor" ? "visitor-chat-bubble mine" : "visitor-chat-bubble"}><small>{item.senderRole === "visitor" ? "You" : "Vehicle owner"}</small><p>{item.text}</p><small className="visitor-chat-message-status" aria-live="polite">{item.senderRole === "visitor" ? (item.seenAt ? '✓✓ Seen' : item.deliveredAt ? '✓✓ Delivered' : '✓ Sent') : (item.seenAt ? '✓✓ Seen by you' : item.deliveredAt ? '✓ Delivered to you' : 'Receiving…')}</small></div>)}</div>}
+          {chatThread && <div className="visitor-chat-messages" aria-live="polite" ref={chatMessagesScrollRef}>{chatMessages.map(item => <div key={item.id} className={item.senderRole === "visitor" ? "visitor-chat-bubble mine" : "visitor-chat-bubble"}><small>{item.senderRole === "visitor" ? "You" : "Vehicle owner"}</small><p>{item.text}</p><small className="visitor-chat-message-status" aria-live="polite">{item.senderRole === "visitor" ? (item.seenAt ? '✓✓ Seen' : item.deliveredAt ? '✓✓ Delivered' : '✓ Sent') : (item.seenAt ? '✓✓ Seen by you' : item.deliveredAt ? '✓ Delivered to you' : 'Receiving…')}</small></div>)}</div>}
           {!chatPushEnabled && <div className="visitor-chat-push-optin">
             <button type="button" className="visitor-secondary-button" onClick={enableChatReplyNotifications} disabled={!chatThread || chatPushBusy}>
               {chatPushBusy ? 'Setting up…' : !chatThread ? 'Start chat to enable notifications' : 'Enable reply notifications'}
