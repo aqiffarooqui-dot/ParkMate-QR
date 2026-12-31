@@ -67,4 +67,7 @@ has(workflow, /schedule:[\s\S]*cron:\s*"\*\/5 \* \* \* \*"/, 'Free scheduled fal
 has(workflow, /workflow_dispatch/, 'Worker must remain manually runnable.');
 has(otaRelease, /node scripts\/notification-core-contract\.test\.cjs/, 'Every signed OTA release must pass the notification core contract before building/publishing.');
 
+has(otaRelease, /Require explicit approval for notification-core changes since previous OTA release/, 'OTA release must reject protected notification changes without an explicitly approved merged PR.');
+has(otaRelease, /notification-core-approved/, 'OTA release must verify the notification-core-approved label for protected changes.');
+
 console.log('PASS: ParkMate notification core contract checks passed.');
