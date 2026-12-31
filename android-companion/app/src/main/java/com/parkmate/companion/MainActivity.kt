@@ -47,6 +47,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -131,6 +132,7 @@ private var ThemeIsFlow by mutableStateOf(false)
 private var ThemeIsAurora by mutableStateOf(false)
 private var ThemeIsObsidian by mutableStateOf(false)
 private var ThemeIsEmber by mutableStateOf(false)
+private var ThemeIsOpal by mutableStateOf(false)
 
 private fun applyParkMatePalette(name: String) {
     ThemeIsGlass = name == "Liquid Glass"
@@ -138,6 +140,7 @@ private fun applyParkMatePalette(name: String) {
     ThemeIsAurora = name == "Aurora"
     ThemeIsObsidian = false
     ThemeIsEmber = false
+    ThemeIsOpal = name == "Opal"
     when (name) {
         "Liquid Glass" -> {
             Ink = Color(0xFF0C1422); Panel = Color(0xA82B405A); PanelSoft = Color(0xC83A526D)
@@ -169,6 +172,36 @@ private fun applyParkMatePalette(name: String) {
         }
     }
 }
+
+private fun applyParkMateAppearanceMode(dark: Boolean) {
+    ThemeIsLight = !dark
+    if (dark) {
+        Ink = Color(0xFF0B1020)
+        Panel = if (ThemeIsGlass) Color(0xA82A3B55) else Color(0xFF172238)
+        PanelSoft = if (ThemeIsGlass) Color(0xC83A506D) else Color(0xFF22314A)
+        Muted = Color(0xFFADBBD0)
+        PrimaryText = Color(0xFFF4F7FC)
+        ThemeOutline = Color(0xFFDCE8F8)
+        ThemeHeroColors = when {
+            ThemeIsAurora -> listOf(Color(0xFF205B68), Color(0xFF403568), Color(0xFF14253E))
+            ThemeIsGlass -> listOf(Color(0xFF6F91B5), Color(0xFF263E5C), Color(0xFF172A43))
+            else -> listOf(Color(0xFF24334D), Color(0xFF18243A), Color(0xFF111B2E))
+        }
+    } else {
+        Ink = Color(0xFFF4F6FA)
+        Panel = if (ThemeIsGlass) Color(0xD9FFFFFF) else Color(0xFFFFFFFF)
+        PanelSoft = Color(0xFFE9EDF4)
+        Muted = Color(0xFF68758A)
+        PrimaryText = Color(0xFF1D293B)
+        ThemeOutline = Color(0xFF65758D)
+        ThemeHeroColors = when {
+            ThemeIsAurora -> listOf(Color(0xFFE0F6F2), Color(0xFFECE7FF), Color(0xFFF5F7FC))
+            ThemeIsGlass -> listOf(Color(0xFFEAF3FF), Color(0xFFD9E8F8), Color(0xFFF7FAFF))
+            else -> listOf(Color(0xFFFFFFFF), Color(0xFFF3F5F9), Color(0xFFE9EDF4))
+        }
+    }
+}
+
 @Composable
 private fun NativeSettingsAction(
     title: String,
@@ -432,8 +465,14 @@ class MainActivity : ComponentActivity() {
                     .let { saved -> if (saved in setOf("Mono Minimal", "Liquid Glass", "Aurora", "Opal")) saved ?: "Mono Minimal" else "Mono Minimal" }
             )
         }
-        LaunchedEffect(selectedTheme) {
+        var appearanceMode by remember {
+            mutableStateOf(context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).getString("appearance_mode", "system") ?: "system")
+        }
+        val systemDark = isSystemInDarkTheme()
+        LaunchedEffect(selectedTheme, appearanceMode, systemDark) {
             applyParkMatePalette(selectedTheme)
+            val useDark = when (appearanceMode) { "light" -> false; "dark" -> true; else -> systemDark }
+            applyParkMateAppearanceMode(useDark)
             launchActivity?.window?.let { window ->
                 window.statusBarColor = Ink.toArgb()
                 window.navigationBarColor = Ink.toArgb()
@@ -644,9 +683,9 @@ class MainActivity : ComponentActivity() {
                             .navigationBarsPadding()
                             .padding(horizontal = if (ThemeIsFlow) 0.dp else if (ThemeIsGlass) 12.dp else 16.dp, vertical = if (ThemeIsFlow) 0.dp else 6.dp),
                         shape = RoundedCornerShape(if (ThemeIsGlass) 34.dp else if (ThemeIsFlow) 26.dp else 18.dp),
-                        color = when { ThemeIsGlass -> Panel.copy(alpha = 0.62f); ThemeIsFlow -> Panel; else -> Panel },
-                        border = androidx.compose.foundation.BorderStroke(if (ThemeIsGlass) 1.4.dp else 1.dp, ThemeSurfaceBorder),
-                        shadowElevation = if (ThemeIsGlass) 22.dp else if (ThemeIsFlow) 2.dp else 0.dp
+                        color = when { ThemeIsGlass -> Panel.copy(alpha = 0.62f); ThemeIsAurora -> Panel.copy(alpha = 0.94f); ThemeIsOpal -> if (ThemeIsLight) Color.White.copy(alpha = 0.86f) else Panel.copy(alpha = 0.9f); ThemeIsFlow -> Panel; else -> Panel },
+                        border = androidx.compose.foundation.BorderStroke(if (ThemeIsGlass || ThemeIsAurora || ThemeIsOpal) 1.4.dp else 1.dp, ThemeSurfaceBorder),
+                        shadowElevation = if (ThemeIsGlass) 22.dp else if (ThemeIsAurora) 10.dp else if (ThemeIsOpal || ThemeIsFlow) 0.dp else 0.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -776,7 +815,12 @@ class MainActivity : ComponentActivity() {
                         AnimatedVisibility(visible = tab == 10, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
                             NativeThemeScreen(
                                 selectedTheme = selectedTheme,
+                                appearanceMode = appearanceMode,
                                 premiumUnlocked = premiumThemesUnlocked,
+                                onAppearanceMode = { value ->
+                                    appearanceMode = value
+                                    context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE).edit().putString("appearance_mode", value).apply()
+                                },
                                 onLocked = { showThemePaywall = true },
                                 onSelect = { theme ->
                                     selectedTheme = theme
@@ -1242,7 +1286,7 @@ class MainActivity : ComponentActivity() {
     }
 
         @Composable
-    private fun NativeThemeScreen(selectedTheme: String, premiumUnlocked: Boolean, onLocked: () -> Unit, onSelect: (String) -> Unit) {
+    private fun NativeThemeScreen(selectedTheme: String, appearanceMode: String, premiumUnlocked: Boolean, onLocked: () -> Unit, onAppearanceMode: (String) -> Unit, onSelect: (String) -> Unit) {
         val themes = listOf(
             Triple("Mono Minimal", Color(0xFF344B63), "FREE · Clean, flat, precise and completely shadow-free"),
             Triple("Liquid Glass", Color(0xFFDCEBFF), "PRO · Frosted glass, floating iOS-style pill navigation and soft reflections"),
@@ -1276,6 +1320,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
             CardBlock {
+                Text("Day & night appearance", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Choose how every theme adapts its background, text, cards, fields and navigation.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("system" to "System default", "light" to "Day", "dark" to "Night").forEach { (value, label) ->
+                        FilterChip(selected = appearanceMode == value, onClick = { onAppearanceMode(value) }, label = { Text(label, fontSize = 11.sp) }, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            CardBlock {
                 Text("What changes with a theme?", color = PrimaryText, fontWeight = FontWeight.Bold)
                 Text("Mono Minimal keeps the interface flat with no decorative shadows. Liquid Glass adds translucent frosted surfaces, floating pill navigation and soft highlights. Aurora brings atmospheric gradients and layered colour. Opal uses a light pearl palette with restrained iridescent accents. Each theme changes the full interface treatment, not just the accent colour.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }
@@ -1299,7 +1352,14 @@ class MainActivity : ComponentActivity() {
         var qrInventory by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
         var accountAccessStates by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
         var qrOwnerProfiles by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
+        var allUserProfiles by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
         var pendingDeleteReport by remember { mutableStateOf<com.google.firebase.firestore.DocumentSnapshot?>(null) }
+        var messageMode by remember { mutableStateOf("all") }
+        var messageTitle by remember { mutableStateOf("") }
+        var messageBody by remember { mutableStateOf("") }
+        var messageRecipientUid by remember { mutableStateOf("") }
+        var recipientMenuOpen by remember { mutableStateOf(false) }
+        var messageSending by remember { mutableStateOf(false) }
 
         DisposableEffect(auth) {
             val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
@@ -1346,7 +1406,11 @@ class MainActivity : ComponentActivity() {
                     if (error != null) message = error.localizedMessage ?: "Could not load user access states."
                     else accountAccessStates = snapshot?.documents.orEmpty().associate { it.id to (it.getBoolean("enabled") != false) }
                 }
-                onDispose { inventoryListener.remove(); accessListener.remove() }
+                val profilesListener = db.collection("userProfiles").addSnapshotListener { snapshot, error ->
+                    if (error != null) message = error.localizedMessage ?: "Could not load user profiles."
+                    else allUserProfiles = snapshot?.documents.orEmpty()
+                }
+                onDispose { inventoryListener.remove(); accessListener.remove(); profilesListener.remove() }
             }
         }
         LaunchedEffect(qrInventory, accessGranted) {
@@ -1504,7 +1568,7 @@ class MainActivity : ComponentActivity() {
                     Text("Open owner support chats")
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Active users", "Reported issues", "Beta feedback").forEach { section ->
+                    listOf("Active users", "Reported issues", "Broadcast & messages", "Beta feedback").forEach { section ->
                         FilterChip(selected = adminSection == section, onClick = { adminSection = section }, label = { Text(section) }, modifier = Modifier.weight(1f))
                     }
                 }
@@ -1713,8 +1777,74 @@ class MainActivity : ComponentActivity() {
                     }
                     if (message.isNotBlank()) item { Text(message, color = Muted, fontSize = 12.sp) }
                     }
-                } else {
+                } else if (adminSection == "Beta feedback") {
                     NativeBetaFeedbackInboxScreen()
+                } else {
+                    val recipients = allUserProfiles.map { it.id }.filter { it != user?.uid && accountAccessStates[it] != false }
+                    val recipientLabel = allUserProfiles.firstOrNull { it.id == messageRecipientUid }?.let { profile ->
+                        profile.getString("displayName")?.takeIf { it.isNotBlank() }
+                            ?: profile.getString("email")?.takeIf { it.isNotBlank() }
+                    } ?: messageRecipientUid.ifBlank { "Select a user" }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CardBlock {
+                            Text("ParkMate Team messages", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Send a private message to one account or publish an announcement to all active users. Your personal administrator name is not shown to recipients.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = messageMode == "all", onClick = { messageMode = "all" }, label = { Text("All active users") })
+                                FilterChip(selected = messageMode == "individual", onClick = { messageMode = "individual" }, label = { Text("One user") })
+                            }
+                            if (messageMode == "individual") {
+                                Box {
+                                    OutlinedButton(onClick = { recipientMenuOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Recipient: $recipientLabel") }
+                                    DropdownMenu(expanded = recipientMenuOpen, onDismissRequest = { recipientMenuOpen = false }) {
+                                        recipients.forEach { uid ->
+                                            val label = allUserProfiles.firstOrNull { it.id == uid }?.let { profile ->
+                                                profile.getString("displayName")?.takeIf { it.isNotBlank() }
+                                                    ?: profile.getString("email")?.takeIf { it.isNotBlank() }
+                                            } ?: uid
+                                            DropdownMenuItem(text = { Text(label) }, onClick = { messageRecipientUid = uid; recipientMenuOpen = false })
+                                        }
+                                    }
+                                }
+                                if (recipients.isEmpty()) Text("No other QR owner accounts are available for selection yet.", color = Muted, fontSize = 11.sp)
+                            }
+                            OutlinedTextField(value = messageTitle, onValueChange = { messageTitle = it.take(90) }, label = { Text("Message title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(value = messageBody, onValueChange = { messageBody = it.take(1000) }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                            Button(
+                                onClick = {
+                                    val title = messageTitle.trim()
+                                    val body = messageBody.trim()
+                                    val target = messageRecipientUid
+                                    if (title.isBlank() || body.isBlank() || (messageMode == "individual" && target.isBlank())) {
+                                        message = "Enter a title and message, then select a recipient if sending privately."
+                                        return@Button
+                                    }
+                                    messageSending = true
+                                    val now = System.currentTimeMillis()
+                                    val payload = if (messageMode == "all") {
+                                        mapOf("title" to title, "body" to body, "senderLabel" to "ParkMate Team", "senderUid" to (user?.uid ?: ""), "createdAt" to now)
+                                    } else {
+                                        mapOf("title" to title, "body" to body, "senderLabel" to "ParkMate Team", "senderUid" to (user?.uid ?: ""), "createdAt" to now, "read" to false)
+                                    }
+                                    val write = if (messageMode == "all") db.collection("adminBroadcasts").add(payload)
+                                        else db.collection("adminDirectMessages").document(target).collection("messages").add(payload)
+                                    write.addOnSuccessListener { doc ->
+                                        dispatchParkMateEvent(if (messageMode == "all") "ADMIN_BROADCAST" else "ADMIN_DIRECT_MESSAGE", doc.path)
+                                        messageSending = false
+                                        message = if (messageMode == "all") "Announcement published to active-user inboxes." else "Private ParkMate Team message sent."
+                                        messageTitle = ""; messageBody = ""
+                                    }.addOnFailureListener { error ->
+                                        messageSending = false
+                                        message = error.localizedMessage ?: "Message could not be sent. Check admin permissions and network."
+                                    }
+                                },
+                                enabled = !messageSending && messageTitle.isNotBlank() && messageBody.isNotBlank() && (messageMode == "all" || messageRecipientUid.isNotBlank()),
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
+                            ) { Text(if (messageSending) "Sending…" else if (messageMode == "all") "Send to all active users" else "Send private message") }
+                        }
+                        if (message.isNotBlank()) Text(message, color = Muted, fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -3694,8 +3824,13 @@ class MainActivity : ComponentActivity() {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(ThemeCardRadius))
-                .then(if (ThemeIsGlass) Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.78f), Panel.copy(alpha = 0.48f), PanelSoft.copy(alpha = 0.72f)))) else Modifier.background(Panel))
-                .border(if (ThemeIsGlass) 1.2.dp else 1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
+                .then(when {
+                    ThemeIsGlass -> Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.78f), Panel.copy(alpha = 0.48f), PanelSoft.copy(alpha = 0.72f))))
+                    ThemeIsAurora -> Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.96f), PanelSoft.copy(alpha = 0.88f), Panel.copy(alpha = 0.94f))))
+                    ThemeIsOpal -> Modifier.background(Brush.linearGradient(if (ThemeIsLight) listOf(Color.White.copy(alpha = 0.96f), Panel.copy(alpha = 0.9f), PanelSoft.copy(alpha = 0.92f)) else listOf(Panel.copy(alpha = 0.96f), PanelSoft.copy(alpha = 0.88f), Panel.copy(alpha = 0.94f))))
+                    else -> Modifier.background(Panel)
+                })
+                .border(if (ThemeIsGlass || ThemeIsAurora || ThemeIsOpal) 1.2.dp else 1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
                 .padding(if (ThemeIsFlow) 22.dp else if (ThemeIsGlass) 20.dp else 16.dp)
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
