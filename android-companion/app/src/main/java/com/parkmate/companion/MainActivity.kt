@@ -1829,6 +1829,7 @@ class MainActivity : ComponentActivity() {
                                     val write = if (messageMode == "all") db.collection("adminBroadcasts").add(payload)
                                         else db.collection("adminDirectMessages").document(target).collection("messages").add(payload)
                                     write.addOnSuccessListener { doc ->
+                                        dispatchParkMateEvent(if (messageMode == "all") "ADMIN_BROADCAST" else "ADMIN_DIRECT_MESSAGE", doc.path)
                                         messageSending = false
                                         message = if (messageMode == "all") "Announcement published to active-user inboxes." else "Private ParkMate Team message sent."
                                         messageTitle = ""; messageBody = ""
