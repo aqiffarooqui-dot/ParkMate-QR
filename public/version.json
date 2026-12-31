@@ -3,7 +3,7 @@
   "versionCode": 28,
   "minSupportedVersionCode": 1,
   "mandatory": false,
-  "releaseNotes": "Admin user access controls are now visible in Active Users and Premium Admin. Reports can be deleted in every status. Only Admin can delete support chats; deleting one also removes it from the owner's Inbox. Stability improvements.",
+  "releaseNotes": "Improved support experience, clearer account controls and overall app stability.",
   "apkUrl": "https://github.com/aqiffarooqui-dot/ParkMate-QR/releases/latest/download/ParkMate-Companion.apk",
   "sha256": "fd8b34d41d5b8f149652933cc075eb34a5c5f4b419d23f809e6910b12b7d39f2",
   "publishedAt": "2026-12-27T10:17:38.000Z"
