@@ -1227,3 +1227,15 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
  .app-shell.appearance-system input,.app-shell.appearance-system select,.app-shell.appearance-system textarea{background:#101a2c;color:#f3f6fc;border-color:#34435a}
  .app-shell.appearance-system .dashboard-nav{background:rgba(17,27,45,.84);border:1px solid var(--appearance-border)}
 }
+
+
+@media(prefers-color-scheme:light){
+ .app-shell.appearance-system{color-scheme:light;--appearance-bg:#f3f5f9;--appearance-panel:rgba(255,255,255,.88);--appearance-text:#1d293b;--appearance-muted:#657287;--appearance-border:#dce2ec;--appearance-control-bg:#fff;--appearance-accent:#647eb5;background:radial-gradient(ellipse at 12% 0%,rgba(191,211,242,.48),transparent 38%),var(--appearance-bg);color:var(--appearance-text)}
+ .app-shell.appearance-system .topbar,.app-shell.appearance-system .vehicle-switcher,.app-shell.appearance-system .panel,.app-shell.appearance-system .vehicle-card,.app-shell.appearance-system .stat-card,.app-shell.appearance-system .settings-panel,.app-shell.appearance-system .notification-center,.app-shell.appearance-system .admin-inline,.app-shell.appearance-system .admin-reports,.app-shell.appearance-system .admin-report-card{background:var(--appearance-panel);color:var(--appearance-text);border-color:var(--appearance-border);box-shadow:none}
+ .app-shell.appearance-system h2,.app-shell.appearance-system h3,.app-shell.appearance-system .vehicle-info h3,.app-shell.appearance-system .dashboard-section-title h2{color:var(--appearance-text)}
+ .app-shell.appearance-system .muted,.app-shell.appearance-system .vehicle-info p{color:var(--appearance-muted)}
+ .app-shell.appearance-system input,.app-shell.appearance-system select,.app-shell.appearance-system textarea{background:#fff;color:#1d293b;border-color:#d4dce8}
+ .app-shell.appearance-system .dashboard-nav{background:rgba(255,255,255,.82);border:1px solid #dce2ec;box-shadow:0 8px 28px rgba(35,49,75,.10)}
+ .app-shell.appearance-system .dashboard-nav button{color:#526078}
+ .app-shell.appearance-system .dashboard-nav button.active{background:#dce8fb;color:#263f68}
+}
