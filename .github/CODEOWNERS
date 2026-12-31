@@ -5,6 +5,7 @@
 /functions/package-lock.json @aqiffarooqui-dot
 /scripts/google-apps-script/ @aqiffarooqui-dot
 /scripts/notification-core-contract.test.cjs @aqiffarooqui-dot
+/scripts/verify-ota-notification-approval.cjs @aqiffarooqui-dot
 /src/pushRelay.ts @aqiffarooqui-dot
 /android-companion/app/src/main/java/com/parkmate/companion/ParkMateMessagingService.kt @aqiffarooqui-dot
 /android-companion/app/src/main/java/com/parkmate/companion/MainActivity.kt @aqiffarooqui-dot

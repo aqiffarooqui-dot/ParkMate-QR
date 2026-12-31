@@ -22,6 +22,7 @@ const manifest = read('android-companion/app/src/main/AndroidManifest.xml');
 const gradle = read('android-companion/app/build.gradle.kts');
 const workflow = read('.github/workflows/free-push-notifications.yml');
 const otaRelease = read('.github/workflows/release-android-ota.yml');
+const otaApproval = read('scripts/verify-ota-notification-approval.cjs');
 
 // Server-side FCM: background-compatible notification + data, Android high priority.
 has(worker, /sendEachForMulticast/, 'Worker must send through Firebase Admin multicast.');
@@ -66,5 +67,9 @@ has(mainActivity, /dispatchParkMateEvent\("CHAT_MESSAGE"/, 'MainActivity must re
 has(workflow, /schedule:[\s\S]*cron:\s*"\*\/5 \* \* \* \*"/, 'Free scheduled fallback must remain enabled.');
 has(workflow, /workflow_dispatch/, 'Worker must remain manually runnable.');
 has(otaRelease, /node scripts\/notification-core-contract\.test\.cjs/, 'Every signed OTA release must pass the notification core contract before building/publishing.');
+
+has(otaRelease, /node scripts\/verify-ota-notification-approval\.cjs/, 'Every signed OTA release must verify explicit notification approval.');
+has(otaApproval, /notification-core-approved/, 'OTA approval verifier must require the explicit owner approval label.');
+has(otaApproval, /commits\/.*\/pulls/, 'OTA approval verifier must associate protected changes with their merged pull request.');
 
 console.log('PASS: ParkMate notification core contract checks passed.');
