@@ -3,7 +3,7 @@ import { addDoc, collection, doc, limit, onSnapshot, orderBy, query, updateDoc, 
 import { db } from './firebase'
 import { enableParkMateNotifications, notifyParkMateRelay } from './pushRelay'
 
-type Notice = { id: string; title: string; body: string; createdAt: number; kind: 'admin' | 'update'; registration?: string }
+type Notice = { id: string; title: string; body: string; createdAt: number; kind: 'admin' | 'update' | 'message' | 'broadcast'; registration?: string }
 
 export default function NotificationCenter({ uid }: { uid: string }) {
   const [items, setItems] = useState<Notice[]>([])
@@ -21,6 +21,8 @@ export default function NotificationCenter({ uid }: { uid: string }) {
     const adminQuery = query(collection(db, 'adminAlerts'), where('uid', '==', uid), limit(50))
     const conversationQuery = query(collection(db, 'adminConversations'), where('uid', '==', uid), limit(50))
     const updateQuery = query(collection(db, 'appUpdates'), limit(50))
+    const directQuery = query(collection(db, 'adminDirectMessages', uid, 'messages'), orderBy('createdAt', 'desc'), limit(50))
+    const broadcastQuery = query(collection(db, 'adminBroadcasts'), limit(50))
     const adminStop = onSnapshot(adminQuery, snapshot => {
       const adminItems = snapshot.docs.map(item => {
         const data = item.data()
@@ -43,7 +45,22 @@ export default function NotificationCenter({ uid }: { uid: string }) {
       setItems(current => [...current.filter(item => item.kind !== 'update'), ...updates].sort((a, b) => b.createdAt - a.createdAt))
       setError('')
     }, e => setError(e.message))
-    return () => { adminStop(); conversationStop(); updateStop() }
+    const directStop = onSnapshot(directQuery, snapshot => {
+      const directItems = snapshot.docs.map(item => {
+        const data = item.data()
+        if (data.read !== true) void updateDoc(item.ref, { read: true, readAt: Date.now() })
+        return { id: item.id, title: String(data.title || 'Message from ParkMate Team'), body: String(data.body || ''), createdAt: Number(data.createdAt || 0), kind: 'message' as const }
+      })
+      setItems(current => [...current.filter(item => item.kind !== 'message'), ...directItems].sort((a, b) => b.createdAt - a.createdAt))
+    }, e => setError(e.message))
+    const broadcastStop = onSnapshot(broadcastQuery, snapshot => {
+      const broadcastItems = snapshot.docs.map(item => {
+        const data = item.data()
+        return { id: item.id, title: String(data.title || 'ParkMate announcement'), body: String(data.body || ''), createdAt: Number(data.createdAt || 0), kind: 'broadcast' as const }
+      })
+      setItems(current => [...current.filter(item => item.kind !== 'broadcast'), ...broadcastItems].sort((a, b) => b.createdAt - a.createdAt))
+    }, e => setError(e.message))
+    return () => { adminStop(); conversationStop(); updateStop(); directStop(); broadcastStop() }
   }, [uid, selectedConversationId])
 
 
@@ -82,6 +99,6 @@ export default function NotificationCenter({ uid }: { uid: string }) {
     {error && <p className="admin-error">Could not load all notifications: {error}</p>}
     {conversations.length > 0 && <section className="admin-reports"><div className="notification-heading"><div><p className="eyebrow">PARKMATE SUPPORT</p><h2>Support chat</h2><p>Replies from the ParkMate admin team.</p></div><span>{conversations.filter(item => item.status === 'open').length} open</span></div><div className="parkmate-chat-layout"><div className="parkmate-chat-list">{conversations.map(item => <button type="button" key={item.id} className={selectedConversationId === item.id ? 'parkmate-chat-thread active' : 'parkmate-chat-thread'} onClick={() => setSelectedConversationId(item.id)}><b>{item.registration || 'ParkMate support'}</b><span>{item.lastMessage || 'Support conversation'}</span><small>{item.status || 'open'}</small></button>)}</div><div className="parkmate-chat-conversation">{selectedConversationId ? <><div className="parkmate-chat-messages">{messages.map(message => <div key={message.id} className={message.senderRole === 'user' ? 'parkmate-chat-bubble mine' : 'parkmate-chat-bubble'}><small>{message.senderRole === 'user' ? 'You' : 'ParkMate Admin'}</small><p>{message.text}</p></div>)}</div>{conversations.find(item => item.id === selectedConversationId)?.status === 'open' ? <form onSubmit={replyToSupport} className="parkmate-chat-reply"><input value={draft} onChange={event => setDraft(event.target.value)} maxLength={1000} placeholder="Reply to ParkMate support…"/><button disabled={sending || !draft.trim()}>{sending ? 'Sending…' : 'Send reply'}</button></form> : <p className="muted">This conversation is closed.</p>}</> : <p className="muted">Select a support conversation.</p>}</div></div></section>}
 
-    {items.length === 0 ? <div className="notification-empty"><b>You're all caught up.</b><p>New admin alerts and app announcements will appear here.</p></div> : <div className="notification-list">{items.map(item => <article className="notification-item" key={item.kind + item.id}><div className={'notification-type ' + item.kind}>{item.kind === 'admin' ? 'ADMIN ALERT' : 'APP UPDATE'}</div><div className="notification-copy"><h3>{item.title}</h3>{item.registration && <small>Vehicle: {item.registration}</small>}<p>{item.body}</p><time>{item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Recently'}</time></div></article>)}</div>}
+    {items.length === 0 ? <div className="notification-empty"><b>You're all caught up.</b><p>New alerts, messages and ParkMate announcements will appear here.</p></div> : <div className="notification-list">{items.map(item => <article className="notification-item" key={item.kind + item.id}><div className={'notification-type ' + item.kind}>{item.kind === 'admin' ? 'ADMIN ALERT' : item.kind === 'update' ? 'APP UPDATE' : item.kind === 'message' ? 'PRIVATE MESSAGE' : 'PARKMATE ANNOUNCEMENT'}</div><div className="notification-copy"><h3>{item.title}</h3>{item.registration && <small>Vehicle: {item.registration}</small>}<p>{item.body}</p><time>{item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Recently'}</time></div></article>)}</div>}
   </section>
 }
