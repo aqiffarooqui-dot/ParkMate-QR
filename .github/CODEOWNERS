@@ -13,3 +13,5 @@
  /.github/workflows/notification-core-guard.yml @aqiffarooqui-dot
 
  /.github/workflows/validate-web.yml @aqiffarooqui-dot
+
+/.github/CODEOWNERS @aqiffarooqui-dot
