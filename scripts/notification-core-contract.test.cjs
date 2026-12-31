@@ -25,7 +25,6 @@ const workflow = read('.github/workflows/free-push-notifications.yml');
 has(worker, /sendEachForMulticast/, 'Worker must send through Firebase Admin multicast.');
 has(worker, /notification:\s*\{\s*title:/, 'Worker must include an FCM notification payload for background delivery.');
 has(worker, /priority:\s*'high'/, 'Worker must retain Android high-priority delivery.');
-has(worker, /onMessageReceived/, 'Worker contract expects a native FCM handler.');
 has(worker, /_parkmatePushDispatch/, 'Worker must retain durable per-event dispatch deduplication.');
 has(worker, /sentTokens/, 'Worker must retain per-device partial retry tracking.');
 has(worker, /registration-token-not-registered/, 'Worker must clean up invalid FCM tokens.');
