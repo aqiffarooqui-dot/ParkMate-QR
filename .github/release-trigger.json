@@ -1,5 +1,5 @@
 {
-  "versionName": "1.2.10-beta.17",
-  "versionCode": 46,
-  "releaseNotes": "BETA VERSION — Early-access build for testing. Adds an in-app support inbox with live one-to-one conversation history and continuous replies, global premium feature rollout controls, individual account feature overrides, and app update publishing. Existing payment, account access, QR inventory, issue reporting, and feedback tools remain available. System Default / Day / Night appearance remains available. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions."
+  "versionName": "1.2.10-beta.18",
+  "versionCode": 47,
+  "releaseNotes": "BETA VERSION — Early-access build for testing. Fixes private chat message delivery when starting a new conversation, improves live chat history updates, and automatically scrolls to the newest message across Android and website chat screens. Includes general reliability improvements. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions."
 }
