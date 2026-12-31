@@ -1381,3 +1381,14 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
  .app-shell .vehicle-switcher-actions{grid-template-columns:1fr}
  .app-shell .user-menu .header-download-link span{display:none}
 }
+
+@media(prefers-color-scheme:light){
+ .app-shell.theme-glass.appearance-system{--pm-text:#292044;--pm-muted:#5c5578;--pm-border:rgba(115,91,170,.22);background:radial-gradient(ellipse at 10% 0%,#ffd9e9,transparent 38%),radial-gradient(ellipse at 90% 5%,#c9f4ff,transparent 36%),linear-gradient(145deg,#f9f0ff,#edf5ff);color:var(--pm-text)}
+ .app-shell.theme-glass.appearance-system .topbar{background:rgba(255,255,255,.68);border-color:rgba(115,91,170,.22)}
+ .app-shell.theme-glass.appearance-system .vehicle-switcher,.app-shell.theme-glass.appearance-system .settings-panel,.app-shell.theme-glass.appearance-system .panel,.app-shell.theme-glass.appearance-system .vehicle-card,.app-shell.theme-glass.appearance-system .stat-card{background:rgba(255,255,255,.72);border-color:rgba(115,91,170,.22);color:var(--pm-text)}
+ .app-shell.theme-glass.appearance-system h1,.app-shell.theme-glass.appearance-system h2,.app-shell.theme-glass.appearance-system h3,.app-shell.theme-glass.appearance-system .wordmark{color:#292044}
+ .app-shell.theme-glass.appearance-system .muted,.app-shell.theme-glass.appearance-system .settings-group p{color:#5c5578}
+ .app-shell.theme-glass.appearance-system input,.app-shell.theme-glass.appearance-system select,.app-shell.theme-glass.appearance-system textarea{background:rgba(255,255,255,.9);color:#292044;border-color:#d8cfe9}
+ .app-shell.theme-glass.appearance-system .dashboard-nav{background:rgba(255,255,255,.74);border-color:rgba(115,91,170,.22)}
+ .app-shell.theme-glass.appearance-system .dashboard-nav button{color:#554b72}
+}
