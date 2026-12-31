@@ -21,7 +21,7 @@ const relayUrl = import.meta.env.VITE_PARKMATE_EVENT_RELAY_URL
  * Best-effort fast push path. Firestore remains the source of truth and the
  * scheduled GitHub worker remains the retry/fallback path.
  */
-export async function notifyParkMateRelay(kind: 'CHAT_MESSAGE' | 'PARKING_REPORT' | 'HIGH_LEVEL_ALERT' | 'ADMIN_ALERT' | 'ADMIN_CONVERSATION_MESSAGE' | 'ADMIN_ACTIVITY', path: string): Promise<boolean> {
+export async function notifyParkMateRelay(kind: 'CHAT_MESSAGE' | 'PARKING_REPORT' | 'HIGH_LEVEL_ALERT' | 'ADMIN_ALERT' | 'ADMIN_CONVERSATION_MESSAGE' | 'ADMIN_ACTIVITY' | 'ADMIN_DIRECT_MESSAGE' | 'ADMIN_BROADCAST', path: string): Promise<boolean> {
   if (!relayUrl) {
     console.error('ParkMate relay NOT SENT: VITE_PARKMATE_EVENT_RELAY_URL is empty in this website build.', { kind, path })
     return false
