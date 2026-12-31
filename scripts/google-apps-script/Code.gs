@@ -22,7 +22,7 @@ function doPost(e) {
 }
 
 function dispatchEvent_(input) {
-  const allowed = ['CHAT_MESSAGE', 'PARKING_REPORT', 'HIGH_LEVEL_ALERT', 'ADMIN_ALERT', 'ADMIN_CONVERSATION_MESSAGE', 'ADMIN_ACTIVITY'];
+  const allowed = ['CHAT_MESSAGE', 'PARKING_REPORT', 'HIGH_LEVEL_ALERT', 'ADMIN_ALERT', 'ADMIN_CONVERSATION_MESSAGE', 'ADMIN_ACTIVITY', 'ADMIN_DIRECT_MESSAGE', 'ADMIN_BROADCAST'];
   if (!input || !allowed.includes(input.kind) || typeof input.path !== 'string' || input.path.length > 500) {
     throw new Error('Invalid event envelope');
   }
@@ -106,6 +106,22 @@ function dispatchEvent_(input) {
     }
     recipients = listActiveAdminTokens_();
     payload = { kind: 'ADMIN_ALERT', title: title, body: body, conversationType: 'admin-activity', reportId: p[1] };
+  } else if (input.kind === 'ADMIN_DIRECT_MESSAGE') {
+    const p = path.split('/');
+    if (p.length !== 4 || p[0] !== 'adminDirectMessages' || p[2] !== 'messages') throw new Error('Invalid admin direct message path');
+    const admin = getDocument_('adminUsers/' + caller);
+    if (!admin || !bool_(admin.fields && admin.fields.active)) throw new Error('Admin permission required');
+    if (string_(fields.senderUid) !== caller || !string_(fields.body)) throw new Error('Admin message identity or body invalid');
+    recipients = listTokens_('users/' + p[1] + '/devices');
+    payload = { kind: 'ADMIN_ALERT', title: string_(fields.title) || 'Message from ParkMate Team', body: string_(fields.body).slice(0, 300), conversationType: 'admin-direct', messageId: p[3] };
+  } else if (input.kind === 'ADMIN_BROADCAST') {
+    const p = path.split('/');
+    if (p.length !== 2 || p[0] !== 'adminBroadcasts') throw new Error('Invalid admin broadcast path');
+    const admin = getDocument_('adminUsers/' + caller);
+    if (!admin || !bool_(admin.fields && admin.fields.active)) throw new Error('Admin permission required');
+    if (string_(fields.senderUid) !== caller || !string_(fields.body)) throw new Error('Admin broadcast identity or body invalid');
+    recipients = listAllUserTokens_();
+    payload = { kind: 'ADMIN_ALERT', title: string_(fields.title) || 'ParkMate announcement', body: string_(fields.body).slice(0, 300), conversationType: 'admin-broadcast', broadcastId: p[1] };
   } else if (input.kind === 'ADMIN_CONVERSATION_MESSAGE') {
     const p = path.split('/');
     if (p.length !== 4 || p[0] !== 'adminConversations' || p[2] !== 'messages') throw new Error('Invalid admin conversation message path');
@@ -206,6 +222,17 @@ function listTokens_(collectionPath) {
   const data = firestoreRequest_('/' + collectionPath, 'get');
   const docs = data && data.documents ? data.documents : [];
   return docs.map(d => string_(d.fields && d.fields.fcmToken)).filter(Boolean);
+}
+function listAllUserTokens_() {
+  const data = firestoreRequest_('/users', 'get');
+  const docs = data && data.documents ? data.documents : [];
+  const tokens = [];
+  docs.forEach(user => {
+    const parts = String(user.name || '').split('/');
+    const uid = parts[parts.length - 1];
+    if (uid) listTokens_('users/' + uid + '/devices').forEach(token => tokens.push(token));
+  });
+  return Array.from(new Set(tokens));
 }
 function listActiveAdminTokens_() {
   const data = firestoreRequest_('/adminUsers', 'get');
