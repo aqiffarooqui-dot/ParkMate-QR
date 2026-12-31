@@ -281,7 +281,7 @@ function sendFcm_(token, data) {
       token: token,
       notification: { title: data.title || 'ParkMate notification', body: data.body || 'You have a new ParkMate update.' },
       data: Object.keys(data).reduce((out, key) => { out[key] = String(data[key] == null ? '' : data[key]); return out; }, {}),
-      android: { priority: 'HIGH', ttl: '86400s', notification: { channel_id: data.kind === 'CHAT_MESSAGE' || data.kind === 'PARKING_REPORT' ? 'parkmate_chat_messages_v3' : 'parkmate_high_level_alerts_v2', sound: 'default' } },
+      android: { priority: 'HIGH', ttl: '86400s', notification: { channel_id: data.kind === 'CHAT_MESSAGE' || data.kind === 'PARKING_REPORT' || data.conversationType === 'admin-direct' || data.conversationType === 'admin-broadcast' ? 'parkmate_chat_messages_v3' : 'parkmate_high_level_alerts_v2', sound: 'default' } },
       webpush: { headers: { Urgency: 'high' }, notification: { icon: '/favicon.ico' } }
     }
   };
