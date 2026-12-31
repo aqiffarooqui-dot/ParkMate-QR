@@ -123,7 +123,6 @@ private var ThemeCardRadius by mutableStateOf(22.dp)
 private var ThemeHeroColors by mutableStateOf(listOf(Color(0xFF31495E), Color(0xFF172B3E), Color(0xFF183D3C)))
 private var ThemeSurfaceBorder by mutableStateOf(Color(0x665CAEFF))
 private var ThemeIsLight by mutableStateOf(false)
-private var ThemeIsTesla by mutableStateOf(false)
 var PrimaryText by mutableStateOf(Color(0xFFEAF0F8))
 private var ThemeOutline by mutableStateOf(Color.White)
 
@@ -139,7 +138,6 @@ private fun applyParkMatePalette(name: String) {
     ThemeIsAurora = name == "Aurora"
     ThemeIsObsidian = false
     ThemeIsEmber = false
-    ThemeIsTesla = false
     when (name) {
         "Liquid Glass" -> {
             Ink = Color(0xFF0C1422); Panel = Color(0xA82B405A); PanelSoft = Color(0xC83A526D)
@@ -1159,7 +1157,7 @@ class MainActivity : ComponentActivity() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PERSONALIZE", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 CardBlock {
-                    NativeSettingsAction("Appearance & themes", "Essential plus five premium interface collections", "Change theme", onAppearance)
+                    NativeSettingsAction("Appearance & themes", "Mono Minimal plus three premium interface collections", "Change theme", onAppearance)
                     HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     NativeSettingsAction("Premium app icons", "Five exclusive launcher styles for Pro members", "Customize icon", onAppIcons, highlight = true)
                 }
