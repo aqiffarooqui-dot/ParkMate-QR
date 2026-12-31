@@ -3429,6 +3429,11 @@ class MainActivity : ComponentActivity() {
         var conversations by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
         var selected by remember { mutableStateOf<Map<String, Any?>?>(null) }
         var messages by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+        val messageScrollState = rememberScrollState()
+        LaunchedEffect(messages.size, selected?.get("id")) {
+            androidx.compose.runtime.withFrameNanos { }
+            messageScrollState.animateScrollTo(messageScrollState.maxValue)
+        }
         var draft by remember { mutableStateOf("") }
         var status by remember { mutableStateOf("") }
         var sending by remember { mutableStateOf(false) }
@@ -3662,7 +3667,7 @@ class MainActivity : ComponentActivity() {
                                 fontSize = 10.sp
                             )
                         }
-                        Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(messageScrollState), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             messages.forEach { message ->
                                 val senderRole = message.getString("senderRole")
                                 val isAdminConversation = selected?.get("kind") == "admin"

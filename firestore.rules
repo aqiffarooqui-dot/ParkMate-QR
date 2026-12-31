@@ -424,7 +424,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
       match /messages/{messageId} {
         function parentConversation() {
-          return get(/databases/$(database)/documents/adminConversations/$(conversationId)).data;
+          return getAfter(/databases/$(database)/documents/adminConversations/$(conversationId)).data;
         }
         allow get, list: if isAdmin() || (activeAccount() && parentConversation().uid == request.auth.uid);
         allow create: if parentConversation().status == 'open'
