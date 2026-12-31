@@ -998,3 +998,39 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+/* Mobile navigation: respect gesture areas and keep every destination reachable on compact screens. */
+.app-shell .dashboard-nav {
+  box-sizing: border-box;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(132,153,177,.55) transparent;
+}
+.app-shell .dashboard-nav button {
+  flex: 0 0 auto;
+  min-height: 42px;
+  white-space: nowrap;
+}
+.app-shell .dashboard-nav::-webkit-scrollbar { height: 4px; }
+.app-shell .dashboard-nav::-webkit-scrollbar-thumb {
+  background: rgba(132,153,177,.55);
+  border-radius: 99px;
+}
+@media (max-width: 640px) {
+  .app-shell .dashboard-nav {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 4px;
+    padding-bottom: max(7px, env(safe-area-inset-bottom, 0px));
+  }
+  .app-shell .dashboard-nav button {
+    flex: 1 0 auto;
+    min-width: max-content;
+    padding-inline: 10px;
+  }
+}
