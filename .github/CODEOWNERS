@@ -11,3 +11,5 @@
  /android-companion/app/build.gradle.kts @aqiffarooqui-dot
  /.github/workflows/free-push-notifications.yml @aqiffarooqui-dot
  /.github/workflows/notification-core-guard.yml @aqiffarooqui-dot
+
+ /.github/workflows/validate-web.yml @aqiffarooqui-dot
