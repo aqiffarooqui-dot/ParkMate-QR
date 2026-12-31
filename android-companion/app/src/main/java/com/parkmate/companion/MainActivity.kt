@@ -195,6 +195,18 @@ private fun NativeSettingsAction(
 class MainActivity : ComponentActivity() {
     var activityResumed by mutableStateOf(false)
         private set
+    var notificationDestination by mutableIntStateOf(0)
+        private set
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        notificationDestination = when {
+            intent.getBooleanExtra("openChat", false) -> 16
+            intent.getBooleanExtra("openInbox", false) -> 4
+            else -> 0
+        }
+    }
 
     override fun onResume() {
         super.onResume()
@@ -434,7 +446,17 @@ class MainActivity : ComponentActivity() {
         var requestedChatConversationId by remember { mutableStateOf<String?>(null) }
         var tabHistory by remember { mutableStateOf(listOf(tab)) }
         LaunchedEffect(tab) { if (tabHistory.lastOrNull() != tab) tabHistory = tabHistory + tab }
-        LaunchedEffect(Unit) { launchActivity?.intent?.removeExtra("openChat") }
+        LaunchedEffect(Unit) {
+            launchActivity?.intent?.removeExtra("openChat")
+            launchActivity?.intent?.removeExtra("openInbox")
+        }
+        LaunchedEffect(launchActivity?.notificationDestination) {
+            val destination = launchActivity?.notificationDestination ?: 0
+            if (destination != 0) {
+                tab = destination
+                launchActivity.notificationDestination = 0
+            }
+        }
         var showExitDialog by remember { mutableStateOf(false) }
         val auth = remember { FirebaseAuth.getInstance() }
         val db = remember { FirebaseFirestore.getInstance() }
