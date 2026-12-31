@@ -1,5 +1,5 @@
 {
-  "versionName": "1.2.10-beta.14",
-  "versionCode": 43,
-  "releaseNotes": "BETA VERSION — Early-access build for testing. Introduces redesigned iOS Colour and Samsung One UI appearance collections, stronger colour identity, improved text hierarchy and responsive alignment refinements. System Default / Day / Night appearance remains available. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions."
+  "versionName": "1.2.10-beta.15",
+  "versionCode": 44,
+  "releaseNotes": "BETA VERSION — Early-access build for testing. Refines the iOS Colour and Samsung One UI appearance collections, improves Admin screen theme consistency and responsive text alignment, and includes layout and stability refinements. System Default / Day / Night appearance remains available. Please report issues from Settings → Feedback & Bug Reports. OTA update is optional and is never installed without confirmation. Do not rely on beta features for safety-critical decisions."
 }
