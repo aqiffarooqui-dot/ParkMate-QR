@@ -26,3 +26,14 @@ This relay is an optional event-driven fast path. GitHub Actions polling remains
 
 ## Limitations
 Apps Script is free within Google account quotas but is not a guaranteed real-time delivery service. Cold starts, quotas, token delivery and Android force-stop behavior can delay/prevent notifications. A force-stopped Android app may not receive FCM until it is opened again. Do not promise instant delivery as an SLA.
+
+
+## Automated relay updates (one-time setup)
+The repository includes `.github/workflows/deploy-apps-script-relay.yml`. Once configured, every change to this Apps Script source on `main` pushes the source and updates the existing Web App deployment automatically. It avoids creating a new deployment URL on every release.
+
+Configure these once in GitHub → Settings → Secrets and variables → Actions:
+- Repository secret `CLASPRC_JSON`: the authorized clasp credentials file contents (`~/.clasprc.json`) for the Google account that owns the Apps Script project. Treat this as a password; never commit it or paste it into chat.
+- Repository variable `PARKMATE_APPS_SCRIPT_ID`: the Apps Script project Script ID from Project Settings.
+- Repository variable `PARKMATE_APPS_SCRIPT_DEPLOYMENT_ID`: the deployment ID of the existing Web App deployment (from Manage deployments; not the Web App URL).
+
+The workflow validates the relay source, runs `clasp push`, and updates that existing deployment ID. The first setup still requires the project owner to authorize clasp once and add these three values. If these are absent, the workflow fails visibly rather than silently leaving the live relay stale.
