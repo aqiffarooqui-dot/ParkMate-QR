@@ -135,19 +135,28 @@ private var ThemeIsEmber by mutableStateOf(false)
 private var ThemeIsOpal by mutableStateOf(false)
 
 private fun applyParkMatePalette(name: String) {
-    ThemeIsGlass = name == "Liquid Glass"
+    ThemeIsGlass = name == "iOS Colour"
     ThemeIsFlow = false
     ThemeIsAurora = name == "Aurora"
     ThemeIsObsidian = false
     ThemeIsEmber = false
-    ThemeIsOpal = name == "Opal"
+    ThemeIsOpal = name == "One UI"
     when (name) {
-        "Liquid Glass" -> {
-            Ink = Color(0xFF0C1422); Panel = Color(0xA82B405A); PanelSoft = Color(0xC83A526D)
-            Lime = Color(0xFFE3F0FF); Mint = Color(0xFFB9D8F5); Muted = Color(0xFFB0C0D2)
-            ThemeCardRadius = 30.dp; ThemeHeroColors = listOf(Color(0xFF6F91B5), Color(0xFF263E5C), Color(0xFF172A43))
-            ThemeSurfaceBorder = Color(0x99E6F3FF); ThemeIsLight = false
-            PrimaryText = Color(0xFFF5F9FF); ThemeOutline = Color(0xFFE5F1FF)
+        "iOS Colour" -> {
+            Ink = Color(0xFF17152B); Panel = Color(0xA83B4775); PanelSoft = Color(0xC84D5F91)
+            Lime = Color(0xFFFFB7D5); Mint = Color(0xFF8DEBFA); Muted = Color(0xFFE0DDF2)
+            ThemeCardRadius = 30.dp
+            ThemeHeroColors = listOf(Color(0xFFEE83B5), Color(0xFF8D82E8), Color(0xFF48C8DE))
+            ThemeSurfaceBorder = Color(0x99F6DFFF); ThemeIsLight = false
+            PrimaryText = Color(0xFFFFF9FF); ThemeOutline = Color(0xFFF7E9FF)
+        }
+        "One UI" -> {
+            Ink = Color(0xFFF4F6FA); Panel = Color(0xFFFFFFFF); PanelSoft = Color(0xFFEAF0F9)
+            Lime = Color(0xFF1769E8); Mint = Color(0xFF42A5F5); Muted = Color(0xFF65748B)
+            ThemeCardRadius = 28.dp
+            ThemeHeroColors = listOf(Color(0xFFE5F0FF), Color(0xFFF4F8FF), Color(0xFFDCEBFF))
+            ThemeSurfaceBorder = Color(0xFFD8E4F5); ThemeIsLight = true
+            PrimaryText = Color(0xFF17243A); ThemeOutline = Color(0xFF8AA8D5)
         }
         "Aurora" -> {
             Ink = Color(0xFF101629); Panel = Color(0xE0253551); PanelSoft = Color(0xFF304766)
@@ -155,13 +164,6 @@ private fun applyParkMatePalette(name: String) {
             ThemeCardRadius = 25.dp; ThemeHeroColors = listOf(Color(0xFF277C82), Color(0xFF4C3B7A), Color(0xFF172B4B))
             ThemeSurfaceBorder = Color(0x665DE5D5); ThemeIsLight = false
             PrimaryText = Color(0xFFF3F7FF); ThemeOutline = Color(0xFF9BE9E6)
-        }
-        "Opal" -> {
-            Ink = Color(0xFFF2F4F8); Panel = Color(0xDFFFFFFF); PanelSoft = Color(0xFFE8ECF3)
-            Lime = Color(0xFF657DB5); Mint = Color(0xFF8D9ED0); Muted = Color(0xFF68758B)
-            ThemeCardRadius = 26.dp; ThemeHeroColors = listOf(Color(0xFFE9E7F8), Color(0xFFF9FBFF), Color(0xFFDDEAF3))
-            ThemeSurfaceBorder = Color(0xFFD9DEEA); ThemeIsLight = true
-            PrimaryText = Color(0xFF202A3C); ThemeOutline = Color(0xFF657DB5)
         }
         else -> {
             Ink = Color(0xFFF8F9FB); Panel = Color(0xFFFFFFFF); PanelSoft = Color(0xFFF1F3F6)
@@ -172,7 +174,6 @@ private fun applyParkMatePalette(name: String) {
         }
     }
 }
-
 private fun applyParkMateAppearanceMode(dark: Boolean) {
     ThemeIsLight = !dark
     if (dark) {
@@ -462,7 +463,7 @@ class MainActivity : ComponentActivity() {
             mutableStateOf(
                 context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE)
                     .getString("theme", "Mono Minimal")
-                    .let { saved -> if (saved in setOf("Mono Minimal", "Liquid Glass", "Aurora", "Opal")) saved ?: "Mono Minimal" else "Mono Minimal" }
+                    .let { saved -> when (saved) { "Liquid Glass" -> "iOS Colour"; "Opal" -> "One UI"; in setOf("Mono Minimal", "iOS Colour", "Aurora", "One UI") -> saved ?: "Mono Minimal"; else -> "Mono Minimal" } }
             )
         }
         var appearanceMode by remember {
@@ -1223,7 +1224,7 @@ class MainActivity : ComponentActivity() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PERSONALIZE", color = Mint, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 CardBlock {
-                    NativeSettingsAction("Appearance & themes", "Mono Minimal plus three premium interface collections", "Change theme", onAppearance)
+                    NativeSettingsAction("Appearance & themes", "Mono Minimal, iOS Colour, One UI and Aurora", "Change theme", onAppearance)
                     HorizontalDivider(color = ThemeOutline.copy(alpha = 0.08f))
                     NativeSettingsAction("Premium app icons", "Five exclusive launcher styles for Pro members", "Customize icon", onAppIcons, highlight = true)
                 }
@@ -1289,22 +1290,22 @@ class MainActivity : ComponentActivity() {
     private fun NativeThemeScreen(selectedTheme: String, appearanceMode: String, premiumUnlocked: Boolean, onLocked: () -> Unit, onAppearanceMode: (String) -> Unit, onSelect: (String) -> Unit) {
         val themes = listOf(
             Triple("Mono Minimal", Color(0xFF344B63), "FREE · Clean, flat, precise and completely shadow-free"),
-            Triple("Liquid Glass", Color(0xFFDCEBFF), "PRO · Frosted glass, floating iOS-style pill navigation and soft reflections"),
+            Triple("iOS Colour", Color(0xFFFFB7D5), "PRO · Vibrant pink, violet and cyan gradients with translucent glass surfaces"),
             Triple("Aurora", Color(0xFF8DE8D7), "PRO · Atmospheric colour gradients, layered depth and fluid transitions"),
-            Triple("Opal", Color(0xFF8D9ED0), "PRO · Soft pearl surfaces, subtle iridescence and refined light-mode styling")
+            Triple("One UI", Color(0xFF1769E8), "PRO · Samsung-inspired spacious hierarchy, rounded cards and vivid blue accents")
         )
         Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("PERSONALISE YOUR SPACE", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
                 Text("Appearance", color = PrimaryText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Four complete visual systems. Surfaces, navigation, colour and depth adapt together.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Four distinct visual systems with coordinated colour, typography, surfaces and navigation.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }
             themes.forEach { (name, accent, subtitle) ->
                 val active = selectedTheme == name
                 val premium = name != "Mono Minimal"
-                Surface(onClick = { if (premium && !premiumUnlocked) onLocked() else onSelect(name) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(if (name == "Mono Minimal") 16.dp else 28.dp), color = if (name == "Liquid Glass") Panel.copy(alpha = 0.78f) else Panel, border = androidx.compose.foundation.BorderStroke(if (active) 2.dp else 1.dp, if (active) accent else ThemeOutline.copy(alpha = if (ThemeIsGlass) 0.38f else 0.12f)), shadowElevation = if (name == "Liquid Glass") 12.dp else 0.dp) {
+                Surface(onClick = { if (premium && !premiumUnlocked) onLocked() else onSelect(name) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(if (name == "Mono Minimal") 16.dp else 28.dp), color = if (name == "iOS Colour") Panel.copy(alpha = 0.78f) else Panel, border = androidx.compose.foundation.BorderStroke(if (active) 2.dp else 1.dp, if (active) accent else ThemeOutline.copy(alpha = if (ThemeIsGlass) 0.38f else 0.12f)), shadowElevation = if (name == "iOS Colour") 12.dp else 0.dp) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(if (name == "Liquid Glass") 20.dp else 15.dp)).background(if (name == "Liquid Glass") Brush.linearGradient(listOf(Color(0xFF9CB9D6), Color(0xFF304A68), Color(0xFF182A43))) else Brush.linearGradient(listOf(Ink, PanelSoft))), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(if (name == "iOS Colour") 20.dp else 15.dp)).background(if (name == "iOS Colour") Brush.linearGradient(listOf(Color(0xFFFF8FBE), Color(0xFF9B83F5), Color(0xFF54D6E8))) else if (name == "One UI") Brush.linearGradient(listOf(Color(0xFF9CC5FF), Color(0xFF347FE8), Color(0xFF1557B8))) else Brush.linearGradient(listOf(Ink, PanelSoft))), contentAlignment = Alignment.Center) {
                             Box(Modifier.size(25.dp).clip(CircleShape).background(accent))
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1330,7 +1331,7 @@ class MainActivity : ComponentActivity() {
             }
             CardBlock {
                 Text("What changes with a theme?", color = PrimaryText, fontWeight = FontWeight.Bold)
-                Text("Mono Minimal keeps the interface flat with no decorative shadows. Liquid Glass adds translucent frosted surfaces, floating pill navigation and soft highlights. Aurora brings atmospheric gradients and layered colour. Opal uses a light pearl palette with restrained iridescent accents. Each theme changes the full interface treatment, not just the accent colour.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Mono Minimal is flat and shadow-free. iOS Colour uses vivid pink, violet and cyan gradients with translucent glass and floating controls. One UI follows Samsung-inspired spacious layouts, clear hierarchy, rounded surfaces and confident blue accents. Aurora adds atmospheric teal and violet gradients. Every theme adapts its surfaces and text for Day, Night or System appearance.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }
         }
     }

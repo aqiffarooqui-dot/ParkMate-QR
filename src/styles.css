@@ -1239,3 +1239,156 @@ button.text-button{background:transparent;color:var(--pm-cyan);border-color:tran
  .app-shell.appearance-system .dashboard-nav button{color:#526078}
  .app-shell.appearance-system .dashboard-nav button.active{background:#dce8fb;color:#263f68}
 }
+
+
+/* ParkMate visual refresh: distinct iOS Colour + Samsung One UI systems */
+.app-shell{--pm-text:#17243a;--pm-muted:#64748b;--pm-border:#dce4ef;--pm-surface:#fff;--pm-accent:#1769e8;--pm-accent-contrast:#fff; color:var(--pm-text);text-align:left}
+.app-shell :where(h1,h2,h3,h4,p,label,small,strong,span,a,li){text-align:inherit}
+.app-shell :where(h1,h2,h3){letter-spacing:-.035em;line-height:1.18}
+.app-shell :where(p){line-height:1.6}
+.app-shell :where(input,select,textarea){min-width:0;max-width:100%;text-align:left;line-height:1.45}
+.app-shell :where(button){line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.app-shell :where(.topbar,.vehicle-switcher,.settings-panel,.panel,.vehicle-card,.stat-card,.care-locked,.qr-analytics-panel){min-width:0}
+.app-shell .vehicle-info,.app-shell .settings-group,.app-shell .panel-heading>div,.app-shell .dashboard-section-title>div{min-width:0}
+.app-shell .vehicle-info h3,.app-shell .vehicle-info p,.app-shell .dashboard-section-title h2,.app-shell .settings-group h3{overflow-wrap:anywhere}
+.app-shell .theme-options,.app-shell .appearance-options{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.app-shell .theme-option,.app-shell .appearance-option{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center;line-height:1.25;max-width:100%}
+.app-shell .dashboard-nav{max-width:calc(100vw - 24px);flex-wrap:wrap;align-items:center;justify-content:center}
+.app-shell .dashboard-nav button{justify-content:center;min-height:44px;white-space:nowrap}
+.app-shell .hero{min-width:0;gap:24px}
+.app-shell .hero>div:first-child{min-width:0}
+.app-shell .hero h1{overflow-wrap:anywhere}
+.app-shell .content-grid{align-items:start}
+.app-shell .vehicle-card{align-items:start}
+.app-shell .card-actions{align-items:center}
+.app-shell .two-col>*{min-width:0}
+.app-shell .button-row{flex-wrap:wrap}
+.app-shell .button-row>*{min-width:0}
+.app-shell .settings-account{flex-wrap:wrap;align-items:center}
+.app-shell .settings-account>*{min-width:0;overflow-wrap:anywhere}
+.app-shell .parking-history-item{min-width:0;gap:12px;align-items:flex-start}
+.app-shell .parking-history-item>div:first-child{min-width:0;overflow-wrap:anywhere}
+.app-shell .parking-location-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.app-shell .contact-manager-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app-shell .contact-manager-summary>span:first-child{min-width:0}
+.app-shell .contact-manager-summary small{display:block;line-height:1.45}
+.app-shell .stat-card{min-width:0;align-items:center}
+.app-shell .stat-card>div{min-width:0}
+.app-shell .stat-card strong{font-variant-numeric:tabular-nums}
+.app-shell .privacy-note{align-items:flex-start}
+.app-shell .privacy-note p{min-width:0}
+.app-shell .qr-modal-actions{display:flex;flex-wrap:wrap;gap:9px}
+.app-shell .qr-modal-actions button{flex:1 1 130px}
+.app-shell .global-message{overflow-wrap:anywhere}
+.app-shell :focus-visible{outline:3px solid color-mix(in srgb,var(--pm-accent) 55%,transparent);outline-offset:3px}
+.app-shell.theme-glass{--pm-text:#fff9ff;--pm-muted:#e0ddef;--pm-border:rgba(255,235,255,.28);--pm-surface:rgba(50,49,94,.58);--pm-accent:#ff9fc8;--pm-accent-contrast:#2b193d;background:radial-gradient(ellipse at 8% 0%,rgba(255,120,180,.42),transparent 36%),radial-gradient(ellipse at 92% 12%,rgba(90,211,240,.34),transparent 35%),radial-gradient(ellipse at 55% 75%,rgba(150,116,255,.28),transparent 42%),linear-gradient(145deg,#17152e,#242047 55%,#142c42);color:var(--pm-text)}
+.app-shell.theme-glass .topbar{background:rgba(25,25,55,.62);border-color:rgba(255,255,255,.2);backdrop-filter:blur(26px) saturate(180%)}
+.app-shell.theme-glass .vehicle-switcher,.app-shell.theme-glass .settings-panel,.app-shell.theme-glass .panel,.app-shell.theme-glass .vehicle-card,.app-shell.theme-glass .stat-card,.app-shell.theme-glass .care-locked,.app-shell.theme-glass .qr-analytics-panel{background:linear-gradient(145deg,rgba(255,255,255,.19),rgba(255,255,255,.065));border:1px solid var(--pm-border);backdrop-filter:blur(30px) saturate(175%);-webkit-backdrop-filter:blur(30px) saturate(175%);box-shadow:0 18px 48px rgba(9,7,35,.25),inset 0 1px rgba(255,255,255,.22);color:var(--pm-text)}
+.app-shell.theme-glass .hero{background:linear-gradient(118deg,rgba(255,115,176,.28),rgba(143,117,255,.25) 52%,rgba(67,210,230,.2));border:1px solid rgba(255,255,255,.25);box-shadow:0 22px 60px rgba(7,8,32,.3)}
+.app-shell.theme-glass .hero .eyebrow,.app-shell.theme-glass .eyebrow{color:#ffc1dc}
+.app-shell.theme-glass .hero h1,.app-shell.theme-glass h2,.app-shell.theme-glass h3,.app-shell.theme-glass .wordmark{color:#fff9ff}
+.app-shell.theme-glass .muted,.app-shell.theme-glass .vehicle-info p,.app-shell.theme-glass .settings-group p{color:var(--pm-muted)}
+.app-shell.theme-glass input,.app-shell.theme-glass select,.app-shell.theme-glass textarea{background:rgba(15,20,48,.55);border-color:rgba(231,220,255,.25);color:#fff}
+.app-shell.theme-glass input::placeholder,.app-shell.theme-glass textarea::placeholder{color:#c4bdd9}
+.app-shell.theme-glass button:not(.secondary):not(.danger){background:linear-gradient(110deg,#ff9fc8,#b5a1ff 55%,#75e4ee);color:#251b42;border:0}
+.app-shell.theme-glass .secondary,.app-shell.theme-glass .theme-option,.app-shell.theme-glass .appearance-option{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.22)}
+.app-shell.theme-glass .theme-option.active,.app-shell.theme-glass .appearance-option.active{background:linear-gradient(110deg,#ff9fc8,#b5a1ff 55%,#75e4ee);color:#21183d;border-color:transparent}
+.app-shell.theme-glass .dashboard-nav{background:rgba(27,27,64,.62);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(32px) saturate(190%);box-shadow:0 14px 38px rgba(0,0,0,.3)}
+.app-shell.theme-glass .dashboard-nav button{color:#eee8ff}
+.app-shell.theme-glass .dashboard-nav button.active{background:linear-gradient(110deg,#ff9fc8,#b5a1ff 55%,#75e4ee);color:#21183d}
+.app-shell.theme-glass.appearance-light{--pm-text:#292044;--pm-muted:#5c5578;--pm-border:rgba(115,91,170,.22);--pm-surface:rgba(255,255,255,.76);background:radial-gradient(ellipse at 10% 0%,#ffd9e9,transparent 38%),radial-gradient(ellipse at 90% 5%,#c9f4ff,transparent 36%),linear-gradient(145deg,#f9f0ff,#edf5ff);color:var(--pm-text)}
+.app-shell.theme-glass.appearance-light .topbar{background:rgba(255,255,255,.68)}
+.app-shell.theme-glass.appearance-light .vehicle-switcher,.app-shell.theme-glass.appearance-light .settings-panel,.app-shell.theme-glass.appearance-light .panel,.app-shell.theme-glass.appearance-light .vehicle-card,.app-shell.theme-glass.appearance-light .stat-card,.app-shell.theme-glass.appearance-light .care-locked,.app-shell.theme-glass.appearance-light .qr-analytics-panel{background:rgba(255,255,255,.72);color:var(--pm-text);border-color:var(--pm-border)}
+.app-shell.theme-glass.appearance-light h1,.app-shell.theme-glass.appearance-light h2,.app-shell.theme-glass.appearance-light h3,.app-shell.theme-glass.appearance-light .wordmark{color:#292044}
+.app-shell.theme-glass.appearance-light .muted,.app-shell.theme-glass.appearance-light .settings-group p{color:var(--pm-muted)}
+.app-shell.theme-glass.appearance-light input,.app-shell.theme-glass.appearance-light select,.app-shell.theme-glass.appearance-light textarea{background:rgba(255,255,255,.9);color:#292044;border-color:#d8cfe9}
+.app-shell.theme-glass.appearance-light .dashboard-nav{background:rgba(255,255,255,.74)}
+.app-shell.theme-glass.appearance-light .dashboard-nav button{color:#554b72}
+.app-shell.theme-glass.appearance-system{color-scheme:light dark}
+.app-shell.theme-glass.appearance-dark{color-scheme:dark}
+.app-shell.theme-opal{--pm-text:#17243a;--pm-muted:#65748b;--pm-border:#d8e4f5;--pm-surface:#fff;--pm-accent:#1769e8;--pm-accent-contrast:#fff;background:#f3f6fb;color:var(--pm-text)}
+.app-shell.theme-opal .topbar{background:#f3f6fb;border-color:#dce5f2}
+.app-shell.theme-opal .vehicle-switcher,.app-shell.theme-opal .settings-panel,.app-shell.theme-opal .panel,.app-shell.theme-opal .vehicle-card,.app-shell.theme-opal .stat-card,.app-shell.theme-opal .care-locked,.app-shell.theme-opal .qr-analytics-panel{background:#fff;border:1px solid #dce5f2;border-radius:28px;box-shadow:0 8px 28px rgba(35,65,110,.055);color:var(--pm-text)}
+.app-shell.theme-opal .hero{background:linear-gradient(135deg,#e4efff,#f7faff 58%,#dceaff);border:1px solid #d7e5fa;box-shadow:none}
+.app-shell.theme-opal .hero h1,.app-shell.theme-opal h2,.app-shell.theme-opal h3,.app-shell.theme-opal .wordmark{color:#17243a}
+.app-shell.theme-opal .eyebrow{color:#2868c8}
+.app-shell.theme-opal .muted,.app-shell.theme-opal .settings-group p{color:#65748b}
+.app-shell.theme-opal input,.app-shell.theme-opal select,.app-shell.theme-opal textarea{background:#f7f9fd;border:1px solid #d7e1ef;color:#17243a;border-radius:16px}
+.app-shell.theme-opal button:not(.secondary):not(.danger){background:#1769e8;color:#fff;border-radius:18px}
+.app-shell.theme-opal .secondary,.app-shell.theme-opal .theme-option,.app-shell.theme-opal .appearance-option{background:#edf3fc;color:#24436f;border:1px solid #dce7f7;border-radius:18px}
+.app-shell.theme-opal .theme-option.active,.app-shell.theme-opal .appearance-option.active{background:#1769e8;color:#fff;border-color:#1769e8}
+.app-shell.theme-opal .dashboard-nav{background:rgba(255,255,255,.94);border:1px solid #dce5f2;border-radius:28px;box-shadow:0 8px 28px rgba(35,65,110,.10);backdrop-filter:blur(22px)}
+.app-shell.theme-opal .dashboard-nav button{color:#53647c;border-radius:18px}
+.app-shell.theme-opal .dashboard-nav button.active{background:#1769e8;color:#fff}
+.app-shell.theme-opal.appearance-dark{--pm-text:#f3f6fc;--pm-muted:#aebbd0;--pm-border:#293c59;--pm-surface:#182943;--pm-accent:#72a9ff;background:#0e1727;color:var(--pm-text)}
+.app-shell.theme-opal.appearance-dark .topbar{background:#0e1727;border-color:#293c59}
+.app-shell.theme-opal.appearance-dark .vehicle-switcher,.app-shell.theme-opal.appearance-dark .settings-panel,.app-shell.theme-opal.appearance-dark .panel,.app-shell.theme-opal.appearance-dark .vehicle-card,.app-shell.theme-opal.appearance-dark .stat-card,.app-shell.theme-opal.appearance-dark .care-locked,.app-shell.theme-opal.appearance-dark .qr-analytics-panel{background:#182943;border-color:#293c59;color:var(--pm-text)}
+.app-shell.theme-opal.appearance-dark .hero{background:linear-gradient(135deg,#172d4b,#1a2740 60%,#163454);border-color:#314b70}
+.app-shell.theme-opal.appearance-dark h1,.app-shell.theme-opal.appearance-dark h2,.app-shell.theme-opal.appearance-dark h3,.app-shell.theme-opal.appearance-dark .wordmark{color:#f3f6fc}
+.app-shell.theme-opal.appearance-dark .muted,.app-shell.theme-opal.appearance-dark .settings-group p{color:var(--pm-muted)}
+.app-shell.theme-opal.appearance-dark input,.app-shell.theme-opal.appearance-dark select,.app-shell.theme-opal.appearance-dark textarea{background:#101d31;color:#f3f6fc;border-color:#354a68}
+.app-shell.theme-opal.appearance-dark button:not(.secondary):not(.danger){background:#72a9ff;color:#102341}
+.app-shell.theme-opal.appearance-dark .secondary,.app-shell.theme-opal.appearance-dark .theme-option,.app-shell.theme-opal.appearance-dark .appearance-option{background:#223754;color:#dceaff;border-color:#354d70}
+.app-shell.theme-opal.appearance-dark .dashboard-nav{background:rgba(20,35,57,.94);border-color:#354a68}
+.app-shell.theme-opal.appearance-dark .dashboard-nav button{color:#c2d2e8}
+.app-shell.theme-opal.appearance-dark .dashboard-nav button.active{background:#72a9ff;color:#102341}
+.app-shell.theme-opal.appearance-system{color-scheme:light dark}
+@media(prefers-color-scheme:dark){
+ .app-shell.theme-opal.appearance-system{--pm-text:#f3f6fc;--pm-muted:#aebbd0;--pm-border:#293c59;--pm-accent:#72a9ff;background:#0e1727;color:var(--pm-text)}
+ .app-shell.theme-opal.appearance-system .topbar{background:#0e1727}
+ .app-shell.theme-opal.appearance-system .vehicle-switcher,.app-shell.theme-opal.appearance-system .settings-panel,.app-shell.theme-opal.appearance-system .panel,.app-shell.theme-opal.appearance-system .vehicle-card,.app-shell.theme-opal.appearance-system .stat-card{background:#182943;border-color:#293c59;color:var(--pm-text)}
+ .app-shell.theme-opal.appearance-system h1,.app-shell.theme-opal.appearance-system h2,.app-shell.theme-opal.appearance-system h3{color:#f3f6fc}
+ .app-shell.theme-opal.appearance-system .muted,.app-shell.theme-opal.appearance-system .settings-group p{color:var(--pm-muted)}
+ .app-shell.theme-opal.appearance-system input,.app-shell.theme-opal.appearance-system select,.app-shell.theme-opal.appearance-system textarea{background:#101d31;color:#f3f6fc;border-color:#354a68}
+ .app-shell.theme-opal.appearance-system .dashboard-nav{background:rgba(20,35,57,.94);border-color:#354a68}
+ .app-shell.theme-opal.appearance-system .dashboard-nav button{color:#c2d2e8}
+ .app-shell.theme-opal.appearance-system .dashboard-nav button.active{background:#72a9ff;color:#102341}
+}
+@media(prefers-color-scheme:dark){
+ .app-shell.theme-glass.appearance-system{--pm-text:#fff9ff;--pm-muted:#e0ddef;background:radial-gradient(ellipse at 8% 0%,rgba(255,120,180,.35),transparent 36%),radial-gradient(ellipse at 92% 12%,rgba(90,211,240,.3),transparent 35%),linear-gradient(145deg,#17152e,#242047 55%,#142c42);color:var(--pm-text)}
+ .app-shell.theme-glass.appearance-system .vehicle-switcher,.app-shell.theme-glass.appearance-system .settings-panel,.app-shell.theme-glass.appearance-system .panel,.app-shell.theme-glass.appearance-system .vehicle-card,.app-shell.theme-glass.appearance-system .stat-card{background:rgba(50,49,94,.58);border-color:rgba(255,235,255,.28);color:#fff9ff}
+ .app-shell.theme-glass.appearance-system h1,.app-shell.theme-glass.appearance-system h2,.app-shell.theme-glass.appearance-system h3{color:#fff9ff}
+ .app-shell.theme-glass.appearance-system .muted,.app-shell.theme-glass.appearance-system .settings-group p{color:#e0ddef}
+ .app-shell.theme-glass.appearance-system input,.app-shell.theme-glass.appearance-system select,.app-shell.theme-glass.appearance-system textarea{background:rgba(15,20,48,.55);color:#fff;border-color:rgba(231,220,255,.25)}
+}
+@media(max-width:760px){
+ .app-shell{padding:0 16px}
+ .app-shell .topbar{gap:10px}
+ .app-shell .user-menu{gap:8px}
+ .app-shell .hero{padding:28px 22px;min-height:0;align-items:flex-start}
+ .app-shell .hero-art{width:88px;height:88px;flex:0 0 88px;border-radius:24px;font-size:42px}
+ .app-shell .hero-art small{font-size:8px}
+ .app-shell .hero h1{font-size:clamp(30px,8vw,42px);letter-spacing:-1.4px}
+ .app-shell .vehicle-switcher{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+ .app-shell .vehicle-switcher-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ .app-shell .plan-chip{justify-self:start}
+ .app-shell .dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app-shell .stat-card{padding:14px;gap:8px}
+ .app-shell .dashboard-nav{width:100%;position:sticky;bottom:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(66px,1fr));gap:4px;padding:6px;border-radius:22px}
+ .app-shell .dashboard-nav button{padding:9px 5px;gap:4px;flex-direction:column;font-size:10px;min-width:0}
+ .app-shell .dashboard-nav button span{font-size:10px}
+ .app-shell .theme-options,.app-shell .appearance-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app-shell .theme-option,.app-shell .appearance-option{min-width:0;padding:10px 8px;font-size:11px}
+ .app-shell .settings-panel{padding:18px}
+ .app-shell .settings-account{align-items:flex-start}
+ .app-shell .parking-history-item{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ .app-shell .parking-location-actions{justify-content:flex-start}
+}
+@media(max-width:380px){
+ .app-shell .hero{padding:22px 16px}
+ .app-shell .hero-art{display:none}
+ .app-shell .dashboard-stats{grid-template-columns:1fr}
+ .app-shell .vehicle-switcher-actions{grid-template-columns:1fr}
+ .app-shell .user-menu .header-download-link span{display:none}
+}
+
+@media(prefers-color-scheme:light){
+ .app-shell.theme-glass.appearance-system{--pm-text:#292044;--pm-muted:#5c5578;--pm-border:rgba(115,91,170,.22);background:radial-gradient(ellipse at 10% 0%,#ffd9e9,transparent 38%),radial-gradient(ellipse at 90% 5%,#c9f4ff,transparent 36%),linear-gradient(145deg,#f9f0ff,#edf5ff);color:var(--pm-text)}
+ .app-shell.theme-glass.appearance-system .topbar{background:rgba(255,255,255,.68);border-color:rgba(115,91,170,.22)}
+ .app-shell.theme-glass.appearance-system .vehicle-switcher,.app-shell.theme-glass.appearance-system .settings-panel,.app-shell.theme-glass.appearance-system .panel,.app-shell.theme-glass.appearance-system .vehicle-card,.app-shell.theme-glass.appearance-system .stat-card{background:rgba(255,255,255,.72);border-color:rgba(115,91,170,.22);color:var(--pm-text)}
+ .app-shell.theme-glass.appearance-system h1,.app-shell.theme-glass.appearance-system h2,.app-shell.theme-glass.appearance-system h3,.app-shell.theme-glass.appearance-system .wordmark{color:#292044}
+ .app-shell.theme-glass.appearance-system .muted,.app-shell.theme-glass.appearance-system .settings-group p{color:#5c5578}
+ .app-shell.theme-glass.appearance-system input,.app-shell.theme-glass.appearance-system select,.app-shell.theme-glass.appearance-system textarea{background:rgba(255,255,255,.9);color:#292044;border-color:#d8cfe9}
+ .app-shell.theme-glass.appearance-system .dashboard-nav{background:rgba(255,255,255,.74);border-color:rgba(115,91,170,.22)}
+ .app-shell.theme-glass.appearance-system .dashboard-nav button{color:#554b72}
+}
