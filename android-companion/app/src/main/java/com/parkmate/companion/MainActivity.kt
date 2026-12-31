@@ -132,7 +132,7 @@ private var ThemeIsFlow by mutableStateOf(false)
 private var ThemeIsAurora by mutableStateOf(false)
 private var ThemeIsObsidian by mutableStateOf(false)
 private var ThemeIsEmber by mutableStateOf(false)
-private var ThemeIsOne UI by mutableStateOf(false)
+private var ThemeIsOpal by mutableStateOf(false)
 
 private fun applyParkMatePalette(name: String) {
     ThemeIsGlass = name == "iOS Colour"
@@ -684,9 +684,9 @@ class MainActivity : ComponentActivity() {
                             .navigationBarsPadding()
                             .padding(horizontal = if (ThemeIsFlow) 0.dp else if (ThemeIsGlass) 12.dp else 16.dp, vertical = if (ThemeIsFlow) 0.dp else 6.dp),
                         shape = RoundedCornerShape(if (ThemeIsGlass) 34.dp else if (ThemeIsFlow) 26.dp else 18.dp),
-                        color = when { ThemeIsGlass -> Panel.copy(alpha = 0.62f); ThemeIsAurora -> Panel.copy(alpha = 0.94f); ThemeIsOne UI -> if (ThemeIsLight) Color.White.copy(alpha = 0.86f) else Panel.copy(alpha = 0.9f); ThemeIsFlow -> Panel; else -> Panel },
-                        border = androidx.compose.foundation.BorderStroke(if (ThemeIsGlass || ThemeIsAurora || ThemeIsOne UI) 1.4.dp else 1.dp, ThemeSurfaceBorder),
-                        shadowElevation = if (ThemeIsGlass) 22.dp else if (ThemeIsAurora) 10.dp else if (ThemeIsOne UI || ThemeIsFlow) 0.dp else 0.dp
+                        color = when { ThemeIsGlass -> Panel.copy(alpha = 0.62f); ThemeIsAurora -> Panel.copy(alpha = 0.94f); ThemeIsOpal -> if (ThemeIsLight) Color.White.copy(alpha = 0.86f) else Panel.copy(alpha = 0.9f); ThemeIsFlow -> Panel; else -> Panel },
+                        border = androidx.compose.foundation.BorderStroke(if (ThemeIsGlass || ThemeIsAurora || ThemeIsOpal) 1.4.dp else 1.dp, ThemeSurfaceBorder),
+                        shadowElevation = if (ThemeIsGlass) 22.dp else if (ThemeIsAurora) 10.dp else if (ThemeIsOpal || ThemeIsFlow) 0.dp else 0.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -1305,7 +1305,7 @@ class MainActivity : ComponentActivity() {
                 val premium = name != "Mono Minimal"
                 Surface(onClick = { if (premium && !premiumUnlocked) onLocked() else onSelect(name) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(if (name == "Mono Minimal") 16.dp else 28.dp), color = if (name == "iOS Colour") Panel.copy(alpha = 0.78f) else Panel, border = androidx.compose.foundation.BorderStroke(if (active) 2.dp else 1.dp, if (active) accent else ThemeOutline.copy(alpha = if (ThemeIsGlass) 0.38f else 0.12f)), shadowElevation = if (name == "iOS Colour") 12.dp else 0.dp) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(if (name == "iOS Colour") 20.dp else 15.dp)).background(if (name == "iOS Colour") Brush.linearGradient(listOf(Color(0xFF9CB9D6), Color(0xFF304A68), Color(0xFF182A43))) else Brush.linearGradient(listOf(Ink, PanelSoft))), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(if (name == "iOS Colour") 20.dp else 15.dp)).background(if (name == "iOS Colour") Brush.linearGradient(listOf(Color(0xFFFF8FBE), Color(0xFF9B83F5), Color(0xFF54D6E8))) else if (name == "One UI") Brush.linearGradient(listOf(Color(0xFF9CC5FF), Color(0xFF347FE8), Color(0xFF1557B8))) else Brush.linearGradient(listOf(Ink, PanelSoft))), contentAlignment = Alignment.Center) {
                             Box(Modifier.size(25.dp).clip(CircleShape).background(accent))
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -3828,10 +3828,10 @@ class MainActivity : ComponentActivity() {
                 .then(when {
                     ThemeIsGlass -> Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.78f), Panel.copy(alpha = 0.48f), PanelSoft.copy(alpha = 0.72f))))
                     ThemeIsAurora -> Modifier.background(Brush.linearGradient(listOf(Panel.copy(alpha = 0.96f), PanelSoft.copy(alpha = 0.88f), Panel.copy(alpha = 0.94f))))
-                    ThemeIsOne UI -> Modifier.background(Brush.linearGradient(if (ThemeIsLight) listOf(Color.White.copy(alpha = 0.96f), Panel.copy(alpha = 0.9f), PanelSoft.copy(alpha = 0.92f)) else listOf(Panel.copy(alpha = 0.96f), PanelSoft.copy(alpha = 0.88f), Panel.copy(alpha = 0.94f))))
+                    ThemeIsOpal -> Modifier.background(Brush.linearGradient(if (ThemeIsLight) listOf(Color.White.copy(alpha = 0.96f), Panel.copy(alpha = 0.9f), PanelSoft.copy(alpha = 0.92f)) else listOf(Panel.copy(alpha = 0.96f), PanelSoft.copy(alpha = 0.88f), Panel.copy(alpha = 0.94f))))
                     else -> Modifier.background(Panel)
                 })
-                .border(if (ThemeIsGlass || ThemeIsAurora || ThemeIsOne UI) 1.2.dp else 1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
+                .border(if (ThemeIsGlass || ThemeIsAurora || ThemeIsOpal) 1.2.dp else 1.dp, ThemeSurfaceBorder, RoundedCornerShape(ThemeCardRadius))
                 .padding(if (ThemeIsFlow) 22.dp else if (ThemeIsGlass) 20.dp else 16.dp)
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
