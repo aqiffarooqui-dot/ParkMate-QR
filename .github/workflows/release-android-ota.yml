@@ -206,7 +206,6 @@ jobs:
             fi
           done < <(git rev-list "$latest_tag..$GITHUB_SHA")
           echo "No unapproved notification-core changes found since $latest_tag."
-
       - name: Resolve release metadata
         env:
           EVENT_NAME: ${{ github.event_name }}
