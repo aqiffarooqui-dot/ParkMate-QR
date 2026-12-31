@@ -1858,16 +1858,65 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         mapOf("title" to title, "body" to body, "senderLabel" to "ParkMate Team", "senderUid" to (user?.uid ?: ""), "createdAt" to now, "read" to false)
                                     }
-                                    val write = if (messageMode == "all") db.collection("adminBroadcasts").add(payload)
-                                        else db.collection("adminDirectMessages").document(target).collection("messages").add(payload)
-                                    write.addOnSuccessListener { doc ->
-                                        dispatchParkMateEvent(if (messageMode == "all") "ADMIN_BROADCAST" else "ADMIN_DIRECT_MESSAGE", doc.path)
-                                        messageSending = false
-                                        message = if (messageMode == "all") "Announcement published to active-user inboxes." else "Private ParkMate Team message sent."
-                                        messageTitle = ""; messageBody = ""
-                                    }.addOnFailureListener { error ->
-                                        messageSending = false
-                                        message = error.localizedMessage ?: "Message could not be sent. Check admin permissions and network."
+                                    if (messageMode == "all") {
+                                        db.collection("adminBroadcasts").add(payload)
+                                            .addOnSuccessListener { doc ->
+                                                dispatchParkMateEvent("ADMIN_BROADCAST", doc.path)
+                                                messageSending = false
+                                                message = "Announcement published to active-user inboxes."
+                                                messageTitle = ""; messageBody = ""
+                                            }.addOnFailureListener { error ->
+                                                messageSending = false
+                                                message = error.localizedMessage ?: "Message could not be sent. Check admin permissions and network."
+                                            }
+                                    } else {
+                                        val conversationId = "direct_$target"
+                                        val threadRef = db.collection("adminConversations").document(conversationId)
+                                        val messageRef = threadRef.collection("messages").document()
+                                        val chatText = "$title\n\n$body".take(1000)
+                                        threadRef.get().addOnSuccessListener { existing ->
+                                            val batch = db.batch()
+                                            if (existing.exists()) {
+                                                batch.update(threadRef, mapOf(
+                                                    "status" to "open",
+                                                    "lastMessage" to chatText,
+                                                    "lastSenderRole" to "admin",
+                                                    "lastMessageAt" to now,
+                                                    "updatedAt" to now
+                                                ))
+                                            } else {
+                                                batch.set(threadRef, mapOf(
+                                                    "uid" to target,
+                                                    "token" to "",
+                                                    "registration" to recipientLabel,
+                                                    "reportId" to "direct-message",
+                                                    "status" to "open",
+                                                    "createdAt" to now,
+                                                    "updatedAt" to now,
+                                                    "lastMessageAt" to now,
+                                                    "lastMessage" to chatText,
+                                                    "lastSenderRole" to "admin"
+                                                ))
+                                            }
+                                            batch.set(messageRef, mapOf(
+                                                "text" to chatText,
+                                                "senderUid" to (user?.uid ?: ""),
+                                                "senderRole" to "admin",
+                                                "createdAt" to now
+                                            ))
+                                            batch.commit().addOnSuccessListener {
+                                                dispatchParkMateEvent("ADMIN_CONVERSATION_MESSAGE", messageRef.path)
+                                                messageSending = false
+                                                message = "Private message sent. Its conversation and message history are saved in Inbox."
+                                                messageTitle = ""; messageBody = ""
+                                            }.addOnFailureListener { error ->
+                                                messageSending = false
+                                                message = error.localizedMessage ?: "Private message could not be saved."
+                                            }
+                                        }.addOnFailureListener { error ->
+                                            messageSending = false
+                                            message = error.localizedMessage ?: "Could not open the user's chat history."
+                                        }
                                     }
                                 },
                                 enabled = !messageSending && messageTitle.isNotBlank() && messageBody.isNotBlank() && (messageMode == "all" || messageRecipientUid.isNotBlank()),
