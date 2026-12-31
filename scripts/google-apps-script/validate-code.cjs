@@ -34,6 +34,7 @@ const requiredRelayContracts = [
   ["active-admin authorization", "adminUsers/' + caller"],
   ["direct recipient device routing", "users/' + p[1] + '/devices"],
   ["broadcast device pagination", "listAllUserTokens_()"],
+  ["disabled-account broadcast exclusion", "accountAccess/"],
   ["high-priority FCM delivery", "priority: 'HIGH'"],
   ["FCM retry state", "partial_failed"]
 ];
