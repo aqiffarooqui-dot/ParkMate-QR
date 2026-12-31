@@ -1547,7 +1547,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         Column(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12243A), Ink, Ink))).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().background(Ink).padding(horizontal = 16.dp).padding(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(Modifier.padding(top = 20.dp)) {
@@ -1570,7 +1570,12 @@ class MainActivity : ComponentActivity() {
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Active users", "Reported issues", "Broadcast & messages", "Beta feedback").forEach { section ->
-                        FilterChip(selected = adminSection == section, onClick = { adminSection = section }, label = { Text(section) }, modifier = Modifier.weight(1f))
+                        FilterChip(
+                            selected = adminSection == section,
+                            onClick = { adminSection = section },
+                            label = { Text(section, maxLines = 1) },
+                            modifier = Modifier.heightIn(min = 42.dp)
+                        )
                     }
                 }
                 if (adminSection == "Reported issues") {
@@ -1581,7 +1586,12 @@ class MainActivity : ComponentActivity() {
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("All", "Pending", "Resolved", "Dismissed").forEach { choice ->
-                        FilterChip(selected = filter == choice, onClick = { filter = choice }, label = { Text(choice) })
+                        FilterChip(
+                            selected = filter == choice,
+                            onClick = { filter = choice },
+                            label = { Text(choice, maxLines = 1) },
+                            modifier = Modifier.heightIn(min = 40.dp)
+                        )
                     }
                 }
                 }
