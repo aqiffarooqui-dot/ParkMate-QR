@@ -134,52 +134,39 @@ private var ThemeIsObsidian by mutableStateOf(false)
 private var ThemeIsEmber by mutableStateOf(false)
 
 private fun applyParkMatePalette(name: String) {
-    ThemeIsGlass = name == "Glass"
-    ThemeIsFlow = name == "Flow"
+    ThemeIsGlass = name == "Liquid Glass"
+    ThemeIsFlow = false
     ThemeIsAurora = name == "Aurora"
-    ThemeIsObsidian = name == "Obsidian"
-    ThemeIsEmber = name == "Ember"
+    ThemeIsObsidian = false
+    ThemeIsEmber = false
+    ThemeIsTesla = false
     when (name) {
-        "Glass" -> {
-            Ink = Color(0xFF101722); Panel = Color(0xB827394B); PanelSoft = Color(0xD9364A5F)
-            Lime = Color(0xFFDCEBFF); Mint = Color(0xFFE0EDFA); Muted = Color(0xFFA8B8C9)
-            ThemeCardRadius = 30.dp; ThemeHeroColors = listOf(Color(0xFF52677F), Color(0xFF26394F), Color(0xFF415B73))
-            ThemeSurfaceBorder = Color(0x99D9EBFF); ThemeIsLight = false; ThemeIsTesla = false
-            PrimaryText = Color(0xFFF4F8FC); ThemeOutline = Color(0xFFE5F1FF)
+        "Liquid Glass" -> {
+            Ink = Color(0xFF0C1422); Panel = Color(0xA82B405A); PanelSoft = Color(0xC83A526D)
+            Lime = Color(0xFFE3F0FF); Mint = Color(0xFFB9D8F5); Muted = Color(0xFFB0C0D2)
+            ThemeCardRadius = 30.dp; ThemeHeroColors = listOf(Color(0xFF6F91B5), Color(0xFF263E5C), Color(0xFF172A43))
+            ThemeSurfaceBorder = Color(0x99E6F3FF); ThemeIsLight = false
+            PrimaryText = Color(0xFFF5F9FF); ThemeOutline = Color(0xFFE5F1FF)
         }
         "Aurora" -> {
-            Ink = Color(0xFF10182B); Panel = Color(0xE0253850); PanelSoft = Color(0xFF314B65)
-            Lime = Color(0xFF8DE8DB); Mint = Color(0xFFB9A7FF); Muted = Color(0xFFA9B7D0)
-            ThemeCardRadius = 25.dp; ThemeHeroColors = listOf(Color(0xFF28677A), Color(0xFF403765), Color(0xFF152C49))
-            ThemeSurfaceBorder = Color(0x665CE4E0); ThemeIsLight = false; ThemeIsTesla = false
+            Ink = Color(0xFF101629); Panel = Color(0xE0253551); PanelSoft = Color(0xFF304766)
+            Lime = Color(0xFF8CE8D7); Mint = Color(0xFFB9A8FF); Muted = Color(0xFFAEBBD2)
+            ThemeCardRadius = 25.dp; ThemeHeroColors = listOf(Color(0xFF277C82), Color(0xFF4C3B7A), Color(0xFF172B4B))
+            ThemeSurfaceBorder = Color(0x665DE5D5); ThemeIsLight = false
             PrimaryText = Color(0xFFF3F7FF); ThemeOutline = Color(0xFF9BE9E6)
         }
-        "Obsidian" -> {
-            Ink = Color(0xFF050608); Panel = Color(0xFF111318); PanelSoft = Color(0xFF1C2027)
-            Lime = Color(0xFFE7EDF5); Mint = Color(0xFFB7C2D0); Muted = Color(0xFF8993A1)
-            ThemeCardRadius = 17.dp; ThemeHeroColors = listOf(Color(0xFF252A32), Color(0xFF111318), Color(0xFF08090C))
-            ThemeSurfaceBorder = Color(0xFF343A44); ThemeIsLight = false; ThemeIsTesla = false
-            PrimaryText = Color(0xFFF4F6F8); ThemeOutline = Color(0xFFE7EDF5)
-        }
-        "Flow" -> {
-            Ink = Color(0xFFF3F6FA); Panel = Color(0xFFFFFFFF); PanelSoft = Color(0xFFE8EDF3)
-            Lime = Color(0xFF365F9D); Mint = Color(0xFF345B91); Muted = Color(0xFF66758A)
-            ThemeCardRadius = 25.dp; ThemeHeroColors = listOf(Color(0xFFE5ECF6), Color(0xFFF8FAFC), Color(0xFFDCE6F3))
-            ThemeSurfaceBorder = Color(0xFFD9E1EB); ThemeIsLight = true; ThemeIsTesla = false
-            PrimaryText = Color(0xFF172235); ThemeOutline = Color(0xFF24364D)
-        }
-        "Ember" -> {
-            Ink = Color(0xFF1A1412); Panel = Color(0xFF382720); PanelSoft = Color(0xFF4B3328)
-            Lime = Color(0xFFE7A77D); Mint = Color(0xFFF2C5A7); Muted = Color(0xFFC5A99A)
-            ThemeCardRadius = 23.dp; ThemeHeroColors = listOf(Color(0xFF744A35), Color(0xFF382720), Color(0xFF241A18))
-            ThemeSurfaceBorder = Color(0x66E7A77D); ThemeIsLight = false; ThemeIsTesla = false
-            PrimaryText = Color(0xFFFFF5EF); ThemeOutline = Color(0xFFF0C2A3)
+        "Opal" -> {
+            Ink = Color(0xFFF2F4F8); Panel = Color(0xDFFFFFFF); PanelSoft = Color(0xFFE8ECF3)
+            Lime = Color(0xFF657DB5); Mint = Color(0xFF8D9ED0); Muted = Color(0xFF68758B)
+            ThemeCardRadius = 26.dp; ThemeHeroColors = listOf(Color(0xFFE9E7F8), Color(0xFFF9FBFF), Color(0xFFDDEAF3))
+            ThemeSurfaceBorder = Color(0xFFD9DEEA); ThemeIsLight = true
+            PrimaryText = Color(0xFF202A3C); ThemeOutline = Color(0xFF657DB5)
         }
         else -> {
             Ink = Color(0xFFF8F9FB); Panel = Color(0xFFFFFFFF); PanelSoft = Color(0xFFF1F3F6)
             Lime = Color(0xFF26384D); Mint = Color(0xFF344B63); Muted = Color(0xFF6C7886)
             ThemeCardRadius = 14.dp; ThemeHeroColors = listOf(Color(0xFFFFFFFF), Color(0xFFF8F9FB), Color(0xFFF0F2F5))
-            ThemeSurfaceBorder = Color(0xFFE4E8ED); ThemeIsLight = true; ThemeIsTesla = false
+            ThemeSurfaceBorder = Color(0xFFE4E8ED); ThemeIsLight = true
             PrimaryText = Color(0xFF17212F); ThemeOutline = Color(0xFF26384D)
         }
     }
@@ -431,8 +418,8 @@ class MainActivity : ComponentActivity() {
         var selectedTheme by remember {
             mutableStateOf(
                 context.getSharedPreferences("parkmate_preferences", Context.MODE_PRIVATE)
-                    .getString("theme", "Essential")
-                    .let { saved -> if (saved in setOf("Essential", "Glass", "Aurora", "Obsidian", "Flow", "Ember")) saved ?: "Essential" else "Essential" }
+                    .getString("theme", "Mono Minimal")
+                    .let { saved -> if (saved in setOf("Mono Minimal", "Liquid Glass", "Aurora", "Obsidian", "Flow", "Ember")) saved ?: "Mono Minimal" else "Mono Minimal" }
             )
         }
         LaunchedEffect(selectedTheme) {
@@ -1234,39 +1221,43 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Composable
+        @Composable
     private fun NativeThemeScreen(selectedTheme: String, premiumUnlocked: Boolean, onLocked: () -> Unit, onSelect: (String) -> Unit) {
         val themes = listOf(
-            Triple("Essential", Color(0xFF344B63), "FREE · Flat, crisp, minimal and completely shadow-free"),
-            Triple("Glass", Color(0xFFDCEBFF), "PRO · iOS-inspired liquid glass, floating pill navigation and layered translucency"),
-            Triple("Aurora", Color(0xFF8DE8DB), "PRO · Ambient aurora lighting, luminous surfaces and fluid transitions"),
-            Triple("Obsidian", Color(0xFFE7EDF5), "PRO · Deep black surfaces, high contrast and precision styling"),
-            Triple("Flow", Color(0xFF365F9D), "PRO · One UI-inspired spacious hierarchy and thumb-first controls"),
-            Triple("Ember", Color(0xFFE7A77D), "PRO · Warm editorial surfaces, copper accents and rich depth")
+            Triple("Mono Minimal", Color(0xFF344B63), "FREE · Clean, flat, precise and completely shadow-free"),
+            Triple("Liquid Glass", Color(0xFFDCEBFF), "PRO · Frosted glass, floating iOS-style pill navigation and soft reflections"),
+            Triple("Aurora", Color(0xFF8DE8D7), "PRO · Atmospheric colour gradients, layered depth and fluid transitions"),
+            Triple("Opal", Color(0xFF8D9ED0), "PRO · Soft pearl surfaces, subtle iridescence and refined light-mode styling")
         )
-        Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = if (ThemeIsFlow) 22.dp else 18.dp).padding(top = 18.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(if (ThemeIsFlow) 18.dp else 14.dp)) {
+        Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("PERSONALISE YOUR SPACE", color = Mint, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
-                Text("Appearance", color = PrimaryText, fontSize = if (ThemeIsFlow) 32.sp else 27.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Choose a complete interface style. Layout, surfaces and navigation adapt with your theme.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Appearance", color = PrimaryText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Four complete visual systems. Surfaces, navigation, colour and depth adapt together.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }
             themes.forEach { (name, accent, subtitle) ->
                 val active = selectedTheme == name
-                val premium = name != "Essential"
-                Surface(onClick = { if (premium && !premiumUnlocked) onLocked() else onSelect(name) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(if (name == "Essential") 17.dp else 27.dp), color = if (name == "Glass") Panel.copy(alpha = 0.72f) else Panel, border = androidx.compose.foundation.BorderStroke(if (active) 2.dp else 1.dp, if (active) accent else ThemeOutline.copy(alpha = if (ThemeIsGlass) 0.34f else 0.10f))) {
-                    Row(Modifier.fillMaxWidth().padding(if (ThemeIsFlow) 20.dp else 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Box(Modifier.size(if (ThemeIsFlow) 58.dp else 50.dp).clip(RoundedCornerShape(if (name == "Glass") 19.dp else 15.dp)).background(if (name == "Glass") Brush.linearGradient(listOf(Color(0xFF829AB4), Color(0xFF30465F))) else Brush.linearGradient(listOf(Ink, PanelSoft))), contentAlignment = Alignment.Center) { Box(Modifier.size(25.dp).clip(CircleShape).background(accent)) }
+                val premium = name != "Mono Minimal"
+                Surface(onClick = { if (premium && !premiumUnlocked) onLocked() else onSelect(name) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(if (name == "Mono Minimal") 16.dp else 28.dp), color = if (name == "Liquid Glass") Panel.copy(alpha = 0.78f) else Panel, border = androidx.compose.foundation.BorderStroke(if (active) 2.dp else 1.dp, if (active) accent else ThemeOutline.copy(alpha = if (ThemeIsGlass) 0.38f else 0.12f)), shadowElevation = if (name == "Liquid Glass") 12.dp else 0.dp) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(if (name == "Liquid Glass") 20.dp else 15.dp)).background(if (name == "Liquid Glass") Brush.linearGradient(listOf(Color(0xFF9CB9D6), Color(0xFF304A68), Color(0xFF182A43))) else Brush.linearGradient(listOf(Ink, PanelSoft))), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(25.dp).clip(CircleShape).background(accent))
+                        }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) { Text(name, color = PrimaryText, fontWeight = FontWeight.Bold); if (premium) Text("PREMIUM", color = accent, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold) }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(name, color = PrimaryText, fontWeight = FontWeight.Bold)
+                                if (premium) Text("PREMIUM", color = accent, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                            }
                             Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
                         }
-                        if (active) Text("✓", color = accent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold) else if (premium && !premiumUnlocked) Icon(Icons.Default.Star, contentDescription = "Premium theme", tint = accent, modifier = Modifier.size(17.dp))
+                        if (active) Text("✓", color = accent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        else if (premium && !premiumUnlocked) Icon(Icons.Default.Star, contentDescription = "Premium theme", tint = accent, modifier = Modifier.size(17.dp))
                     }
                 }
             }
             CardBlock {
                 Text("What changes with a theme?", color = PrimaryText, fontWeight = FontWeight.Bold)
-                Text("Essential is intentionally flat and shadow-free. Glass adds translucent liquid-glass surfaces and a floating pill bar; Aurora adds ambient colour depth; Obsidian uses deep black precision surfaces; Flow brings spacious thumb-first hierarchy; Ember adds warm copper styling. Each Pro theme changes the interface treatment, not only the accent colour.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Mono Minimal keeps the interface flat with no decorative shadows. Liquid Glass adds translucent frosted surfaces, floating pill navigation and soft highlights. Aurora brings atmospheric gradients and layered colour. Opal uses a light pearl palette with restrained iridescent accents. Each theme changes the full interface treatment, not just the accent colour.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }
         }
     }
